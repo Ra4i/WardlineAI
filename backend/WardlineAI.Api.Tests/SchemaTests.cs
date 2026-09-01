@@ -1,0 +1,177 @@
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace WardlineAI.Api.Tests;
+
+[Collection(nameof(PostgresCollection))]
+public class SchemaTests(PostgresFixture fixture)
+{
+    public static TheoryData<string, string[]> ExpectedTables => new()
+    {
+        {
+            "users",
+            [
+                "id", "email", "password_hash", "display_name", "phone_number", "date_of_birth",
+                "preferences", "is_active", "deleted_at", "created_at", "updated_at",
+            ]
+        },
+        { "conversations", ["id", "user_id", "title", "started_at", "ended_at", "created_at", "updated_at"] },
+        { "messages", ["id", "conversation_id", "role", "content", "created_at"] },
+        {
+            "risk_assessments",
+            ["id", "user_id", "risk_level", "score", "answers", "notes", "assessed_at", "created_at", "updated_at"]
+        },
+        {
+            "action_plans",
+            ["id", "risk_assessment_id", "user_id", "title", "status", "structure", "created_at", "updated_at"]
+        },
+        {
+            "action_plan_tasks",
+            [
+                "id", "action_plan_id", "title", "description", "is_completed", "due_date",
+                "completed_at", "created_at", "updated_at",
+            ]
+        },
+        { "journal_entries", ["id", "user_id", "content", "mood", "entry_date", "created_at", "updated_at"] },
+        { "progress_snapshots", ["id", "user_id", "snapshot_date", "metrics", "created_at"] },
+        { "badges", ["id", "code", "name", "description", "icon_url", "conditions", "created_at", "updated_at"] },
+        { "user_badges", ["id", "user_id", "badge_id", "awarded_at"] },
+        { "user_points", ["id", "user_id", "total_points", "level", "created_at", "updated_at"] },
+        { "sos_events", ["id", "user_id", "status", "details", "triggered_at", "resolved_at"] },
+        {
+            "trusted_contacts",
+            [
+                "id", "user_id", "encrypted_name", "encrypted_phone_number", "encrypted_email",
+                "relationship", "priority", "created_at", "updated_at",
+            ]
+        },
+        {
+            "crisis_resources",
+            ["id", "name", "description", "phone_number", "url", "region", "is_active", "created_at", "updated_at"]
+        },
+        {
+            "educational_content",
+            [
+                "id", "title", "slug", "body", "target_modes", "category", "is_published",
+                "created_at", "updated_at",
+            ]
+        },
+    };
+
+    [Theory]
+    [MemberData(nameof(ExpectedTables))]
+    public async Task Table_has_expected_columns(string table, string[] expectedColumns)
+    {
+        var actual = await QueryStringsAsync(
+            "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = @table",
+            new NpgsqlParameter("table", table));
+
+        Assert.Equal(expectedColumns.OrderBy(c => c), actual.OrderBy(c => c));
+    }
+
+    [Theory]
+    [InlineData("users", "id", "uuid")]
+    [InlineData("users", "preferences", "jsonb")]
+    [InlineData("users", "created_at", "timestamp with time zone")]
+    [InlineData("users", "deleted_at", "timestamp with time zone")]
+    [InlineData("risk_assessments", "answers", "jsonb")]
+    [InlineData("action_plans", "structure", "jsonb")]
+    [InlineData("badges", "conditions", "jsonb")]
+    [InlineData("progress_snapshots", "metrics", "jsonb")]
+    [InlineData("educational_content", "body", "jsonb")]
+    [InlineData("educational_content", "target_modes", "jsonb")]
+    [InlineData("trusted_contacts", "encrypted_name", "bytea")]
+    [InlineData("trusted_contacts", "encrypted_phone_number", "bytea")]
+    [InlineData("trusted_contacts", "encrypted_email", "bytea")]
+    public async Task Column_has_expected_type(string table, string column, string expectedType)
+    {
+        var actual = await QueryStringsAsync(
+            """
+            SELECT data_type FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = @table AND column_name = @column
+            """,
+            new NpgsqlParameter("table", table),
+            new NpgsqlParameter("column", column));
+
+        Assert.Equal(expectedType, Assert.Single(actual));
+    }
+
+    [Theory]
+    [InlineData("conversations", "user_id", "users", "NO ACTION")]
+    [InlineData("messages", "conversation_id", "conversations", "CASCADE")]
+    [InlineData("risk_assessments", "user_id", "users", "NO ACTION")]
+    [InlineData("action_plans", "risk_assessment_id", "risk_assessments", "CASCADE")]
+    [InlineData("action_plans", "user_id", "users", "NO ACTION")]
+    [InlineData("action_plan_tasks", "action_plan_id", "action_plans", "CASCADE")]
+    [InlineData("journal_entries", "user_id", "users", "NO ACTION")]
+    [InlineData("progress_snapshots", "user_id", "users", "NO ACTION")]
+    [InlineData("user_badges", "user_id", "users", "NO ACTION")]
+    [InlineData("user_badges", "badge_id", "badges", "CASCADE")]
+    [InlineData("user_points", "user_id", "users", "NO ACTION")]
+    [InlineData("sos_events", "user_id", "users", "NO ACTION")]
+    [InlineData("trusted_contacts", "user_id", "users", "NO ACTION")]
+    public async Task Foreign_key_targets_expected_table_with_expected_delete_rule(
+        string table, string column, string referencedTable, string deleteRule)
+    {
+        var actual = await QueryStringsAsync(
+            """
+            SELECT ccu.table_name || ':' || rc.delete_rule
+            FROM information_schema.table_constraints tc
+            JOIN information_schema.key_column_usage kcu
+                ON tc.constraint_name = kcu.constraint_name
+            JOIN information_schema.constraint_column_usage ccu
+                ON tc.constraint_name = ccu.constraint_name
+            JOIN information_schema.referential_constraints rc
+                ON tc.constraint_name = rc.constraint_name
+            WHERE tc.constraint_type = 'FOREIGN KEY'
+              AND tc.table_name = @table
+              AND kcu.column_name = @column
+            """,
+            new NpgsqlParameter("table", table),
+            new NpgsqlParameter("column", column));
+
+        Assert.Equal($"{referencedTable}:{deleteRule}", Assert.Single(actual));
+    }
+
+    [Theory]
+    [InlineData("crisis_resources")]
+    [InlineData("educational_content")]
+    public async Task Standalone_reference_table_has_no_foreign_keys(string table)
+    {
+        var actual = await QueryStringsAsync(
+            """
+            SELECT constraint_name FROM information_schema.table_constraints
+            WHERE constraint_type = 'FOREIGN KEY' AND table_name = @table
+            """,
+            new NpgsqlParameter("table", table));
+
+        Assert.Empty(actual);
+    }
+
+    [Fact]
+    public async Task Seed_data_is_present()
+    {
+        await using var context = fixture.CreateContext();
+
+        Assert.NotEmpty(await context.CrisisResources.ToListAsync());
+        Assert.NotEmpty(await context.Badges.ToListAsync());
+    }
+
+    private async Task<List<string>> QueryStringsAsync(string sql, params NpgsqlParameter[] parameters)
+    {
+        await using var connection = new NpgsqlConnection(fixture.ConnectionString);
+        await connection.OpenAsync();
+
+        await using var command = new NpgsqlCommand(sql, connection);
+        command.Parameters.AddRange(parameters);
+
+        var results = new List<string>();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            results.Add(reader.GetString(0));
+        }
+
+        return results;
+    }
+}

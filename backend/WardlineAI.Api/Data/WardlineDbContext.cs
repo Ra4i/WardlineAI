@@ -1,0 +1,265 @@
+using Microsoft.EntityFrameworkCore;
+using WardlineAI.Api.Entities;
+
+namespace WardlineAI.Api.Data;
+
+public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : DbContext(options)
+{
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+    public DbSet<Message> Messages => Set<Message>();
+    public DbSet<RiskAssessment> RiskAssessments => Set<RiskAssessment>();
+    public DbSet<ActionPlan> ActionPlans => Set<ActionPlan>();
+    public DbSet<ActionPlanTask> ActionPlanTasks => Set<ActionPlanTask>();
+    public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
+    public DbSet<ProgressSnapshot> ProgressSnapshots => Set<ProgressSnapshot>();
+    public DbSet<Badge> Badges => Set<Badge>();
+    public DbSet<UserBadge> UserBadges => Set<UserBadge>();
+    public DbSet<UserPoints> UserPoints => Set<UserPoints>();
+    public DbSet<SosEvent> SosEvents => Set<SosEvent>();
+    public DbSet<TrustedContact> TrustedContacts => Set<TrustedContact>();
+    public DbSet<CrisisResource> CrisisResources => Set<CrisisResource>();
+    public DbSet<EducationalContent> EducationalContent => Set<EducationalContent>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        // Database-generated uuid primary keys for every entity.
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            var idProperty = entityType.FindProperty("Id");
+            if (idProperty is not null && idProperty.ClrType == typeof(Guid))
+            {
+                idProperty.SetDefaultValueSql("gen_random_uuid()");
+                idProperty.ValueGenerated = Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.OnAdd;
+            }
+        }
+
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.ToTable("users");
+            entity.HasIndex(e => e.Email).IsUnique();
+            entity.Property(e => e.Email).HasMaxLength(320).IsRequired();
+            entity.Property(e => e.PasswordHash).HasMaxLength(255).IsRequired();
+            entity.Property(e => e.DisplayName).HasMaxLength(255);
+            entity.Property(e => e.PhoneNumber).HasMaxLength(50);
+            entity.Property(e => e.Preferences).HasColumnType("jsonb");
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
+            entity.HasIndex(e => e.DeletedAt);
+        });
+
+        modelBuilder.Entity<Conversation>(entity =>
+        {
+            entity.ToTable("conversations");
+            entity.Property(e => e.Title).HasMaxLength(255);
+            entity.Property(e => e.StartedAt).HasDefaultValueSql("now()");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
+
+            // Users are soft-deleted, never hard-deleted.
+            entity.HasOne(e => e.User)
+                .WithMany(u => u.Conversations)
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Message>(entity =>
+        {
+            entity.ToTable("messages");
+            entity.Property(e => e.Role).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Content).IsRequired();
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+
+            entity.HasOne(e => e.Conversation)
+                .WithMany(c => c.Messages)
+                .HasForeignKey(e => e.ConversationId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<RiskAssessment>(entity =>
+        {
+            entity.ToTable("risk_assessments");
+            entity.Property(e => e.RiskLevel).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Answers).HasColumnType("jsonb");
+            entity.Property(e => e.AssessedAt).HasDefaultValueSql("now()");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
+
+            entity.HasOne(e => e.User)
+                .WithMany(u => u.RiskAssessments)
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ActionPlan>(entity =>
+        {
+            entity.ToTable("action_plans");
+            entity.Property(e => e.Title).HasMaxLength(255).IsRequired();
+            entity.Property(e => e.Status).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Structure).HasColumnType("jsonb");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
+
+            entity.HasOne(e => e.RiskAssessment)
+                .WithMany(r => r.ActionPlans)
+                .HasForeignKey(e => e.RiskAssessmentId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Secondary path to users (the primary one runs through
+            // risk_assessments); kept non-cascading so there is only one
+            // cascade path into this table.
+            entity.HasOne(e => e.User)
+                .WithMany(u => u.ActionPlans)
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ActionPlanTask>(entity =>
+        {
+            entity.ToTable("action_plan_tasks");
+            entity.Property(e => e.Title).HasMaxLength(255).IsRequired();
+            entity.Property(e => e.IsCompleted).HasDefaultValue(false);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
+
+            entity.HasOne(e => e.ActionPlan)
+                .WithMany(p => p.Tasks)
+                .HasForeignKey(e => e.ActionPlanId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<JournalEntry>(entity =>
+        {
+            entity.ToTable("journal_entries");
+            entity.Property(e => e.Content).IsRequired();
+            entity.Property(e => e.Mood).HasMaxLength(50);
+            entity.Property(e => e.EntryDate).HasDefaultValueSql("CURRENT_DATE");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
+
+            entity.HasOne(e => e.User)
+                .WithMany(u => u.JournalEntries)
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ProgressSnapshot>(entity =>
+        {
+            entity.ToTable("progress_snapshots");
+            entity.Property(e => e.SnapshotDate).HasDefaultValueSql("CURRENT_DATE");
+            entity.Property(e => e.Metrics).HasColumnType("jsonb");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+
+            entity.HasOne(e => e.User)
+                .WithMany(u => u.ProgressSnapshots)
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Badge>(entity =>
+        {
+            entity.ToTable("badges");
+            entity.HasIndex(e => e.Code).IsUnique();
+            entity.Property(e => e.Code).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.Name).HasMaxLength(255).IsRequired();
+            entity.Property(e => e.IconUrl).HasMaxLength(500);
+            entity.Property(e => e.Conditions).HasColumnType("jsonb");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
+        });
+
+        modelBuilder.Entity<UserBadge>(entity =>
+        {
+            entity.ToTable("user_badges");
+            entity.HasIndex(e => new { e.UserId, e.BadgeId }).IsUnique();
+            entity.Property(e => e.AwardedAt).HasDefaultValueSql("now()");
+
+            entity.HasOne(e => e.User)
+                .WithMany(u => u.UserBadges)
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Badge)
+                .WithMany(b => b.UserBadges)
+                .HasForeignKey(e => e.BadgeId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<UserPoints>(entity =>
+        {
+            entity.ToTable("user_points");
+            entity.HasIndex(e => e.UserId).IsUnique();
+            entity.Property(e => e.TotalPoints).HasDefaultValue(0);
+            entity.Property(e => e.Level).HasDefaultValue(1);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
+
+            entity.HasOne(e => e.User)
+                .WithOne(u => u.UserPoints)
+                .HasForeignKey<UserPoints>(e => e.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<SosEvent>(entity =>
+        {
+            entity.ToTable("sos_events");
+            entity.Property(e => e.Status).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.TriggeredAt).HasDefaultValueSql("now()");
+
+            entity.HasOne(e => e.User)
+                .WithMany(u => u.SosEvents)
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<TrustedContact>(entity =>
+        {
+            entity.ToTable("trusted_contacts");
+            entity.Property(e => e.EncryptedName).HasColumnType("bytea").IsRequired();
+            entity.Property(e => e.EncryptedPhoneNumber).HasColumnType("bytea").IsRequired();
+            entity.Property(e => e.EncryptedEmail).HasColumnType("bytea");
+            entity.Property(e => e.Relationship).HasMaxLength(100);
+            entity.Property(e => e.Priority).HasDefaultValue(0);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
+
+            entity.HasOne(e => e.User)
+                .WithMany(u => u.TrustedContacts)
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Standalone reference tables: no foreign keys.
+        modelBuilder.Entity<CrisisResource>(entity =>
+        {
+            entity.ToTable("crisis_resources");
+            entity.HasIndex(e => e.Name).IsUnique();
+            entity.Property(e => e.Name).HasMaxLength(255).IsRequired();
+            entity.Property(e => e.PhoneNumber).HasMaxLength(50);
+            entity.Property(e => e.Url).HasMaxLength(500);
+            entity.Property(e => e.Region).HasMaxLength(100);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
+        });
+
+        modelBuilder.Entity<EducationalContent>(entity =>
+        {
+            entity.ToTable("educational_content");
+            entity.HasIndex(e => e.Slug).IsUnique();
+            entity.Property(e => e.Title).HasMaxLength(255).IsRequired();
+            entity.Property(e => e.Slug).HasMaxLength(255);
+            entity.Property(e => e.Body).HasColumnType("jsonb").IsRequired();
+            entity.Property(e => e.TargetModes).HasColumnType("jsonb");
+            entity.Property(e => e.Category).HasMaxLength(100);
+            entity.Property(e => e.IsPublished).HasDefaultValue(true);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
+        });
+
+        SeedData.Apply(modelBuilder);
+    }
+}
