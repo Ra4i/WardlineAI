@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:services="clr-namespace:WardlineAI.Maui.Services"
+             x:Class="WardlineAI.Maui.Pages.ModeSelectionPage">
+
+    <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Fill" Spacing="16" Padding="32">
+
+        <!-- Every label is bound with x:Static rather than typed inline: the
+             spec wording lives in ModeLabels and is asserted by a test. -->
+        <Button x:Name="ProblemButton"
+                Text="{x:Static services:ModeLabels.Problem}"
+                FontSize="20"
+                HeightRequest="64"
+                Clicked="OnProblemSelected" />
+
+        <Button x:Name="ParentButton"
+                Text="{x:Static services:ModeLabels.Parent}"
+                FontSize="20"
+                HeightRequest="64"
+                Clicked="OnParentSelected" />
+
+        <Button x:Name="FriendButton"
+                Text="{x:Static services:ModeLabels.Friend}"
+                FontSize="20"
+                HeightRequest="64"
+                Clicked="OnFriendSelected" />
+
+        <Label x:Name="ErrorLabel"
+               IsVisible="False"
+               HorizontalTextAlignment="Center" />
+
+    </VerticalStackLayout>
+
+</ContentPage>

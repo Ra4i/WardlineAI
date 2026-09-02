@@ -16,8 +16,9 @@ The backend owns the database. The AI service never connects to PostgreSQL.
 - Python **3.12**
 - Docker — the backend schema and migration tests start a throwaway PostgreSQL
   container via Testcontainers
-- For the client: the MAUI workloads (`dotnet workload restore client/WardlineAI.Maui.sln`),
-  a JDK 17 for Android, and macOS with Xcode for the iOS target framework
+- For the client: the MAUI workloads and a JDK 17 for Android
+  (`dotnet workload install maui-android`); the iOS target framework
+  additionally needs macOS with Xcode
 
 ## Running the tests
 
@@ -65,15 +66,25 @@ the app project, because `WardlineAI.Maui` only targets `net10.0-android` and
 should be testable this way must stay free of `Microsoft.Maui` types — the
 platform-specific pieces (`SecureSessionStore`, `ApiOptions`) do not.
 
-Building the app itself does need the workloads:
+Building the app itself does need the workloads. Android, which is what CI
+builds and what runs on any OS:
+
+```bash
+dotnet workload install maui-android
+dotnet build client/WardlineAI.Maui/WardlineAI.Maui.csproj \
+  -c Release -f net10.0-android -p:TargetFrameworks=net10.0-android
+```
+
+`-p:TargetFrameworks` is not redundant with `-f`: the latter scopes the build but
+not the restore, which still evaluates `net10.0-ios` and fails without the iOS
+workload.
+
+Both target frameworks together, which needs macOS with a working Xcode:
 
 ```bash
 dotnet workload restore client/WardlineAI.Maui.sln
 dotnet build client/WardlineAI.Maui.sln -c Release
 ```
-
-On Linux or Windows you can only build the Android target framework:
-`dotnet build client/WardlineAI.Maui/WardlineAI.Maui.csproj -f net10.0-android`.
 
 To check by hand that a session survives a restart, run the API
 (`docker compose up`), launch the app, note the GUID on the start screen, then
@@ -110,6 +121,13 @@ identity fields and returns a bearer token carrying only that user's GUID.
 90-day reissue-on-use lifetime, and the rule that nothing derived from user
 content may ever be added to a JWT payload.
 
+## The three modes
+
+Users choose one of three journeys, which drives their dashboard and the AI
+persona. [docs/modes.md](docs/modes.md) covers the enum, the CHECK constraint
+behind it, the `/profile` endpoints, and the rule that the Bulgarian UI labels
+live only in `ModeLabels.cs`.
+
 ## CI
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs three jobs —
@@ -119,6 +137,14 @@ content may ever be added to a JWT payload.
 The .NET SDK and Python versions are pinned in the workflow's `env` block so a
 runner image update cannot change what a green run means. Bump them there and in
 the prerequisites above together.
+
+**iOS is deliberately not built in CI.** The hosted macOS runners' Xcode SDK is
+broken for our iOS target (`actool` / `MacOSX.sdk` not found), so the `client`
+job runs on `ubuntu-latest` and builds `net10.0-android` only. iOS still builds
+locally on a Mac, and remains a target framework of the project — it is just
+unguarded by CI, so breakage there will surface on a developer's machine rather
+than in a pull request. Restoring iOS coverage means getting a macOS runner with
+a usable Xcode, not changing the project.
 
 CI needs no secrets, and nothing in the workflow depends on a local path — if a
 job passes only on your machine, that is the bug.

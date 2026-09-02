@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="WardlineAI.Maui.MainPage">
+             x:Class="WardlineAI.Maui.Pages.StartupPage">
 
     <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="12" Padding="24">
         <Label
@@ -9,13 +9,15 @@
             FontSize="32"
             HorizontalOptions="Center" />
 
-        <!-- Shows the anonymous id the API sees, so a relaunch can be checked
-             by eye: the same id means the stored token was reused. -->
+        <ActivityIndicator x:Name="Spinner" IsRunning="True" />
+
         <Label
             x:Name="StatusLabel"
             Text="Starting an anonymous session…"
             HorizontalTextAlignment="Center" />
 
+        <!-- Shows the anonymous id the API sees, so a relaunch can be checked
+             by eye: the same id means the stored token was reused. -->
         <Label
             x:Name="UserIdLabel"
             FontSize="12"

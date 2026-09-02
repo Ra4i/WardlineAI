@@ -103,10 +103,12 @@ jobs:
         run: pytest -q
 
   client:
-    name: Client (.NET MAUI)
-    # macOS: the solution targets net10.0-ios as well as net10.0-android, and
-    # the iOS target framework cannot be built anywhere else.
-    runs-on: macos-latest
+    name: Client (.NET MAUI, Android)
+    # Android only, on Linux. iOS is deliberately out of CI for now: the
+    # hosted macOS runners' Xcode SDK is broken for this target (actool /
+    # MacOSX.sdk not found). iOS remains a target framework of the project and
+    # still builds on a Mac — it is simply unguarded here.
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -124,23 +126,28 @@ jobs:
           -c Release
           --logger "console;verbosity=normal"
 
-      - name: Select the newest installed Xcode
-        run: |
-          xcode="$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
-          echo "Using $xcode"
-          sudo xcode-select --switch "$xcode/Contents/Developer"
-
       - name: Set up JDK
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Install MAUI workloads
-        run: dotnet workload restore client/WardlineAI.Maui.sln
+      # Named explicitly instead of `workload restore`, which reads the project
+      # and would pull the iOS workload back in.
+      - name: Install the Android workload
+        run: dotnet workload install maui-android
 
+      # -p:TargetFrameworks pulls its weight here: `-f` alone scopes the
+      # build but not the restore, which still evaluates net10.0-ios and fails
+      # on Linux for want of the iOS workload. Overriding TargetFrameworks is
+      # what actually keeps iOS out.
       - name: Restore
-        run: dotnet restore client/WardlineAI.Maui.sln
+        run: >
+          dotnet restore client/WardlineAI.Maui/WardlineAI.Maui.csproj
+          -p:TargetFrameworks=net10.0-android
 
       - name: Build
-        run: dotnet build client/WardlineAI.Maui.sln -c Release --no-restore
+        run: >
+          dotnet build client/WardlineAI.Maui/WardlineAI.Maui.csproj
+          -c Release -f net10.0-android
+          -p:TargetFrameworks=net10.0-android --no-restore

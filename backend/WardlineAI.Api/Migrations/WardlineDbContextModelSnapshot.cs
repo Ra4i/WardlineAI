@@ -779,6 +779,11 @@ namespace WardlineAI.Api.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
+                    b.Property<string>("Mode")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("mode");
+
                     b.Property<string>("PasswordHash")
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)")
@@ -809,7 +814,10 @@ namespace WardlineAI.Api.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_users_email");
 
-                    b.ToTable("users", (string)null);
+                    b.ToTable("users", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_users_mode", "mode IS NULL OR mode IN ('problem', 'parent', 'friend')");
+                        });
                 });
 
             modelBuilder.Entity("WardlineAI.Api.Entities.UserBadge", b =>

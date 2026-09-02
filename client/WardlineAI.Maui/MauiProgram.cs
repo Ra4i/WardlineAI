@@ -1,3 +1,4 @@
+using WardlineAI.Maui.Pages;
 using WardlineAI.Maui.Services;
 
 namespace WardlineAI.Maui;
@@ -22,7 +23,15 @@ public static class MauiProgram
         builder.Services.AddHttpClient<WardlineApiClient>(ConfigureAddress)
             .AddHttpMessageHandler<SessionAuthenticationHandler>();
 
-        builder.Services.AddSingleton<MainPage>();
+        builder.Services.AddSingleton<ProfileService>();
+        builder.Services.AddSingleton<StartupRouter>();
+
+        builder.Services.AddSingleton<AppShell>();
+        builder.Services.AddSingleton<StartupPage>();
+        builder.Services.AddSingleton<ModeSelectionPage>();
+        builder.Services.AddSingleton<ProblemDashboardPage>();
+        builder.Services.AddSingleton<ParentDashboardPage>();
+        builder.Services.AddSingleton<FriendDashboardPage>();
 
         return builder.Build();
     }

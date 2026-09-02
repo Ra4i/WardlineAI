@@ -14,6 +14,8 @@ public class User
     public string? PhoneNumber { get; set; }
     public DateOnly? DateOfBirth { get; set; }
 
+    // Null until the user picks one on the mode-selection screen.
+    public UserMode? Mode { get; set; }
 
     public string? Preferences { get; set; }
 

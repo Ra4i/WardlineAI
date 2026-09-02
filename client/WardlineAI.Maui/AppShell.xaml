@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Shell xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+       xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+       x:Class="WardlineAI.Maui.AppShell"
+       FlyoutBehavior="Disabled"
+       Shell.TabBarIsVisible="False"
+       Shell.NavBarIsVisible="False">
+
+    <!-- Content is assigned in the code-behind rather than through
+         ContentTemplate, so every page is built by the DI container.
+         Startup comes first: it decides where the app actually opens. -->
+    <ShellContent x:Name="StartupContent" Route="startup" />
+    <ShellContent x:Name="ModeSelectionContent" Route="mode-selection" />
+    <ShellContent x:Name="ProblemContent" Route="problem-dashboard" />
+    <ShellContent x:Name="ParentContent" Route="parent-dashboard" />
+    <ShellContent x:Name="FriendContent" Route="friend-dashboard" />
+
+</Shell>

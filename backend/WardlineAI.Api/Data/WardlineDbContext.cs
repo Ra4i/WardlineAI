@@ -38,7 +38,10 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
 
         modelBuilder.Entity<User>(entity =>
         {
-            entity.ToTable("users");
+            entity.ToTable("users", table => table.HasCheckConstraint(
+                "ck_users_mode",
+                $"mode IS NULL OR mode IN ('{string.Join("', '", UserModes.All)}')"));
+
             // Anonymous users leave both null; PostgreSQL allows any number of
             // nulls in a unique index, so the constraint still holds for the
             // users who do supply an address.
@@ -47,6 +50,16 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
             entity.Property(e => e.PasswordHash).HasMaxLength(255);
             entity.Property(e => e.DisplayName).HasMaxLength(255);
             entity.Property(e => e.PhoneNumber).HasMaxLength(50);
+
+            // Stored as its wire spelling rather than an int, so the column
+            // stays readable and a CHECK constraint can pin the allowed values
+            // even for writes that do not go through EF.
+            entity.Property(e => e.Mode)
+                .HasMaxLength(16)
+                .HasConversion(
+                    mode => UserModes.ToWire(mode!.Value),
+                    value => UserModes.Parse(value));
+
             entity.Property(e => e.Preferences).HasColumnType("jsonb");
             entity.Property(e => e.IsActive).HasDefaultValue(true);
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");

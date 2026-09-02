@@ -12,7 +12,7 @@ public class SchemaTests(PostgresFixture fixture)
             "users",
             [
                 "id", "email", "password_hash", "display_name", "phone_number", "date_of_birth",
-                "preferences", "is_active", "deleted_at", "created_at", "updated_at",
+                "mode", "preferences", "is_active", "deleted_at", "created_at", "updated_at",
             ]
         },
         { "conversations", ["id", "user_id", "title", "started_at", "ended_at", "created_at", "updated_at"] },
@@ -146,6 +146,37 @@ public class SchemaTests(PostgresFixture fixture)
             new NpgsqlParameter("table", table));
 
         Assert.Empty(actual);
+    }
+
+    [Theory]
+    [InlineData("problem")]
+    [InlineData("parent")]
+    [InlineData("friend")]
+    public async Task Check_constraint_accepts_every_documented_mode(string mode)
+    {
+        await using var connection = new NpgsqlConnection(fixture.ConnectionString);
+        await connection.OpenAsync();
+
+        await using var command = new NpgsqlCommand(
+            "INSERT INTO users (mode) VALUES (@mode) RETURNING id", connection);
+        command.Parameters.Add(new NpgsqlParameter("mode", mode));
+
+        Assert.NotNull(await command.ExecuteScalarAsync());
+    }
+
+    [Fact]
+    public async Task Check_constraint_rejects_a_mode_outside_the_enum()
+    {
+        await using var connection = new NpgsqlConnection(fixture.ConnectionString);
+        await connection.OpenAsync();
+
+        await using var command = new NpgsqlCommand(
+            "INSERT INTO users (mode) VALUES ('sibling')", connection);
+
+        // Reaches the database even if the API layer is bypassed entirely.
+        var exception = await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync());
+        Assert.Equal("23514", exception.SqlState);
+        Assert.Contains("ck_users_mode", exception.Message);
     }
 
     [Fact]
