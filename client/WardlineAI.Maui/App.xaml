@@ -1,11 +1,56 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <Application xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:services="clr-namespace:WardlineAI.Maui.Services"
              x:Class="WardlineAI.Maui.App">
     <Application.Resources>
         <ResourceDictionary>
             <Color x:Key="Primary">#512BD4</Color>
             <Color x:Key="White">White</Color>
+            <Color x:Key="Sos">#C62828</Color>
+
+            <!-- The SOS entry point.
+
+                 It lives in a ControlTemplate applied to every ContentPage by
+                 the implicit style below, rather than in each page or in a
+                 toolbar, and that is the only way the "reachable from EVERY
+                 screen, any mode, any depth" requirement actually holds: no
+                 page opts in, so no page — including ones added years from now
+                 — can forget. A ToolbarItem would have needed repeating per
+                 page and would vanish wherever the navigation bar is hidden.
+
+                 It navigates by pushing "sos" onto the current stack, so it
+                 never unwinds where the user was. -->
+            <ControlTemplate x:Key="SosOverlayTemplate">
+                <Grid>
+                    <ContentPresenter />
+
+                    <Button Text="{x:Static services:ScreenLabels.Sos}"
+                            Clicked="OnSosClicked"
+                            AutomationId="SosButton"
+                            SemanticProperties.Description="Спешна помощ"
+                            BackgroundColor="{StaticResource Sos}"
+                            TextColor="{StaticResource White}"
+                            FontSize="18"
+                            FontAttributes="Bold"
+                            WidthRequest="72"
+                            HeightRequest="72"
+                            CornerRadius="36"
+                            HorizontalOptions="End"
+                            VerticalOptions="End"
+                            Margin="0,0,20,24" />
+                </Grid>
+            </ControlTemplate>
+
+            <!-- Implicit and ApplyToDerivedTypes: this reaches every page in
+                 the app without being named anywhere, which is the only way the
+                 "every screen" requirement can hold for screens not yet
+                 written. The single opt-out is SosPage, which clears its own
+                 ControlTemplate — a local value, which outranks a style setter. -->
+            <Style TargetType="ContentPage" ApplyToDerivedTypes="True">
+                <Setter Property="ControlTemplate" Value="{StaticResource SosOverlayTemplate}" />
+            </Style>
+
         </ResourceDictionary>
     </Application.Resources>
 </Application>

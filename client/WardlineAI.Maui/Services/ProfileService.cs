@@ -16,7 +16,7 @@ public sealed class ProfileService(WardlineApiClient api)
     }
 
     // Returns the route to navigate to, so callers do not each have to remember
-    // to consult ModeRoutes.
+    // to consult AppRoutes.
     public async Task<string> SetModeAsync(AppMode mode, CancellationToken cancellationToken = default)
     {
         using var response = await api.Http.PatchAsJsonAsync(
@@ -33,6 +33,6 @@ public sealed class ProfileService(WardlineApiClient api)
             throw new InvalidOperationException("The API did not return the updated mode.");
         }
 
-        return ModeRoutes.AbsoluteFor(stored);
+        return AppRoutes.AbsoluteFor(stored);
     }
 }

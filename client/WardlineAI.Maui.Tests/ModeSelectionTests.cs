@@ -11,7 +11,7 @@ public class ModeSelectionTests
 
         var route = await harness.Launch().Router.ResolveStartRouteAsync();
 
-        Assert.Equal($"//{ModeRoutes.ModeSelection}", route);
+        Assert.Equal($"//{AppRoutes.ModeSelection}", route);
     }
 
     [Theory]
@@ -31,10 +31,10 @@ public class ModeSelectionTests
     [Fact]
     public void Every_mode_has_its_own_screen()
     {
-        var routes = AppModes.All.Select(ModeRoutes.For).ToList();
+        var routes = AppModes.All.Select(AppRoutes.For).ToList();
 
         Assert.Equal(routes.Count, routes.Distinct().Count());
-        Assert.DoesNotContain(ModeRoutes.ModeSelection, routes);
+        Assert.DoesNotContain(AppRoutes.ModeSelection, routes);
     }
 
     [Theory]
@@ -52,7 +52,7 @@ public class ModeSelectionTests
         // New services, same keystore and same server: a relaunch.
         var route = await harness.Launch().Router.ResolveStartRouteAsync();
 
-        Assert.Equal(ModeRoutes.AbsoluteFor(mode), route);
+        Assert.Equal(AppRoutes.AbsoluteFor(mode), route);
         Assert.Equal(1, harness.Api.SessionsCreated);
     }
 
@@ -68,7 +68,7 @@ public class ModeSelectionTests
         var second = await harness.Launch().Router.ResolveStartRouteAsync();
         var third = await harness.Launch().Router.ResolveStartRouteAsync();
 
-        Assert.DoesNotContain($"//{ModeRoutes.ModeSelection}", new[] { second, third });
+        Assert.DoesNotContain($"//{AppRoutes.ModeSelection}", new[] { second, third });
     }
 
     [Fact]

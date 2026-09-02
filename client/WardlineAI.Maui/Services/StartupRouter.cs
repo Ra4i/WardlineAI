@@ -14,6 +14,6 @@ public sealed class StartupRouter(SessionService session, ProfileService profile
 
         // Mode selection is shown exactly once — on every later launch the
         // stored mode routes straight past it.
-        return mode is { } chosen ? ModeRoutes.AbsoluteFor(chosen) : $"//{ModeRoutes.ModeSelection}";
+        return mode is { } chosen ? AppRoutes.AbsoluteFor(chosen) : $"//{AppRoutes.ModeSelection}";
     }
 }

@@ -30,14 +30,21 @@ public partial class ModeSelectionPage : ContentPage
         {
             // ProfileService returns the route, so this page never decides
             // where a mode leads — Settings reuses the same call later.
-            await Shell.Current.GoToAsync(await _profile.SetModeAsync(mode));
+            var route = await _profile.SetModeAsync(mode);
+
+            // Through AppNavigator rather than Shell directly: a route that
+            // does not resolve comes back as false instead of throwing out of
+            // an async continuation and taking the app down with it.
+            if (!await AppNavigator.GoAsync(route))
+            {
+                ShowError("Your choice was saved, but that screen could not be opened.");
+            }
         }
         catch (Exception)
         {
             // Leaves the user on this screen with all three options still live:
             // a failed PATCH means no mode was stored, so there is nowhere to go.
-            ErrorLabel.Text = "Could not save your choice. Please try again.";
-            ErrorLabel.IsVisible = true;
+            ShowError("Could not save your choice. Please try again.");
         }
         finally
         {
@@ -55,5 +62,11 @@ public partial class ModeSelectionPage : ContentPage
         {
             ErrorLabel.IsVisible = false;
         }
+    }
+
+    private void ShowError(string message)
+    {
+        ErrorLabel.Text = message;
+        ErrorLabel.IsVisible = true;
     }
 }

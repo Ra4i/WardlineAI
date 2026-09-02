@@ -1,19 +1,101 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <Shell xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
        xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+       xmlns:pages="clr-namespace:WardlineAI.Maui.Pages"
+       xmlns:services="clr-namespace:WardlineAI.Maui.Services"
        x:Class="WardlineAI.Maui.AppShell"
-       FlyoutBehavior="Disabled"
-       Shell.TabBarIsVisible="False"
-       Shell.NavBarIsVisible="False">
+       FlyoutBehavior="Disabled">
 
-    <!-- Content is assigned in the code-behind rather than through
-         ContentTemplate, so every page is built by the DI container.
-         Startup comes first: it decides where the app actually opens. -->
+    <!-- Pre-mode screens. Neither belongs to a mode, so neither sits in a
+         TabBar; each hides the shell chrome from its own XAML. Startup comes
+         first because Shell shows its first item, and startup is what decides
+         where the app actually opens.
+
+         Content is assigned in the code-behind rather than through
+         ContentTemplate so these are built by the DI container. -->
     <ShellContent x:Name="StartupContent" Route="startup" />
     <ShellContent x:Name="ModeSelectionContent" Route="mode-selection" />
-    <ShellContent x:Name="ProblemContent" Route="problem-dashboard" />
-    <ShellContent x:Name="ParentContent" Route="parent-dashboard" />
-    <ShellContent x:Name="FriendContent" Route="friend-dashboard" />
-    <ShellContent x:Name="SettingsContent" Route="settings" />
+
+    <!-- One TabBar per mode. A TabBar, not a Flyout: the tab set is the mode's
+         identity and should be visible without a gesture. Only one is ever
+         reachable at a time — GoToAsync("//<mode>-dashboard") switches to it and
+         replaces the stack, so the modes cannot be tabbed between.
+
+         Placeholders come from a ContentTemplate rather than DI: a template
+         builds a fresh instance per ShellContent, which is what lets
+         problem-chat and parent-chat be the same placeholder type today and
+         diverge in TASK-018 and TASK-020 without either becoming the other. -->
+
+    <!-- Person at risk: Dashboard, Chat, Diary, Progress, Education,
+         Gamification — six screens, five bottom tabs. Android's
+         BottomNavigationView takes at most five items and throws on a sixth, so
+         Progress and Gamification share a tab as two top-tabs. They are still
+         two routes; only the chrome groups them. -->
+    <TabBar Route="problem">
+        <ShellContent x:Name="ProblemContent"
+                      Route="problem-dashboard"
+                      Title="{x:Static services:ScreenLabels.Dashboard}" />
+
+        <ShellContent Route="problem-chat"
+                      Title="{x:Static services:ScreenLabels.Chat}"
+                      ContentTemplate="{DataTemplate pages:ChatPage}" />
+
+        <ShellContent Route="problem-diary"
+                      Title="{x:Static services:ScreenLabels.Diary}"
+                      ContentTemplate="{DataTemplate pages:DiaryPage}" />
+
+        <ShellContent Route="problem-education"
+                      Title="{x:Static services:ScreenLabels.Education}"
+                      ContentTemplate="{DataTemplate pages:EducationPage}" />
+
+        <Tab Route="problem-growth" Title="{x:Static services:ScreenLabels.Growth}">
+            <ShellContent Route="problem-progress"
+                          Title="{x:Static services:ScreenLabels.Progress}"
+                          ContentTemplate="{DataTemplate pages:ProgressPage}" />
+
+            <ShellContent Route="problem-gamification"
+                          Title="{x:Static services:ScreenLabels.Gamification}"
+                          ContentTemplate="{DataTemplate pages:GamificationPage}" />
+        </Tab>
+    </TabBar>
+
+    <!-- Parent: Dashboard, Chat, Guidance, Education. -->
+    <TabBar Route="parent">
+        <ShellContent x:Name="ParentContent"
+                      Route="parent-dashboard"
+                      Title="{x:Static services:ScreenLabels.Dashboard}" />
+
+        <ShellContent Route="parent-chat"
+                      Title="{x:Static services:ScreenLabels.Chat}"
+                      ContentTemplate="{DataTemplate pages:ChatPage}" />
+
+        <ShellContent Route="parent-guidance"
+                      Title="{x:Static services:ScreenLabels.Guidance}"
+                      ContentTemplate="{DataTemplate pages:GuidancePage}" />
+
+        <ShellContent Route="parent-education"
+                      Title="{x:Static services:ScreenLabels.Education}"
+                      ContentTemplate="{DataTemplate pages:EducationPage}" />
+    </TabBar>
+
+    <!-- Friend: Dashboard, Guidance, Education, Chat. Guidance leads, and chat
+         is last: a friend comes here to learn how to help, not to be treated. -->
+    <TabBar Route="friend">
+        <ShellContent x:Name="FriendContent"
+                      Route="friend-dashboard"
+                      Title="{x:Static services:ScreenLabels.Dashboard}" />
+
+        <ShellContent Route="friend-guidance"
+                      Title="{x:Static services:ScreenLabels.Guidance}"
+                      ContentTemplate="{DataTemplate pages:GuidancePage}" />
+
+        <ShellContent Route="friend-education"
+                      Title="{x:Static services:ScreenLabels.Education}"
+                      ContentTemplate="{DataTemplate pages:EducationPage}" />
+
+        <ShellContent Route="friend-chat"
+                      Title="{x:Static services:ScreenLabels.Chat}"
+                      ContentTemplate="{DataTemplate pages:ChatPage}" />
+    </TabBar>
 
 </Shell>

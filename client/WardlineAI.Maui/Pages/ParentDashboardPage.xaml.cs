@@ -9,6 +9,8 @@ public partial class ParentDashboardPage : ContentPage
         InitializeComponent();
     }
 
+    // Pushed rather than navigated to absolutely, so Back returns to the tab
+    // the user came from instead of unwinding to the dashboard.
     private async void OnSettingsClicked(object? sender, EventArgs e) =>
-        await Shell.Current.GoToAsync($"//{ModeRoutes.Settings}");
+        await AppNavigator.GoAsync(AppRoutes.Settings);
 }

@@ -57,14 +57,16 @@ Mode lives on the server, so it survives a reinstall, not just a restart — the
 is no local copy to go stale. Mode selection is therefore shown exactly once.
 
 `ProfileService.SetModeAsync` is the single mode-change call, and it returns the
-route to navigate to rather than leaving each caller to consult `ModeRoutes`.
+route to navigate to rather than leaving each caller to consult `AppRoutes`.
 Settings (TASK-007) calls the same method: there is no separate "change" path.
 It trusts the mode the API echoes back rather than the one it sent, so if the
 API ever normalises a value, navigation follows the stored truth.
 
-Routes live in `ModeRoutes` and use Shell's absolute `//route` form, which
+Routes live in `AppRoutes` and use Shell's absolute `//route` form, which
 replaces the navigation stack — a user cannot back-navigate into mode selection
-after choosing.
+after choosing. `AppRoutes` is the whole app's route catalog, not just the mode
+dashboards; see [navigation.md](navigation.md).
 
 The dashboards themselves are placeholders until TASK-009; each shows its own
-Bulgarian label so the three are visibly distinct.
+Bulgarian label so the three are visibly distinct. Since TASK-008 each is the
+first tab of its mode's tab bar, and the tab set differs per mode.

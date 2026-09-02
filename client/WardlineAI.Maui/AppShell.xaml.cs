@@ -1,4 +1,5 @@
 using WardlineAI.Maui.Pages;
+using WardlineAI.Maui.Services;
 
 namespace WardlineAI.Maui;
 
@@ -9,8 +10,7 @@ public partial class AppShell : Shell
         ModeSelectionPage modeSelection,
         ProblemDashboardPage problem,
         ParentDashboardPage parent,
-        FriendDashboardPage friend,
-        SettingsPage settings)
+        FriendDashboardPage friend)
     {
         InitializeComponent();
 
@@ -19,6 +19,12 @@ public partial class AppShell : Shell
         ProblemContent.Content = problem;
         ParentContent.Content = parent;
         FriendContent.Content = friend;
-        SettingsContent.Content = settings;
+
+        // Both halves of the route catalog, checked before the first frame:
+        // every detail route has a page, and every route the catalog says the
+        // shell declares is really in the XAML above. A mismatch is a dead
+        // button or a crash-on-navigate later, so it is worth failing here.
+        RouteRegistrar.RegisterAll();
+        RouteRegistrar.EnsureShellDeclares(this);
     }
 }

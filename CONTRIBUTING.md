@@ -128,6 +128,20 @@ persona. [docs/modes.md](docs/modes.md) covers the enum, the CHECK constraint
 behind it, the `/profile` endpoints, and the rule that the Bulgarian UI labels
 live only in `ModeLabels.cs`.
 
+## Navigation
+
+Every client screen lives inside one Shell and is reached by route string, never
+by instantiating a page. [docs/navigation.md](docs/navigation.md) covers the
+route catalog in `AppRoutes.cs`, the difference between the absolute `//route`
+form and a pushed one, why each mode gets its own tab bar, how the SOS button
+reaches every screen without any page opting in, and the two startup assertions
+that stop the catalog and the shell from drifting apart.
+
+Two rules are worth knowing before you add a screen: navigate through
+`AppNavigator`, never `Shell.GoToAsync` — an unresolvable route is a crash on
+Android — and add the route to `AppRoutes` *and* to either `AppShell.xaml` or
+`RouteRegistrar`, or the app will refuse to start and tell you which you missed.
+
 ## Preferences
 
 Notifications, safe-mode default, app lock and language live on `users.preferences`

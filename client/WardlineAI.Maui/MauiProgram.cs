@@ -28,12 +28,21 @@ public static class MauiProgram
         builder.Services.AddSingleton<StartupRouter>();
 
         builder.Services.AddSingleton<AppShell>();
+
+        // The shell's own screens: one instance each, assigned as ShellContent.
         builder.Services.AddSingleton<StartupPage>();
         builder.Services.AddSingleton<ModeSelectionPage>();
         builder.Services.AddSingleton<ProblemDashboardPage>();
         builder.Services.AddSingleton<ParentDashboardPage>();
         builder.Services.AddSingleton<FriendDashboardPage>();
-        builder.Services.AddSingleton<SettingsPage>();
+
+        // Pushed screens, resolved by Shell when their route is navigated to.
+        // Transient, not singleton: a pushed page can legitimately appear twice
+        // in one stack, and a single instance cannot be in two places.
+        foreach (var page in RouteRegistrar.DetailPages.Values)
+        {
+            builder.Services.AddTransient(page);
+        }
 
         return builder.Build();
     }

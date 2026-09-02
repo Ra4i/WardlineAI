@@ -27,7 +27,12 @@ public partial class StartupPage : ContentPage
             var route = await _router.ResolveStartRouteAsync();
 
             UserIdLabel.Text = _session.UserId;
-            await Shell.Current.GoToAsync(route);
+
+            if (!await AppNavigator.GoAsync(route))
+            {
+                Spinner.IsRunning = false;
+                StatusLabel.Text = "Could not open the app's first screen.";
+            }
         }
         catch (Exception exception)
         {
