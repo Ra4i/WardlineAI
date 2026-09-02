@@ -142,6 +142,18 @@ Two rules are worth knowing before you add a screen: navigate through
 Android — and add the route to `AppRoutes` *and* to either `AppShell.xaml` or
 `RouteRegistrar`, or the app will refuse to start and tell you which you missed.
 
+## Dashboards
+
+Each mode's home screen is built from one card component with four states —
+loading, loaded, placeholder, error. [docs/dashboards.md](docs/dashboards.md)
+covers what each mode shows, why a failed backend call disables exactly one card
+and nothing else, and the two tests that stop a dashboard from linking at a
+route the shell does not have.
+
+One rule is enforced by a test rather than by review: a card for a feature that
+does not exist yet is a `Placeholder`, never a `Loaded` zero. **Never fake
+numbers** — no non-`Loaded` card value may parse as a number.
+
 ## Preferences
 
 Notifications, safe-mode default, app lock and language live on `users.preferences`

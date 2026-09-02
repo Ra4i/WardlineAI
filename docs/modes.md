@@ -67,6 +67,7 @@ replaces the navigation stack — a user cannot back-navigate into mode selectio
 after choosing. `AppRoutes` is the whole app's route catalog, not just the mode
 dashboards; see [navigation.md](navigation.md).
 
-The dashboards themselves are placeholders until TASK-009; each shows its own
-Bulgarian label so the three are visibly distinct. Since TASK-008 each is the
-first tab of its mode's tab bar, and the tab set differs per mode.
+Each dashboard is the first tab of its mode's tab bar, and the tab set differs
+per mode — see [navigation.md](navigation.md). What the three actually show, and
+which of it is real data versus a labelled stub, is in
+[dashboards.md](dashboards.md).

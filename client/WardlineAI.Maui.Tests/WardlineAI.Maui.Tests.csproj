@@ -21,6 +21,8 @@
   <ItemGroup>
     <Compile Include="..\WardlineAI.Maui\Services\AppMode.cs" Link="Services\AppMode.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\AppRoutes.cs" Link="Services\AppRoutes.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\DashboardCard.cs" Link="Services\DashboardCard.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\DashboardPresenter.cs" Link="Services\DashboardPresenter.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\ISessionStore.cs" Link="Services\ISessionStore.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\ModeLabels.cs" Link="Services\ModeLabels.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\PreferencesService.cs" Link="Services\PreferencesService.cs" />
