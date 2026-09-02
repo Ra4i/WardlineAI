@@ -2,13 +2,14 @@ namespace WardlineAI.Maui;
 
 public partial class App : Application
 {
-    public App()
+    private readonly IServiceProvider _services;
+
+    public App(IServiceProvider services)
     {
         InitializeComponent();
+        _services = services;
     }
 
-    protected override Window CreateWindow(IActivationState? activationState)
-    {
-        return new Window(new MainPage());
-    }
+    protected override Window CreateWindow(IActivationState? activationState) =>
+        new(_services.GetRequiredService<MainPage>());
 }

@@ -39,9 +39,12 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
         modelBuilder.Entity<User>(entity =>
         {
             entity.ToTable("users");
+            // Anonymous users leave both null; PostgreSQL allows any number of
+            // nulls in a unique index, so the constraint still holds for the
+            // users who do supply an address.
             entity.HasIndex(e => e.Email).IsUnique();
-            entity.Property(e => e.Email).HasMaxLength(320).IsRequired();
-            entity.Property(e => e.PasswordHash).HasMaxLength(255).IsRequired();
+            entity.Property(e => e.Email).HasMaxLength(320);
+            entity.Property(e => e.PasswordHash).HasMaxLength(255);
             entity.Property(e => e.DisplayName).HasMaxLength(255);
             entity.Property(e => e.PhoneNumber).HasMaxLength(50);
             entity.Property(e => e.Preferences).HasColumnType("jsonb");

@@ -7,22 +7,37 @@ using Microsoft.Extensions.DependencyInjection;
 namespace WardlineAI.Api.Tests;
 
 // Boots the real Program pipeline with configuration that satisfies startup
-// validation, plus the test-only controller used to exercise error handling.
-// No database connection is opened: none of these tests touch EF Core.
-public class WardlineApiFactory(string environmentName = "Development") : WebApplicationFactory<Program>
+// validation, plus the test-only controllers used to exercise error handling
+// and the session authorization policy.
+//
+// connectionString is supplied only by the tests that need real persistence,
+// which point it at a throwaway container. Left null, the deliberately
+// unreachable string in appsettings.Test.json stands, so a test that opens a
+// connection by accident fails instead of reaching a real database.
+public class WardlineApiFactory(string environmentName = "Test", string? connectionString = null)
+    : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(environmentName);
 
-        builder.ConfigureAppConfiguration((_, configuration) =>
-            configuration.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Database:ConnectionString"] = "Host=localhost;Database=unused;Username=unused;Password=unused",
-                ["AiService:BaseUrl"] = "http://ai-service.invalid",
-                ["AiService:TimeoutSeconds"] = "15",
-                ["Jwt:SigningKey"] = "test-signing-key-with-at-least-32-chars",
-            }));
+        // Layered last, and unconditionally: the handful of tests that run under
+        // Development or Production to assert environment-specific behaviour must
+        // still get test credentials rather than the developer's own settings.
+        builder.ConfigureAppConfiguration((context, configuration) =>
+            configuration.AddJsonFile(
+                Path.Combine(context.HostingEnvironment.ContentRootPath, "appsettings.Test.json"),
+                optional: false,
+                reloadOnChange: false));
+
+        if (connectionString is not null)
+        {
+            builder.ConfigureAppConfiguration((_, configuration) =>
+                configuration.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Database:ConnectionString"] = connectionString,
+                }));
+        }
 
         builder.ConfigureTestServices(services =>
             services.AddControllers().AddApplicationPart(typeof(ErrorTestController).Assembly));

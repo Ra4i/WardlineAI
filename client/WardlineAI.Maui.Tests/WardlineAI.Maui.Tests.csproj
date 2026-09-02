@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>WardlineAI.Maui.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <!--
+    The session code is linked in as source rather than reached through a
+    project reference: WardlineAI.Maui only targets net10.0-android and
+    net10.0-ios, so referencing it would drag the MAUI workloads (and a macOS
+    host, for iOS) into what is plain .NET logic. Everything linked here is
+    deliberately free of Microsoft.Maui types; the platform-specific pieces —
+    SecureSessionStore and ApiOptions — stay in the app.
+  -->
+  <ItemGroup>
+    <Compile Include="..\WardlineAI.Maui\Services\ISessionStore.cs" Link="Services\ISessionStore.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\SessionAuthenticationHandler.cs" Link="Services\SessionAuthenticationHandler.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\SessionClient.cs" Link="Services\SessionClient.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\SessionResponse.cs" Link="Services\SessionResponse.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\SessionService.cs" Link="Services\SessionService.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+</Project>

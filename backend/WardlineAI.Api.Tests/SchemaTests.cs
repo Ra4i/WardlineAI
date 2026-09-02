@@ -97,19 +97,19 @@ public class SchemaTests(PostgresFixture fixture)
     }
 
     [Theory]
-    [InlineData("conversations", "user_id", "users", "NO ACTION")]
+    [InlineData("conversations", "user_id", "users", "RESTRICT")]
     [InlineData("messages", "conversation_id", "conversations", "CASCADE")]
-    [InlineData("risk_assessments", "user_id", "users", "NO ACTION")]
+    [InlineData("risk_assessments", "user_id", "users", "RESTRICT")]
     [InlineData("action_plans", "risk_assessment_id", "risk_assessments", "CASCADE")]
-    [InlineData("action_plans", "user_id", "users", "NO ACTION")]
+    [InlineData("action_plans", "user_id", "users", "RESTRICT")]
     [InlineData("action_plan_tasks", "action_plan_id", "action_plans", "CASCADE")]
-    [InlineData("journal_entries", "user_id", "users", "NO ACTION")]
-    [InlineData("progress_snapshots", "user_id", "users", "NO ACTION")]
-    [InlineData("user_badges", "user_id", "users", "NO ACTION")]
+    [InlineData("journal_entries", "user_id", "users", "RESTRICT")]
+    [InlineData("progress_snapshots", "user_id", "users", "RESTRICT")]
+    [InlineData("user_badges", "user_id", "users", "RESTRICT")]
     [InlineData("user_badges", "badge_id", "badges", "CASCADE")]
-    [InlineData("user_points", "user_id", "users", "NO ACTION")]
-    [InlineData("sos_events", "user_id", "users", "NO ACTION")]
-    [InlineData("trusted_contacts", "user_id", "users", "NO ACTION")]
+    [InlineData("user_points", "user_id", "users", "RESTRICT")]
+    [InlineData("sos_events", "user_id", "users", "RESTRICT")]
+    [InlineData("trusted_contacts", "user_id", "users", "RESTRICT")]
     public async Task Foreign_key_targets_expected_table_with_expected_delete_rule(
         string table, string column, string referencedTable, string deleteRule)
     {

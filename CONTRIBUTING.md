@@ -1,0 +1,124 @@
+# Contributing to WardlineAI
+
+WardlineAI is three parts in one repository:
+
+| Part | Path | Stack |
+| --- | --- | --- |
+| Backend API | `backend/` | ASP.NET Core (.NET 10), EF Core, PostgreSQL |
+| AI service | `ai-service/` | FastAPI (Python), stateless |
+| Client | `client/` | .NET MAUI (Android + iOS) |
+
+The backend owns the database. The AI service never connects to PostgreSQL.
+
+## Prerequisites
+
+- .NET SDK **10.0.303** (the version CI pins)
+- Python **3.12**
+- Docker — the backend schema and migration tests start a throwaway PostgreSQL
+  container via Testcontainers
+- For the client: the MAUI workloads (`dotnet workload restore client/WardlineAI.Maui.sln`),
+  a JDK 17 for Android, and macOS with Xcode for the iOS target framework
+
+## Running the tests
+
+### Backend
+
+```bash
+dotnet restore backend/WardlineAI.Api/WardlineAI.Api.csproj
+dotnet restore backend/WardlineAI.Api.Tests/WardlineAI.Api.Tests.csproj
+dotnet build backend/WardlineAI.Api.Tests/WardlineAI.Api.Tests.csproj -c Release --no-restore
+dotnet test backend/WardlineAI.Api.Tests/WardlineAI.Api.Tests.csproj -c Release --no-build
+```
+
+Docker must be running. To skip the tests that need it:
+
+```bash
+dotnet test backend/WardlineAI.Api.Tests/WardlineAI.Api.Tests.csproj \
+  --filter "FullyQualifiedName!~SchemaTests&FullyQualifiedName!~MigrationReversibilityTests"
+```
+
+### AI service
+
+```bash
+cd ai-service
+python -m venv .venv
+source .venv/bin/activate    # Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt
+
+ruff check .
+ruff format --check .
+pytest -q
+```
+
+### Client
+
+The session logic is plain .NET and has its own test project, which needs no
+MAUI workloads and runs anywhere:
+
+```bash
+dotnet test client/WardlineAI.Maui.Tests/WardlineAI.Maui.Tests.csproj
+```
+
+It links the session sources in with `<Compile Include>` rather than referencing
+the app project, because `WardlineAI.Maui` only targets `net10.0-android` and
+`net10.0-ios`. Anything you add under `client/WardlineAI.Maui/Services/` that
+should be testable this way must stay free of `Microsoft.Maui` types — the
+platform-specific pieces (`SecureSessionStore`, `ApiOptions`) do not.
+
+Building the app itself does need the workloads:
+
+```bash
+dotnet workload restore client/WardlineAI.Maui.sln
+dotnet build client/WardlineAI.Maui.sln -c Release
+```
+
+On Linux or Windows you can only build the Android target framework:
+`dotnet build client/WardlineAI.Maui/WardlineAI.Maui.csproj -f net10.0-android`.
+
+To check by hand that a session survives a restart, run the API
+(`docker compose up`), launch the app, note the GUID on the start screen, then
+force-quit and relaunch: the same GUID means the stored token was reused. See
+[docs/authentication.md](docs/authentication.md).
+
+## Test environment separation
+
+Tests must never reach a development or production database. Two files enforce
+this, and both are committed — neither holds a real secret.
+
+**`backend/WardlineAI.Api/appsettings.Test.json`** is the configuration for the
+`Test` environment. `WardlineApiFactory` runs in that environment by default and
+layers this file on top even for the few tests that boot the API as
+`Development` or `Production` to assert environment-specific behaviour. Its
+connection string points at an unreachable host on purpose: a test that opens a
+connection should fail loudly rather than quietly hit your dev database. Tests
+that genuinely need PostgreSQL start their own container instead.
+
+**`ai-service/.env.test`** is loaded by `ai-service/tests/conftest.py` before
+anything imports the app, with `override=True` so your own exported variables
+cannot leak into a test run. It sets `WARDLINE_ENV=test` and clears
+`DATABASE_URL`. The AI service is stateless: if `DATABASE_URL` is set, startup
+raises rather than proceeding.
+
+Your own local configuration goes in `.env` (see `.env.example`) and
+`appsettings.Development.json`. Neither is read during a test run.
+
+## Authentication
+
+The app is anonymous end to end: `POST /session` creates a user row with no
+identity fields and returns a bearer token carrying only that user's GUID.
+[docs/authentication.md](docs/authentication.md) covers the token's claims, its
+90-day reissue-on-use lifetime, and the rule that nothing derived from user
+content may ever be added to a JWT payload.
+
+## CI
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs three jobs —
+`backend`, `ai-service`, `client` — on every pull request and on pushes to
+`main`. All three must be green before merging.
+
+The .NET SDK and Python versions are pinned in the workflow's `env` block so a
+runner image update cannot change what a green run means. Bump them there and in
+the prerequisites above together.
+
+CI needs no secrets, and nothing in the workflow depends on a local path — if a
+job passes only on your machine, that is the bug.

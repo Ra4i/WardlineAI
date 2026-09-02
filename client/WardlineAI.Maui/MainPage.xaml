@@ -3,11 +3,24 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="WardlineAI.Maui.MainPage">
 
-    <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center">
+    <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="12" Padding="24">
         <Label
             Text="WardlineAI"
             FontSize="32"
             HorizontalOptions="Center" />
+
+        <!-- Shows the anonymous id the API sees, so a relaunch can be checked
+             by eye: the same id means the stored token was reused. -->
+        <Label
+            x:Name="StatusLabel"
+            Text="Starting an anonymous session…"
+            HorizontalTextAlignment="Center" />
+
+        <Label
+            x:Name="UserIdLabel"
+            FontSize="12"
+            FontFamily="Monospace"
+            HorizontalTextAlignment="Center" />
     </VerticalStackLayout>
 
 </ContentPage>

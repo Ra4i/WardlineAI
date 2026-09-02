@@ -1,6 +1,12 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+using WardlineAI.Api.Authentication;
 using WardlineAI.Api.Configuration;
 using WardlineAI.Api.Data;
 using WardlineAI.Api.Errors;
@@ -60,6 +66,65 @@ public static class ServiceCollectionExtensions
 
         return services;
     }
+
+    // Anonymous bearer authentication. The signing key comes from the Jwt
+    // configuration section — validated at startup, never hardcoded — and a
+    // token carries nothing but the user's GUID and its validity window.
+    public static IServiceCollection AddWardlineAuthentication(this IServiceCollection services)
+    {
+        services.AddHttpContextAccessor();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<SessionTokenService>();
+        services.AddScoped<ICurrentUser, CurrentUser>();
+
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer();
+
+        // Bound here rather than inline above so the options come from the same
+        // validated JwtOptions instance the token service issues with.
+        services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+            .Configure<IOptions<JwtOptions>>((bearer, jwt) =>
+            {
+                var options = jwt.Value;
+
+                // Keep `sub` as `sub` instead of remapping it to the legacy
+                // ClaimTypes URIs; ClaimsPrincipalExtensions reads it by name.
+                bearer.MapInboundClaims = false;
+
+                bearer.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidateIssuer = true,
+                    ValidIssuer = options.Issuer,
+                    ValidateAudience = true,
+                    ValidAudience = options.Audience,
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKey = SessionTokenService.SigningKey(options),
+                    ValidateLifetime = true,
+                    ClockSkew = TimeSpan.FromSeconds(options.ClockSkewSeconds),
+                    ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+                    NameClaimType = JwtRegisteredClaimNames.Sub,
+                };
+
+                // A rejected token is the client's problem, not a server fault:
+                // the handler already answers 401, and UseStatusCodePages gives
+                // that response the standard error body. Suppressing the
+                // exception detail keeps validation failures out of the
+                // WWW-Authenticate header too.
+                bearer.IncludeErrorDetails = false;
+            });
+
+        services.AddAuthorizationBuilder()
+            .SetDefaultPolicy(SessionPolicy())
+            .AddPolicy(AuthorizationPolicies.AnonymousSession, SessionPolicy());
+
+        return services;
+    }
+
+    private static AuthorizationPolicy SessionPolicy() =>
+        new AuthorizationPolicyBuilder(JwtBearerDefaults.AuthenticationScheme)
+            .RequireAuthenticatedUser()
+            .RequireAssertion(context => context.User.FindUserId() is not null)
+            .Build();
 
     public static IServiceCollection AddWardlineErrorHandling(this IServiceCollection services)
     {

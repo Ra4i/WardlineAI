@@ -5,6 +5,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddWardlineOptions(builder.Configuration, builder.Environment);
 builder.Services.AddWardlineDatabase();
 builder.Services.AddWardlineErrorHandling();
+builder.Services.AddWardlineAuthentication();
 builder.Services.AddAiServiceClient();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
@@ -15,6 +16,12 @@ var app = builder.Build();
 app.UseWardlineRequestLogging();
 app.UseExceptionHandler();
 app.UseWardlineStatusCodeResponses();
+
+// Below the status-code middleware, so the empty 401 the bearer handler
+// produces for a missing, expired or malformed token comes back in the
+// standard {"error":{...}} shape rather than with no body.
+app.UseAuthentication();
+app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {

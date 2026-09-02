@@ -3,8 +3,13 @@ namespace WardlineAI.Api.Entities;
 public class User
 {
     public Guid Id { get; set; }
-    public string Email { get; set; } = null!;
-    public string PasswordHash { get; set; } = null!;
+
+    // Nullable by design. A WardlineAI account is anonymous: POST /session
+    // creates a row whose only content is an opaque id and timestamps. These
+    // columns exist for a future opt-in "claim your account" flow and stay
+    // null until the user chooses to supply them.
+    public string? Email { get; set; }
+    public string? PasswordHash { get; set; }
     public string? DisplayName { get; set; }
     public string? PhoneNumber { get; set; }
     public DateOnly? DateOfBirth { get; set; }
