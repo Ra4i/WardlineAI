@@ -9,6 +9,7 @@ public static class ModeRoutes
     public const string ProblemDashboard = "problem-dashboard";
     public const string ParentDashboard = "parent-dashboard";
     public const string FriendDashboard = "friend-dashboard";
+    public const string Settings = "settings";
 
     public static string For(AppMode mode) => mode switch
     {

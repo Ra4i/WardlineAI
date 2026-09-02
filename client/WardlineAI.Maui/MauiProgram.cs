@@ -24,6 +24,7 @@ public static class MauiProgram
             .AddHttpMessageHandler<SessionAuthenticationHandler>();
 
         builder.Services.AddSingleton<ProfileService>();
+        builder.Services.AddSingleton<PreferencesService>();
         builder.Services.AddSingleton<StartupRouter>();
 
         builder.Services.AddSingleton<AppShell>();
@@ -32,6 +33,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<ProblemDashboardPage>();
         builder.Services.AddSingleton<ParentDashboardPage>();
         builder.Services.AddSingleton<FriendDashboardPage>();
+        builder.Services.AddSingleton<SettingsPage>();
 
         return builder.Build();
     }

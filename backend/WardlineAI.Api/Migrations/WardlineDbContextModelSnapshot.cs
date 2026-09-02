@@ -795,8 +795,11 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnName("phone_number");
 
                     b.Property<string>("Preferences")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("jsonb")
-                        .HasColumnName("preferences");
+                        .HasColumnName("preferences")
+                        .HasDefaultValueSql("'{\"notificationsEnabled\":true,\"safeModeDefault\":false,\"appLockEnabled\":false,\"language\":\"bg\"}'::jsonb");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()

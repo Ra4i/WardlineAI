@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using WardlineAI.Api.Entities;
 
 namespace WardlineAI.Api.Data;
@@ -60,7 +61,20 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
                     mode => UserModes.ToWire(mode!.Value),
                     value => UserModes.Parse(value));
 
-            entity.Property(e => e.Preferences).HasColumnType("jsonb");
+            // jsonb on the way out, a typed record on the way in. The comparer
+            // is what makes EF notice a change: without one it would compare
+            // UserPreferences by reference rather than by value. The snapshot
+            // returns the same instance because the record is immutable.
+            entity.Property(e => e.Preferences)
+                .HasColumnType("jsonb")
+                .HasDefaultValueSql($"'{UserPreferences.Default.ToJson()}'::jsonb")
+                .HasConversion(
+                    preferences => preferences.ToJson(),
+                    json => UserPreferences.FromJson(json),
+                    new ValueComparer<UserPreferences>(
+                        (left, right) => left!.Equals(right),
+                        preferences => preferences.GetHashCode(),
+                        preferences => preferences));
             entity.Property(e => e.IsActive).HasDefaultValue(true);
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");

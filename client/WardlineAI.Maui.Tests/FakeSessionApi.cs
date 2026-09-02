@@ -12,6 +12,7 @@ public sealed class FakeSessionApi : HttpMessageHandler
 {
     private readonly HashSet<string> _validTokens = [];
     private readonly Dictionary<string, string?> _modes = [];
+    private readonly Dictionary<string, UserPreferences> _preferences = [];
     private int _issued;
 
     public int SessionsCreated { get; private set; }
@@ -20,7 +21,15 @@ public sealed class FakeSessionApi : HttpMessageHandler
 
     public int ModeUpdates { get; private set; }
 
+    // The raw bodies of every PATCH /preferences, so a test can assert that
+    // only the changed key was sent.
+    public List<string> ObservedPreferenceUpdates { get; } = [];
+
     public List<string?> ObservedAuthorizationHeaders { get; } = [];
+
+    // Simulates the API refusing the next preferences update — a 400 for a bad
+    // value, a 500, a proxy in the way.
+    public bool FailNextPreferencesUpdate { get; set; }
 
     // Simulates the API refusing the next mode update — a 500, a rejected
     // value, a proxy in the way. The client must not navigate on a failure.
@@ -64,6 +73,12 @@ public sealed class FakeSessionApi : HttpMessageHandler
 
             case "/profile/mode" when request.Method == HttpMethod.Patch:
                 return await UpdateModeAsync(userId, request, cancellationToken);
+
+            case "/preferences" when request.Method == HttpMethod.Get:
+                return Json(HttpStatusCode.OK, _preferences[userId]);
+
+            case "/preferences" when request.Method == HttpMethod.Patch:
+                return await UpdatePreferencesAsync(userId, request, cancellationToken);
         }
 
         // Any other route stands in for a protected feature endpoint.
@@ -95,10 +110,56 @@ public sealed class FakeSessionApi : HttpMessageHandler
         return Json(HttpStatusCode.OK, new ProfileResponse(userId, _modes[userId]));
     }
 
+    // Mirrors the API: an absent key means "leave alone", an unknown key is a
+    // 400, and the complete set always comes back.
+    private async Task<HttpResponseMessage> UpdatePreferencesAsync(
+        string userId, HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var body = await request.Content!.ReadAsStringAsync(cancellationToken);
+        ObservedPreferenceUpdates.Add(body);
+
+        if (FailNextPreferencesUpdate)
+        {
+            FailNextPreferencesUpdate = false;
+            return new HttpResponseMessage(HttpStatusCode.BadRequest);
+        }
+
+        var update = JsonSerializer.Deserialize<JsonElement>(body);
+        var current = _preferences[userId];
+
+        foreach (var property in update.EnumerateObject())
+        {
+            if (!KnownKeys.Contains(property.Name))
+            {
+                return new HttpResponseMessage(HttpStatusCode.BadRequest);
+            }
+        }
+
+        _preferences[userId] = current with
+        {
+            NotificationsEnabled = Bool(update, "notificationsEnabled") ?? current.NotificationsEnabled,
+            SafeModeDefault = Bool(update, "safeModeDefault") ?? current.SafeModeDefault,
+            AppLockEnabled = Bool(update, "appLockEnabled") ?? current.AppLockEnabled,
+            Language = Text(update, "language") ?? current.Language,
+        };
+
+        return Json(HttpStatusCode.OK, _preferences[userId]);
+    }
+
+    private static readonly HashSet<string> KnownKeys =
+        ["notificationsEnabled", "safeModeDefault", "appLockEnabled", "language"];
+
+    private static bool? Bool(JsonElement body, string name) =>
+        body.TryGetProperty(name, out var value) ? value.GetBoolean() : null;
+
+    private static string? Text(JsonElement body, string name) =>
+        body.TryGetProperty(name, out var value) ? value.GetString() : null;
+
     private string NewUser()
     {
         var userId = Guid.NewGuid().ToString();
         _modes[userId] = null;
+        _preferences[userId] = new UserPreferences();
 
         return userId;
     }

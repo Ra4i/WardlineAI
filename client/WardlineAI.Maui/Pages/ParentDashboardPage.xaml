@@ -13,6 +13,10 @@
         <Label Text="Dashboard placeholder — content arrives with TASK-009."
                FontSize="14"
                HorizontalTextAlignment="Center" />
+
+        <!-- Temporary: the real dashboards will have their own navigation.
+             Here so Settings is reachable at all. -->
+        <Button Text="Settings" Clicked="OnSettingsClicked" />
     </VerticalStackLayout>
 
 </ContentPage>

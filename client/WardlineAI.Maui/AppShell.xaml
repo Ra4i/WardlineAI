@@ -14,5 +14,6 @@
     <ShellContent x:Name="ProblemContent" Route="problem-dashboard" />
     <ShellContent x:Name="ParentContent" Route="parent-dashboard" />
     <ShellContent x:Name="FriendContent" Route="friend-dashboard" />
+    <ShellContent x:Name="SettingsContent" Route="settings" />
 
 </Shell>

@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.JsonWebTokens;
 using WardlineAI.Api.Contracts;
+using WardlineAI.Api.Entities;
 
 namespace WardlineAI.Api.Tests;
 
@@ -49,7 +50,9 @@ public class SessionEndpointTests(PostgresFixture fixture)
         Assert.Null(user.DisplayName);
         Assert.Null(user.PhoneNumber);
         Assert.Null(user.DateOfBirth);
-        Assert.Null(user.Preferences);
+
+        // Not null, but nothing personal either: the documented defaults.
+        Assert.Equal(UserPreferences.Default, user.Preferences);
     }
 
     [Fact]

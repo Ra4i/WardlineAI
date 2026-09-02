@@ -128,6 +128,14 @@ persona. [docs/modes.md](docs/modes.md) covers the enum, the CHECK constraint
 behind it, the `/profile` endpoints, and the rule that the Bulgarian UI labels
 live only in `ModeLabels.cs`.
 
+## Preferences
+
+Notifications, safe-mode default, app lock and language live on `users.preferences`
+as `jsonb` — typed all the way through, never arbitrary JSON.
+[docs/preferences.md](docs/preferences.md) covers the documented shape, how to add
+a preference, why unknown keys are a 400, and the two client behaviours that are
+easy to get wrong.
+
 ## CI
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs three jobs —

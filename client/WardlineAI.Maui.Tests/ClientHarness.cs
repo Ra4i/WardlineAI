@@ -23,9 +23,11 @@ public sealed class ClientHarness(FakeSessionApi api, FakeSessionStore store)
             BaseAddress = BaseAddress,
         };
 
-        var profile = new ProfileService(new WardlineApiClient(authenticated));
+        var api = new WardlineApiClient(authenticated);
+        var profile = new ProfileService(api);
 
-        return new Services(session, profile, new StartupRouter(session, profile));
+        return new Services(
+            session, profile, new PreferencesService(api), new StartupRouter(session, profile));
     }
 
     private HttpClient Client() =>
@@ -33,5 +35,9 @@ public sealed class ClientHarness(FakeSessionApi api, FakeSessionStore store)
 
     private static Uri BaseAddress => new("http://api.test");
 
-    public sealed record Services(SessionService Session, ProfileService Profile, StartupRouter Router);
+    public sealed record Services(
+        SessionService Session,
+        ProfileService Profile,
+        PreferencesService Preferences,
+        StartupRouter Router);
 }

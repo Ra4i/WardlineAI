@@ -9,7 +9,8 @@ public partial class AppShell : Shell
         ModeSelectionPage modeSelection,
         ProblemDashboardPage problem,
         ParentDashboardPage parent,
-        FriendDashboardPage friend)
+        FriendDashboardPage friend,
+        SettingsPage settings)
     {
         InitializeComponent();
 
@@ -18,5 +19,6 @@ public partial class AppShell : Shell
         ProblemContent.Content = problem;
         ParentContent.Content = parent;
         FriendContent.Content = friend;
+        SettingsContent.Content = settings;
     }
 }

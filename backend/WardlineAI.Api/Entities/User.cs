@@ -17,7 +17,10 @@ public class User
     // Null until the user picks one on the mode-selection screen.
     public UserMode? Mode { get; set; }
 
-    public string? Preferences { get; set; }
+    // Never null: a new user starts on the documented defaults. Typed rather
+    // than a raw JSON string so features reading a preference cannot be handed
+    // something arbitrary — see UserPreferences.
+    public UserPreferences Preferences { get; set; } = UserPreferences.Default;
 
     public bool IsActive { get; set; } = true;
     public DateTimeOffset? DeletedAt { get; set; }

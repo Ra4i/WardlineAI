@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="WardlineAI.Maui.Pages.SettingsPage"
+             Shell.NavBarIsVisible="True"
+             Title="Settings">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="24" Spacing="20">
+
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <Label Grid.Column="0" Text="Notifications" VerticalOptions="Center" />
+                <Switch x:Name="NotificationsSwitch" Grid.Column="1" Toggled="OnNotificationsToggled" />
+            </Grid>
+
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <Label Grid.Column="0" Text="Start in Safe Mode" VerticalOptions="Center" />
+                <Switch x:Name="SafeModeSwitch" Grid.Column="1" Toggled="OnSafeModeToggled" />
+            </Grid>
+
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <Label Grid.Column="0" Text="App lock" VerticalOptions="Center" />
+                <Switch x:Name="AppLockSwitch" Grid.Column="1" Toggled="OnAppLockToggled" />
+            </Grid>
+
+            <VerticalStackLayout Spacing="6">
+                <Label Text="Language" />
+                <Picker x:Name="LanguagePicker" SelectedIndexChanged="OnLanguageChanged" />
+            </VerticalStackLayout>
+
+            <Label x:Name="StatusLabel"
+                   IsVisible="False"
+                   HorizontalTextAlignment="Center" />
+
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>

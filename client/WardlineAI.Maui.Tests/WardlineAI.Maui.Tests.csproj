@@ -21,6 +21,8 @@
     <Compile Include="..\WardlineAI.Maui\Services\ISessionStore.cs" Link="Services\ISessionStore.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\ModeLabels.cs" Link="Services\ModeLabels.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\ModeRoutes.cs" Link="Services\ModeRoutes.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\PreferencesService.cs" Link="Services\PreferencesService.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\PreferencesUpdate.cs" Link="Services\PreferencesUpdate.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\ProfileResponse.cs" Link="Services\ProfileResponse.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\ProfileService.cs" Link="Services\ProfileService.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\SessionAuthenticationHandler.cs" Link="Services\SessionAuthenticationHandler.cs" />
@@ -28,6 +30,7 @@
     <Compile Include="..\WardlineAI.Maui\Services\SessionResponse.cs" Link="Services\SessionResponse.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\SessionService.cs" Link="Services\SessionService.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\StartupRouter.cs" Link="Services\StartupRouter.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\UserPreferences.cs" Link="Services\UserPreferences.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\WardlineApiClient.cs" Link="Services\WardlineApiClient.cs" />
   </ItemGroup>
 
