@@ -43,14 +43,8 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
                 "ck_users_mode",
                 $"mode IS NULL OR mode IN ('{string.Join("', '", UserModes.All)}')"));
 
-            // Anonymous users leave both null; PostgreSQL allows any number of
-            // nulls in a unique index, so the constraint still holds for the
-            // users who do supply an address.
-            entity.HasIndex(e => e.Email).IsUnique();
-            entity.Property(e => e.Email).HasMaxLength(320);
-            entity.Property(e => e.PasswordHash).HasMaxLength(255);
-            entity.Property(e => e.DisplayName).HasMaxLength(255);
-            entity.Property(e => e.PhoneNumber).HasMaxLength(50);
+            // No identity columns and no unique index over an address: see
+            // User, which has no such properties to configure.
 
             // Stored as its wire spelling rather than an int, so the column
             // stays readable and a CHECK constraint can pin the allowed values

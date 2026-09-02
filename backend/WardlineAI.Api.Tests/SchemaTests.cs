@@ -10,10 +10,7 @@ public class SchemaTests(PostgresFixture fixture)
     {
         {
             "users",
-            [
-                "id", "email", "password_hash", "display_name", "phone_number", "date_of_birth",
-                "mode", "preferences", "is_active", "deleted_at", "created_at", "updated_at",
-            ]
+            ["id", "mode", "preferences", "is_active", "deleted_at", "created_at", "updated_at"]
         },
         { "conversations", ["id", "user_id", "title", "started_at", "ended_at", "created_at", "updated_at"] },
         { "messages", ["id", "conversation_id", "role", "content", "created_at"] },
@@ -57,6 +54,21 @@ public class SchemaTests(PostgresFixture fixture)
             ]
         },
     };
+
+    // The column list above already pins the table exactly, but this failure
+    // reads as what it is — an anonymity regression — rather than as a diff.
+    // WardlineAI users have no name, email, phone, birth date or password, and
+    // the guarantee is that there is no column for one to be written to.
+    [Fact]
+    public async Task Users_table_has_no_identifying_columns()
+    {
+        var columns = await QueryStringsAsync(
+            "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users'");
+
+        Assert.Empty(columns.Intersect(
+            ["email", "password_hash", "display_name", "phone_number", "date_of_birth", "name", "username"],
+            StringComparer.Ordinal));
+    }
 
     [Theory]
     [MemberData(nameof(ExpectedTables))]

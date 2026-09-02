@@ -4,15 +4,16 @@ public class User
 {
     public Guid Id { get; set; }
 
-    // Nullable by design. A WardlineAI account is anonymous: POST /session
-    // creates a row whose only content is an opaque id and timestamps. These
-    // columns exist for a future opt-in "claim your account" flow and stay
-    // null until the user chooses to supply them.
-    public string? Email { get; set; }
-    public string? PasswordHash { get; set; }
-    public string? DisplayName { get; set; }
-    public string? PhoneNumber { get; set; }
-    public DateOnly? DateOfBirth { get; set; }
+    // There is deliberately no name, email, phone, date of birth or password
+    // here, and no column for one either. A WardlineAI account is anonymous:
+    // POST /session creates a row whose only content is an opaque id, the
+    // user's mode, their preferences and timestamps.
+    //
+    // Nullable columns for a future "claim your account" flow were the earlier
+    // shape, and they were the wrong one — a column that exists is a column
+    // something eventually writes to, and the guarantee this app makes to the
+    // people using it is that there is nothing here to leak. Identity, if it is
+    // ever wanted, belongs in its own table added deliberately.
 
     // Null until the user picks one on the mode-selection screen.
     public UserMode? Mode { get; set; }

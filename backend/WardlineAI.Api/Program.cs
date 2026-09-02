@@ -31,6 +31,10 @@ if (app.Environment.IsDevelopment())
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapControllers();
 
+// Before the first request rather than on it: the schema is a precondition for
+// serving, not something to discover halfway through a session handshake.
+await app.MigrateWardlineDatabaseAsync();
+
 app.Run();
 
 public partial class Program;
