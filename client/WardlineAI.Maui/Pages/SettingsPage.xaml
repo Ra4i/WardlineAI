@@ -8,6 +8,15 @@
     <ScrollView>
         <VerticalStackLayout Padding="24" Spacing="20">
 
+            <!-- First, because it is the persona the rest of the app is
+                 drawn for, not a preference. Its items are filled in from
+                 ModeLabels in code-behind rather than typed here, so the spec
+                 wording still has exactly one source. -->
+            <VerticalStackLayout Spacing="6">
+                <Label Text="Mode" />
+                <Picker x:Name="ModePicker" SelectedIndexChanged="OnModeChanged" />
+            </VerticalStackLayout>
+
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                 <Label Grid.Column="0" Text="Notifications" VerticalOptions="Center" />
                 <Switch x:Name="NotificationsSwitch" Grid.Column="1" Toggled="OnNotificationsToggled" />

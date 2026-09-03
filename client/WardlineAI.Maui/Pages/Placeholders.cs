@@ -55,11 +55,6 @@ public sealed class SosPage : PlaceholderPage
     }
 }
 
-public sealed class RiskAssessmentPage : PlaceholderPage
-{
-    public RiskAssessmentPage() : base("Оценка на риска", "TASK-010") { }
-}
-
 public sealed class ActionPlanPage : PlaceholderPage
 {
     public ActionPlanPage() : base("Първата крачка", "TASK-012") { }

@@ -10,6 +10,7 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
     public DbSet<Conversation> Conversations => Set<Conversation>();
     public DbSet<Message> Messages => Set<Message>();
     public DbSet<RiskAssessment> RiskAssessments => Set<RiskAssessment>();
+    public DbSet<RiskAssessmentQuestion> RiskAssessmentQuestions => Set<RiskAssessmentQuestion>();
     public DbSet<ActionPlan> ActionPlans => Set<ActionPlan>();
     public DbSet<ActionPlanTask> ActionPlanTasks => Set<ActionPlanTask>();
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
@@ -116,6 +117,58 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
                 .WithMany(u => u.RiskAssessments)
                 .HasForeignKey(e => e.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<RiskAssessmentQuestion>(entity =>
+        {
+            // The question bank. Rows, not C#, so the questionnaire can be
+            // reworded or extended without redeploying anything.
+            entity.ToTable("risk_assessment_questions", table =>
+            {
+                // Same arrangement as ck_users_mode: the allowed values are
+                // pinned in the database too, so a question inserted by hand
+                // cannot carry a dimension the scoring service has never heard
+                // of, or a kind the client cannot render.
+                table.HasCheckConstraint(
+                    "ck_risk_assessment_questions_dimension",
+                    $"dimension IN ('{string.Join("', '", RiskDimensions.All)}')");
+
+                table.HasCheckConstraint(
+                    "ck_risk_assessment_questions_kind",
+                    $"kind IN ('{string.Join("', '", QuestionKinds.All)}')");
+            });
+
+            entity.Property(e => e.Prompt).IsRequired();
+
+            entity.Property(e => e.Dimension)
+                .HasMaxLength(32)
+                .HasConversion(
+                    dimension => RiskDimensions.ToWire(dimension),
+                    value => RiskDimensions.Parse(value));
+
+            entity.Property(e => e.Kind).HasMaxLength(16).IsRequired();
+
+            // Same jsonb-with-a-comparer arrangement as users.preferences: the
+            // list is replaced wholesale rather than mutated, so comparing by
+            // serialised form is both correct and cheap.
+            entity.Property(e => e.Options)
+                .HasColumnType("jsonb")
+                .IsRequired()
+                .HasConversion(
+                    options => QuestionOptions.ToJson(options),
+                    json => QuestionOptions.FromJson(json),
+                    new ValueComparer<IReadOnlyList<QuestionOption>>(
+                        (left, right) => QuestionOptions.ToJson(left!) == QuestionOptions.ToJson(right!),
+                        options => QuestionOptions.ToJson(options).GetHashCode(),
+                        options => QuestionOptions.FromJson(QuestionOptions.ToJson(options))));
+
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
+
+            // The order the questionnaire is served in, and the filter every
+            // read applies.
+            entity.HasIndex(e => new { e.IsActive, e.DisplayOrder });
         });
 
         modelBuilder.Entity<ActionPlan>(entity =>

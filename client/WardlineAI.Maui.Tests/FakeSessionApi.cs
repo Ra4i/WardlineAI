@@ -35,6 +35,27 @@ public sealed class FakeSessionApi : HttpMessageHandler
     // value, a proxy in the way. The client must not navigate on a failure.
     public bool FailNextModeUpdate { get; set; }
 
+    // The bodies of every POST /risk-assessment/submit, so a test can assert
+    // what the questionnaire actually put on the wire.
+    public List<string> ObservedSubmissions { get; } = [];
+
+    // The question bank, settable because the whole point of TASK-010 is that
+    // the questionnaire is data: a test rewrites this and the client must
+    // render the new set without a line of it changing.
+    public List<Question> Questions { get; set; } =
+    [
+        new Question("q1", "substance_use_frequency", "Колко често?", "scale",
+            [new QuestionOption(0, "Никога"), new QuestionOption(1, "Рядко"), new QuestionOption(2, "Често")]),
+        new Question("q2", "mental_state", "Как се чувстваш?", "scale",
+            [new QuestionOption(0, "Добре"), new QuestionOption(1, "Тежко")]),
+        new Question("q3", "depressive_symptoms", "Тъжно ли ти е?", "choice",
+            [new QuestionOption(0, "Не"), new QuestionOption(1, "Да")]),
+    ];
+
+    // Simulates the API refusing the next submission — a 400 for a gap in the
+    // answers, a 500, a proxy in the way.
+    public bool FailNextSubmission { get; set; }
+
     // Simulates the token being rejected — expired, or the API's signing key
     // rotated. The client cannot tell the difference and should not care.
     public void RevokeAll() => _validTokens.Clear();
@@ -79,6 +100,12 @@ public sealed class FakeSessionApi : HttpMessageHandler
 
             case "/preferences" when request.Method == HttpMethod.Patch:
                 return await UpdatePreferencesAsync(userId, request, cancellationToken);
+
+            case "/risk-assessment/questions" when request.Method == HttpMethod.Get:
+                return Json(HttpStatusCode.OK, new QuestionnaireResponse(Questions));
+
+            case "/risk-assessment/submit" when request.Method == HttpMethod.Post:
+                return await SubmitAssessmentAsync(request, cancellationToken);
         }
 
         // Any other route stands in for a protected feature endpoint.
@@ -144,6 +171,42 @@ public sealed class FakeSessionApi : HttpMessageHandler
         };
 
         return Json(HttpStatusCode.OK, _preferences[userId]);
+    }
+
+    // Mirrors the API: every active question answered exactly once with an
+    // offered value, or a 400 and nothing stored.
+    private async Task<HttpResponseMessage> SubmitAssessmentAsync(
+        HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var body = await request.Content!.ReadAsStringAsync(cancellationToken);
+        ObservedSubmissions.Add(body);
+
+        if (FailNextSubmission)
+        {
+            FailNextSubmission = false;
+            return new HttpResponseMessage(HttpStatusCode.BadRequest);
+        }
+
+        var submission = JsonSerializer.Deserialize<SubmitAssessmentRequest>(body);
+        var answers = submission?.Answers ?? [];
+
+        var answered = answers
+            .GroupBy(answer => answer.QuestionId, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Select(answer => answer.Value).ToList(), StringComparer.Ordinal);
+
+        var complete = Questions.All(question =>
+            answered.TryGetValue(question.Id, out var values)
+            && values.Count == 1
+            && question.Options.Any(option => option.Value == values[0]));
+
+        if (!complete || answered.Count != Questions.Count)
+        {
+            return new HttpResponseMessage(HttpStatusCode.BadRequest);
+        }
+
+        return Json(
+            HttpStatusCode.Created,
+            new SubmittedAssessmentResponse(Guid.NewGuid().ToString()));
     }
 
     private static readonly HashSet<string> KnownKeys =

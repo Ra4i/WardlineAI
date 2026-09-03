@@ -51,6 +51,10 @@ public sealed class DashboardPresenter
             new DashboardCard("Последна значка", "Виж постиженията", AppRoutes.Tab(AppMode.Problem, Screen.Gamification))
                 .Awaiting("TASK-026"),
 
+            // The questionnaire's only way in. Without it the route exists but
+            // nothing reaches it, and TASK-012's plan has nothing to build on.
+            DashboardCard.Link("Оценка на риска", "Започни", AppRoutes.RiskAssessment),
+
             DashboardCard.Link(ScreenLabels.Chat, Open, AppRoutes.Tab(AppMode.Problem, Screen.Chat)),
             DashboardCard.Link(ScreenLabels.Diary, Open, AppRoutes.Tab(AppMode.Problem, Screen.Diary)),
             DashboardCard.Link(ScreenLabels.Education, Open, AppRoutes.Tab(AppMode.Problem, Screen.Education)),

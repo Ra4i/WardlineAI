@@ -11,6 +11,31 @@ public static class AppNavigator
 {
     public static Task<bool> GoAsync(string? route) => GoAsync(route, Shell.Current);
 
+    // Popping the pushed screen, rather than navigating to a named one. It has
+    // no route to check — ".." means "wherever this was pushed from" — so it
+    // gets its own method instead of being smuggled through IsKnown.
+    public static async Task<bool> GoBackAsync(Shell? shell = null)
+    {
+        shell ??= Shell.Current;
+
+        if (shell is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            await shell.GoToAsync("..");
+            return true;
+        }
+        catch (Exception)
+        {
+            // Nothing to pop: the screen is the root of its tab. Staying put is
+            // the right answer, and it is not worth a crash.
+            return false;
+        }
+    }
+
     // Shell passed in rather than read from Shell.Current so the caller — and a
     // future test on a device — can be explicit about which shell it means.
     public static async Task<bool> GoAsync(string? route, Shell? shell)

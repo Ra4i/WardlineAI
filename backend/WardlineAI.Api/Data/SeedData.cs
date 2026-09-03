@@ -112,5 +112,230 @@ public static class SeedData
                 CreatedAt = SeededAt,
                 UpdatedAt = SeededAt,
             });
+
+        // The risk questionnaire's starting bank: two questions for each of the
+        // six dimensions the product spec names. Seeded through the migration so
+        // a fresh database has a working questionnaire, and editable afterwards
+        // with plain SQL — the client holds no copy of any of this.
+        //
+        // DisplayOrder leaves gaps of ten so a question can be slotted between
+        // two others without renumbering the rest.
+        modelBuilder.Entity<RiskAssessmentQuestion>().HasData(
+            new RiskAssessmentQuestion
+            {
+                Id = Guid.Parse("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0001"),
+                Dimension = RiskDimension.SubstanceUseFrequency,
+                Prompt = "Колко често си употребявал(а) алкохол или други вещества през последния месец?",
+                Kind = QuestionKinds.Scale,
+                Options =
+                [
+                    new QuestionOption(0, "Никога"),
+                    new QuestionOption(1, "Веднъж или два пъти"),
+                    new QuestionOption(2, "Няколко пъти месечно"),
+                    new QuestionOption(3, "Седмично или по-често"),
+                ],
+                DisplayOrder = 10,
+                IsActive = true,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            },
+            new RiskAssessmentQuestion
+            {
+                Id = Guid.Parse("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0002"),
+                Dimension = RiskDimension.SubstanceUseFrequency,
+                Prompt = "Случвало ли се е да употребиш повече, отколкото си възнамерявал(а)?",
+                Kind = QuestionKinds.Scale,
+                Options =
+                [
+                    new QuestionOption(0, "Никога"),
+                    new QuestionOption(1, "Рядко"),
+                    new QuestionOption(2, "Понякога"),
+                    new QuestionOption(3, "Често"),
+                ],
+                DisplayOrder = 20,
+                IsActive = true,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            },
+            new RiskAssessmentQuestion
+            {
+                Id = Guid.Parse("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0003"),
+                Dimension = RiskDimension.MentalState,
+                Prompt = "Как би описал(а) настроението си през последните две седмици?",
+                Kind = QuestionKinds.Scale,
+                Options =
+                [
+                    new QuestionOption(0, "Спокойно"),
+                    new QuestionOption(1, "По-скоро добро"),
+                    new QuestionOption(2, "Променливо"),
+                    new QuestionOption(3, "Тежко"),
+                ],
+                DisplayOrder = 30,
+                IsActive = true,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            },
+            new RiskAssessmentQuestion
+            {
+                Id = Guid.Parse("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0004"),
+                Dimension = RiskDimension.MentalState,
+                Prompt = "Колко често се чувстваш тревожен(а) или напрегнат(а)?",
+                Kind = QuestionKinds.Scale,
+                Options =
+                [
+                    new QuestionOption(0, "Никога"),
+                    new QuestionOption(1, "Рядко"),
+                    new QuestionOption(2, "Понякога"),
+                    new QuestionOption(3, "Почти всеки ден"),
+                ],
+                DisplayOrder = 40,
+                IsActive = true,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            },
+            new RiskAssessmentQuestion
+            {
+                Id = Guid.Parse("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0005"),
+                Dimension = RiskDimension.FamilyEnvironment,
+                Prompt = "Колко често има напрежение или конфликти вкъщи?",
+                Kind = QuestionKinds.Scale,
+                Options =
+                [
+                    new QuestionOption(0, "Никога"),
+                    new QuestionOption(1, "Рядко"),
+                    new QuestionOption(2, "Понякога"),
+                    new QuestionOption(3, "Често"),
+                ],
+                DisplayOrder = 50,
+                IsActive = true,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            },
+            new RiskAssessmentQuestion
+            {
+                Id = Guid.Parse("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0006"),
+                Dimension = RiskDimension.FamilyEnvironment,
+                Prompt = "Имаш ли възрастен вкъщи, на когото можеш да разчиташ?",
+                Kind = QuestionKinds.Scale,
+                Options =
+                [
+                    new QuestionOption(0, "Да, винаги"),
+                    new QuestionOption(1, "Да, обикновено"),
+                    new QuestionOption(2, "Рядко"),
+                    new QuestionOption(3, "Не"),
+                ],
+                DisplayOrder = 60,
+                IsActive = true,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            },
+            new RiskAssessmentQuestion
+            {
+                Id = Guid.Parse("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0007"),
+                Dimension = RiskDimension.SchoolProblems,
+                Prompt = "Колко често отсъстваш от училище без основателна причина?",
+                Kind = QuestionKinds.Scale,
+                Options =
+                [
+                    new QuestionOption(0, "Никога"),
+                    new QuestionOption(1, "Рядко"),
+                    new QuestionOption(2, "Понякога"),
+                    new QuestionOption(3, "Често"),
+                ],
+                DisplayOrder = 70,
+                IsActive = true,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            },
+            new RiskAssessmentQuestion
+            {
+                Id = Guid.Parse("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0008"),
+                Dimension = RiskDimension.SchoolProblems,
+                Prompt = "Кое описва най-добре положението ти в училище сега?",
+                Kind = QuestionKinds.Choice,
+                Options =
+                [
+                    new QuestionOption(0, "Справям се добре"),
+                    new QuestionOption(1, "Имам проблеми с оценките"),
+                    new QuestionOption(2, "Имам проблеми с поведението"),
+                    new QuestionOption(3, "Не ходя редовно"),
+                ],
+                DisplayOrder = 80,
+                IsActive = true,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            },
+            new RiskAssessmentQuestion
+            {
+                Id = Guid.Parse("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0009"),
+                Dimension = RiskDimension.SocialContacts,
+                Prompt = "С кого прекарваш най-много от свободното си време?",
+                Kind = QuestionKinds.Choice,
+                Options =
+                [
+                    new QuestionOption(0, "С приятели, които не употребяват"),
+                    new QuestionOption(1, "В смесена компания"),
+                    new QuestionOption(2, "Сам(а)"),
+                    new QuestionOption(3, "С приятели, които употребяват"),
+                ],
+                DisplayOrder = 90,
+                IsActive = true,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            },
+            new RiskAssessmentQuestion
+            {
+                Id = Guid.Parse("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0010"),
+                Dimension = RiskDimension.SocialContacts,
+                Prompt = "Колко често се чувстваш самотен(а)?",
+                Kind = QuestionKinds.Scale,
+                Options =
+                [
+                    new QuestionOption(0, "Никога"),
+                    new QuestionOption(1, "Рядко"),
+                    new QuestionOption(2, "Понякога"),
+                    new QuestionOption(3, "Почти винаги"),
+                ],
+                DisplayOrder = 100,
+                IsActive = true,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            },
+            new RiskAssessmentQuestion
+            {
+                Id = Guid.Parse("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0011"),
+                Dimension = RiskDimension.DepressiveSymptoms,
+                Prompt = "Колко често губиш интерес към неща, които са ти носили радост?",
+                Kind = QuestionKinds.Scale,
+                Options =
+                [
+                    new QuestionOption(0, "Никога"),
+                    new QuestionOption(1, "Рядко"),
+                    new QuestionOption(2, "Понякога"),
+                    new QuestionOption(3, "Почти всеки ден"),
+                ],
+                DisplayOrder = 110,
+                IsActive = true,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            },
+            new RiskAssessmentQuestion
+            {
+                Id = Guid.Parse("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0012"),
+                Dimension = RiskDimension.DepressiveSymptoms,
+                Prompt = "Как спиш през последните две седмици?",
+                Kind = QuestionKinds.Scale,
+                Options =
+                [
+                    new QuestionOption(0, "Спокойно"),
+                    new QuestionOption(1, "С леки затруднения"),
+                    new QuestionOption(2, "Лошо"),
+                    new QuestionOption(3, "Почти не спя"),
+                ],
+                DisplayOrder = 120,
+                IsActive = true,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            });
     }
 }

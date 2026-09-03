@@ -642,6 +642,218 @@ namespace WardlineAI.Api.Migrations
                     b.ToTable("risk_assessments", (string)null);
                 });
 
+            modelBuilder.Entity("WardlineAI.Api.Entities.RiskAssessmentQuestion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Dimension")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("dimension");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Options")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("options");
+
+                    b.Property<string>("Prompt")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("prompt");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Id")
+                        .HasName("pk_risk_assessment_questions");
+
+                    b.HasIndex("IsActive", "DisplayOrder")
+                        .HasDatabaseName("ix_risk_assessment_questions_is_active_display_order");
+
+                    b.ToTable("risk_assessment_questions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_risk_assessment_questions_dimension", "dimension IN ('substance_use_frequency', 'mental_state', 'family_environment', 'school_problems', 'social_contacts', 'depressive_symptoms')");
+
+                            t.HasCheckConstraint("ck_risk_assessment_questions_kind", "kind IN ('scale', 'choice')");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0001"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Dimension = "substance_use_frequency",
+                            DisplayOrder = 10,
+                            IsActive = true,
+                            Kind = "scale",
+                            Options = "[{\"value\":0,\"label\":\"\\u041D\\u0438\\u043A\\u043E\\u0433\\u0430\"},{\"value\":1,\"label\":\"\\u0412\\u0435\\u0434\\u043D\\u044A\\u0436 \\u0438\\u043B\\u0438 \\u0434\\u0432\\u0430 \\u043F\\u044A\\u0442\\u0438\"},{\"value\":2,\"label\":\"\\u041D\\u044F\\u043A\\u043E\\u043B\\u043A\\u043E \\u043F\\u044A\\u0442\\u0438 \\u043C\\u0435\\u0441\\u0435\\u0447\\u043D\\u043E\"},{\"value\":3,\"label\":\"\\u0421\\u0435\\u0434\\u043C\\u0438\\u0447\\u043D\\u043E \\u0438\\u043B\\u0438 \\u043F\\u043E-\\u0447\\u0435\\u0441\\u0442\\u043E\"}]",
+                            Prompt = "Колко често си употребявал(а) алкохол или други вещества през последния месец?",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0002"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Dimension = "substance_use_frequency",
+                            DisplayOrder = 20,
+                            IsActive = true,
+                            Kind = "scale",
+                            Options = "[{\"value\":0,\"label\":\"\\u041D\\u0438\\u043A\\u043E\\u0433\\u0430\"},{\"value\":1,\"label\":\"\\u0420\\u044F\\u0434\\u043A\\u043E\"},{\"value\":2,\"label\":\"\\u041F\\u043E\\u043D\\u044F\\u043A\\u043E\\u0433\\u0430\"},{\"value\":3,\"label\":\"\\u0427\\u0435\\u0441\\u0442\\u043E\"}]",
+                            Prompt = "Случвало ли се е да употребиш повече, отколкото си възнамерявал(а)?",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0003"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Dimension = "mental_state",
+                            DisplayOrder = 30,
+                            IsActive = true,
+                            Kind = "scale",
+                            Options = "[{\"value\":0,\"label\":\"\\u0421\\u043F\\u043E\\u043A\\u043E\\u0439\\u043D\\u043E\"},{\"value\":1,\"label\":\"\\u041F\\u043E-\\u0441\\u043A\\u043E\\u0440\\u043E \\u0434\\u043E\\u0431\\u0440\\u043E\"},{\"value\":2,\"label\":\"\\u041F\\u0440\\u043E\\u043C\\u0435\\u043D\\u043B\\u0438\\u0432\\u043E\"},{\"value\":3,\"label\":\"\\u0422\\u0435\\u0436\\u043A\\u043E\"}]",
+                            Prompt = "Как би описал(а) настроението си през последните две седмици?",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0004"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Dimension = "mental_state",
+                            DisplayOrder = 40,
+                            IsActive = true,
+                            Kind = "scale",
+                            Options = "[{\"value\":0,\"label\":\"\\u041D\\u0438\\u043A\\u043E\\u0433\\u0430\"},{\"value\":1,\"label\":\"\\u0420\\u044F\\u0434\\u043A\\u043E\"},{\"value\":2,\"label\":\"\\u041F\\u043E\\u043D\\u044F\\u043A\\u043E\\u0433\\u0430\"},{\"value\":3,\"label\":\"\\u041F\\u043E\\u0447\\u0442\\u0438 \\u0432\\u0441\\u0435\\u043A\\u0438 \\u0434\\u0435\\u043D\"}]",
+                            Prompt = "Колко често се чувстваш тревожен(а) или напрегнат(а)?",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0005"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Dimension = "family_environment",
+                            DisplayOrder = 50,
+                            IsActive = true,
+                            Kind = "scale",
+                            Options = "[{\"value\":0,\"label\":\"\\u041D\\u0438\\u043A\\u043E\\u0433\\u0430\"},{\"value\":1,\"label\":\"\\u0420\\u044F\\u0434\\u043A\\u043E\"},{\"value\":2,\"label\":\"\\u041F\\u043E\\u043D\\u044F\\u043A\\u043E\\u0433\\u0430\"},{\"value\":3,\"label\":\"\\u0427\\u0435\\u0441\\u0442\\u043E\"}]",
+                            Prompt = "Колко често има напрежение или конфликти вкъщи?",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0006"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Dimension = "family_environment",
+                            DisplayOrder = 60,
+                            IsActive = true,
+                            Kind = "scale",
+                            Options = "[{\"value\":0,\"label\":\"\\u0414\\u0430, \\u0432\\u0438\\u043D\\u0430\\u0433\\u0438\"},{\"value\":1,\"label\":\"\\u0414\\u0430, \\u043E\\u0431\\u0438\\u043A\\u043D\\u043E\\u0432\\u0435\\u043D\\u043E\"},{\"value\":2,\"label\":\"\\u0420\\u044F\\u0434\\u043A\\u043E\"},{\"value\":3,\"label\":\"\\u041D\\u0435\"}]",
+                            Prompt = "Имаш ли възрастен вкъщи, на когото можеш да разчиташ?",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0007"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Dimension = "school_problems",
+                            DisplayOrder = 70,
+                            IsActive = true,
+                            Kind = "scale",
+                            Options = "[{\"value\":0,\"label\":\"\\u041D\\u0438\\u043A\\u043E\\u0433\\u0430\"},{\"value\":1,\"label\":\"\\u0420\\u044F\\u0434\\u043A\\u043E\"},{\"value\":2,\"label\":\"\\u041F\\u043E\\u043D\\u044F\\u043A\\u043E\\u0433\\u0430\"},{\"value\":3,\"label\":\"\\u0427\\u0435\\u0441\\u0442\\u043E\"}]",
+                            Prompt = "Колко често отсъстваш от училище без основателна причина?",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0008"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Dimension = "school_problems",
+                            DisplayOrder = 80,
+                            IsActive = true,
+                            Kind = "choice",
+                            Options = "[{\"value\":0,\"label\":\"\\u0421\\u043F\\u0440\\u0430\\u0432\\u044F\\u043C \\u0441\\u0435 \\u0434\\u043E\\u0431\\u0440\\u0435\"},{\"value\":1,\"label\":\"\\u0418\\u043C\\u0430\\u043C \\u043F\\u0440\\u043E\\u0431\\u043B\\u0435\\u043C\\u0438 \\u0441 \\u043E\\u0446\\u0435\\u043D\\u043A\\u0438\\u0442\\u0435\"},{\"value\":2,\"label\":\"\\u0418\\u043C\\u0430\\u043C \\u043F\\u0440\\u043E\\u0431\\u043B\\u0435\\u043C\\u0438 \\u0441 \\u043F\\u043E\\u0432\\u0435\\u0434\\u0435\\u043D\\u0438\\u0435\\u0442\\u043E\"},{\"value\":3,\"label\":\"\\u041D\\u0435 \\u0445\\u043E\\u0434\\u044F \\u0440\\u0435\\u0434\\u043E\\u0432\\u043D\\u043E\"}]",
+                            Prompt = "Кое описва най-добре положението ти в училище сега?",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0009"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Dimension = "social_contacts",
+                            DisplayOrder = 90,
+                            IsActive = true,
+                            Kind = "choice",
+                            Options = "[{\"value\":0,\"label\":\"\\u0421 \\u043F\\u0440\\u0438\\u044F\\u0442\\u0435\\u043B\\u0438, \\u043A\\u043E\\u0438\\u0442\\u043E \\u043D\\u0435 \\u0443\\u043F\\u043E\\u0442\\u0440\\u0435\\u0431\\u044F\\u0432\\u0430\\u0442\"},{\"value\":1,\"label\":\"\\u0412 \\u0441\\u043C\\u0435\\u0441\\u0435\\u043D\\u0430 \\u043A\\u043E\\u043C\\u043F\\u0430\\u043D\\u0438\\u044F\"},{\"value\":2,\"label\":\"\\u0421\\u0430\\u043C(\\u0430)\"},{\"value\":3,\"label\":\"\\u0421 \\u043F\\u0440\\u0438\\u044F\\u0442\\u0435\\u043B\\u0438, \\u043A\\u043E\\u0438\\u0442\\u043E \\u0443\\u043F\\u043E\\u0442\\u0440\\u0435\\u0431\\u044F\\u0432\\u0430\\u0442\"}]",
+                            Prompt = "С кого прекарваш най-много от свободното си време?",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0010"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Dimension = "social_contacts",
+                            DisplayOrder = 100,
+                            IsActive = true,
+                            Kind = "scale",
+                            Options = "[{\"value\":0,\"label\":\"\\u041D\\u0438\\u043A\\u043E\\u0433\\u0430\"},{\"value\":1,\"label\":\"\\u0420\\u044F\\u0434\\u043A\\u043E\"},{\"value\":2,\"label\":\"\\u041F\\u043E\\u043D\\u044F\\u043A\\u043E\\u0433\\u0430\"},{\"value\":3,\"label\":\"\\u041F\\u043E\\u0447\\u0442\\u0438 \\u0432\\u0438\\u043D\\u0430\\u0433\\u0438\"}]",
+                            Prompt = "Колко често се чувстваш самотен(а)?",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0011"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Dimension = "depressive_symptoms",
+                            DisplayOrder = 110,
+                            IsActive = true,
+                            Kind = "scale",
+                            Options = "[{\"value\":0,\"label\":\"\\u041D\\u0438\\u043A\\u043E\\u0433\\u0430\"},{\"value\":1,\"label\":\"\\u0420\\u044F\\u0434\\u043A\\u043E\"},{\"value\":2,\"label\":\"\\u041F\\u043E\\u043D\\u044F\\u043A\\u043E\\u0433\\u0430\"},{\"value\":3,\"label\":\"\\u041F\\u043E\\u0447\\u0442\\u0438 \\u0432\\u0441\\u0435\\u043A\\u0438 \\u0434\\u0435\\u043D\"}]",
+                            Prompt = "Колко често губиш интерес към неща, които са ти носили радост?",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0012"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Dimension = "depressive_symptoms",
+                            DisplayOrder = 120,
+                            IsActive = true,
+                            Kind = "scale",
+                            Options = "[{\"value\":0,\"label\":\"\\u0421\\u043F\\u043E\\u043A\\u043E\\u0439\\u043D\\u043E\"},{\"value\":1,\"label\":\"\\u0421 \\u043B\\u0435\\u043A\\u0438 \\u0437\\u0430\\u0442\\u0440\\u0443\\u0434\\u043D\\u0435\\u043D\\u0438\\u044F\"},{\"value\":2,\"label\":\"\\u041B\\u043E\\u0448\\u043E\"},{\"value\":3,\"label\":\"\\u041F\\u043E\\u0447\\u0442\\u0438 \\u043D\\u0435 \\u0441\\u043F\\u044F\"}]",
+                            Prompt = "Как спиш през последните две седмици?",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        });
+                });
+
             modelBuilder.Entity("WardlineAI.Api.Entities.SosEvent", b =>
                 {
                     b.Property<Guid>("Id")

@@ -25,6 +25,27 @@ public static class AppModes
         _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unknown mode."),
     };
 
+    // The position a mode sits at in All, or -1 for no mode at all. Mirrors
+    // Languages.IndexOf and exists for the same caller: a picker that has to
+    // show "nothing selected" rather than guess when there is no mode yet.
+    public static int IndexOf(AppMode? mode)
+    {
+        if (mode is not { } value)
+        {
+            return -1;
+        }
+
+        for (var index = 0; index < All.Count; index++)
+        {
+            if (All[index] == value)
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
     public static bool TryParse(string? value, out AppMode mode)
     {
         switch (value)

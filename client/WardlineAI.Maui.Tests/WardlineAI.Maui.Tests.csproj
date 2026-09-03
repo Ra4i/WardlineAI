@@ -29,6 +29,9 @@
     <Compile Include="..\WardlineAI.Maui\Services\PreferencesUpdate.cs" Link="Services\PreferencesUpdate.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\ProfileResponse.cs" Link="Services\ProfileResponse.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\ProfileService.cs" Link="Services\ProfileService.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\QuestionnaireFlow.cs" Link="Services\QuestionnaireFlow.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\RiskAssessmentQuestion.cs" Link="Services\RiskAssessmentQuestion.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\RiskAssessmentService.cs" Link="Services\RiskAssessmentService.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Screen.cs" Link="Services\Screen.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\ScreenLabels.cs" Link="Services\ScreenLabels.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\SessionAuthenticationHandler.cs" Link="Services\SessionAuthenticationHandler.cs" />

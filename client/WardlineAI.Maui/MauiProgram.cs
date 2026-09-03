@@ -24,6 +24,7 @@ public static class MauiProgram
             .AddHttpMessageHandler<SessionAuthenticationHandler>();
 
         builder.Services.AddSingleton<ProfileService>();
+        builder.Services.AddSingleton<RiskAssessmentService>();
         builder.Services.AddSingleton<PreferencesService>();
         builder.Services.AddSingleton<StartupRouter>();
 

@@ -12,6 +12,13 @@ public class SchemaTests(PostgresFixture fixture)
             "users",
             ["id", "mode", "preferences", "is_active", "deleted_at", "created_at", "updated_at"]
         },
+        {
+            "risk_assessment_questions",
+            [
+                "id", "dimension", "prompt", "kind", "options", "display_order", "is_active",
+                "created_at", "updated_at",
+            ]
+        },
         { "conversations", ["id", "user_id", "title", "started_at", "ended_at", "created_at", "updated_at"] },
         { "messages", ["id", "conversation_id", "role", "content", "created_at"] },
         {
@@ -87,6 +94,7 @@ public class SchemaTests(PostgresFixture fixture)
     [InlineData("users", "created_at", "timestamp with time zone")]
     [InlineData("users", "deleted_at", "timestamp with time zone")]
     [InlineData("risk_assessments", "answers", "jsonb")]
+    [InlineData("risk_assessment_questions", "options", "jsonb")]
     [InlineData("action_plans", "structure", "jsonb")]
     [InlineData("badges", "conditions", "jsonb")]
     [InlineData("progress_snapshots", "metrics", "jsonb")]

@@ -27,7 +27,11 @@ public sealed class ClientHarness(FakeSessionApi api, FakeSessionStore store)
         var profile = new ProfileService(api);
 
         return new Services(
-            session, profile, new PreferencesService(api), new StartupRouter(session, profile));
+            session,
+            profile,
+            new PreferencesService(api),
+            new RiskAssessmentService(api),
+            new StartupRouter(session, profile));
     }
 
     private HttpClient Client() =>
@@ -39,5 +43,6 @@ public sealed class ClientHarness(FakeSessionApi api, FakeSessionStore store)
         SessionService Session,
         ProfileService Profile,
         PreferencesService Preferences,
+        RiskAssessmentService Assessments,
         StartupRouter Router);
 }
