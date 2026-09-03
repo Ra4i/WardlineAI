@@ -24,6 +24,10 @@ public sealed class RiskAssessmentPage : ContentPage
     private bool _loaded;
     private bool _busy;
 
+    // Set once the answers are stored. Retrying the score needs the id, and
+    // having it is also what stops a retry from re-submitting the questionnaire.
+    private string? _assessmentId;
+
     public RiskAssessmentPage(RiskAssessmentService assessments)
     {
         _assessments = assessments;
@@ -113,8 +117,10 @@ public sealed class RiskAssessmentPage : ContentPage
 
         try
         {
-            await _assessments.SubmitAsync(submission);
-            ShowDone();
+            var submitted = await _assessments.SubmitAsync(submission);
+
+            _assessmentId = submitted.AssessmentId;
+            ShowDone(submitted);
         }
         catch (Exception)
         {
@@ -122,6 +128,41 @@ public sealed class RiskAssessmentPage : ContentPage
             // nothing — which is the whole reason a failed submit does not
             // clear the page.
             ShowSubmitFailed();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    // Retries scoring an assessment whose answers are already stored. Failing
+    // here changes nothing the user owns: they stay on the same screen, still
+    // able to try again.
+    private async Task RetryScoreAsync()
+    {
+        if (_busy || _assessmentId is not { } assessmentId)
+        {
+            return;
+        }
+
+        _busy = true;
+
+        Show(
+            new Label
+            {
+                Text = "Изчисляване…",
+                FontSize = 18,
+                HorizontalTextAlignment = TextAlignment.Center,
+            },
+            new ActivityIndicator { IsRunning = true, HorizontalOptions = LayoutOptions.Center });
+
+        try
+        {
+            ShowDone(await _assessments.ScoreAsync(assessmentId));
+        }
+        catch (Exception)
+        {
+            ShowPendingScore();
         }
         finally
         {
@@ -168,7 +209,17 @@ public sealed class RiskAssessmentPage : ContentPage
                 Command = new Command(ShowQuestion),
             });
 
-    private void ShowDone() =>
+    private void ShowDone(SubmittedAssessmentResponse submitted)
+    {
+        // A level the client does not recognise is treated as no result at all
+        // rather than printed raw: the user would have no way to read it, and
+        // guessing at what it means is not the client's call to make.
+        if (!submitted.Scored || RiskLevels.LabelFor(submitted.Level) is not { } label)
+        {
+            ShowPendingScore();
+            return;
+        }
+
         Show(
             new Label
             {
@@ -178,12 +229,51 @@ public sealed class RiskAssessmentPage : ContentPage
             },
             new Label
             {
-                // No score and no risk level, because nothing has scored it yet
-                // — TASK-011 does that. Saying so is better than showing a
-                // number nobody calculated.
-                Text = "Отговорите ти са запазени. Резултатът ще бъде готов скоро.",
+                Text = label,
+                AutomationId = "assessment:level",
+                FontSize = 19,
+                FontAttributes = FontAttributes.Bold,
+                HorizontalTextAlignment = TextAlignment.Center,
+            },
+            new Label
+            {
+                Text = "Това не е диагноза. То е отправна точка за следващата стъпка.",
+                FontSize = 14,
+                Opacity = 0.8,
+                HorizontalTextAlignment = TextAlignment.Center,
+            },
+            new Button
+            {
+                Text = "Готово",
+                AutomationId = "assessment:done",
+                HorizontalOptions = LayoutOptions.Center,
+                Command = new Command(async () => await AppNavigator.GoBackAsync()),
+            });
+    }
+
+    // The answers are stored; only the score is missing. Saying exactly that,
+    // with a way to try again — rather than showing a number nobody calculated,
+    // or implying the questionnaire has to be taken again.
+    private void ShowPendingScore() =>
+        Show(
+            new Label
+            {
+                Text = "Благодарим ти.",
+                FontSize = 22,
+                HorizontalTextAlignment = TextAlignment.Center,
+            },
+            new Label
+            {
+                Text = "Отговорите ти са запазени, но резултатът още не е изчислен.",
                 FontSize = 15,
                 HorizontalTextAlignment = TextAlignment.Center,
+            },
+            new Button
+            {
+                Text = "Опитай отново",
+                AutomationId = "assessment:retry-score",
+                HorizontalOptions = LayoutOptions.Center,
+                Command = new Command(async () => await RetryScoreAsync()),
             },
             new Button
             {

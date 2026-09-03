@@ -56,6 +56,16 @@ public sealed class FakeSessionApi : HttpMessageHandler
     // answers, a 500, a proxy in the way.
     public bool FailNextSubmission { get; set; }
 
+    // Simulates the backend storing the answers but not being able to score
+    // them, because the AI service is down: a 201 with scored=false.
+    public bool NextSubmissionComesBackUnscored { get; set; }
+
+    // Simulates a retry of scoring failing too, so the page must stay on its
+    // retry state rather than show a result.
+    public bool FailNextScore { get; set; }
+
+    public int ScoreRetries { get; private set; }
+
     // Simulates the token being rejected — expired, or the API's signing key
     // rotated. The client cannot tell the difference and should not care.
     public void RevokeAll() => _validTokens.Clear();
@@ -106,6 +116,13 @@ public sealed class FakeSessionApi : HttpMessageHandler
 
             case "/risk-assessment/submit" when request.Method == HttpMethod.Post:
                 return await SubmitAssessmentAsync(request, cancellationToken);
+        }
+
+        if (path.StartsWith("/risk-assessment/", StringComparison.Ordinal)
+            && path.EndsWith("/score", StringComparison.Ordinal)
+            && request.Method == HttpMethod.Post)
+        {
+            return ScoreAssessment(path);
         }
 
         // Any other route stands in for a protected feature endpoint.
@@ -204,9 +221,37 @@ public sealed class FakeSessionApi : HttpMessageHandler
             return new HttpResponseMessage(HttpStatusCode.BadRequest);
         }
 
+        if (NextSubmissionComesBackUnscored)
+        {
+            NextSubmissionComesBackUnscored = false;
+
+            return Json(
+                HttpStatusCode.Created,
+                new SubmittedAssessmentResponse(Guid.NewGuid().ToString(), false, null, null));
+        }
+
         return Json(
             HttpStatusCode.Created,
-            new SubmittedAssessmentResponse(Guid.NewGuid().ToString()));
+            new SubmittedAssessmentResponse(Guid.NewGuid().ToString(), true, 42, RiskLevels.Moderate));
+    }
+
+    // Mirrors POST /risk-assessment/{id}/score: scores an assessment whose
+    // answers are already stored, without creating another one.
+    private HttpResponseMessage ScoreAssessment(string path)
+    {
+        ScoreRetries++;
+
+        if (FailNextScore)
+        {
+            FailNextScore = false;
+            return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+        }
+
+        var id = path.Split('/')[2];
+
+        return Json(
+            HttpStatusCode.OK,
+            new SubmittedAssessmentResponse(id, true, 71, RiskLevels.High));
     }
 
     private static readonly HashSet<string> KnownKeys =

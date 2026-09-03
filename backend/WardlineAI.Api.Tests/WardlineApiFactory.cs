@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using WardlineAI.Api.Services;
 
 namespace WardlineAI.Api.Tests;
 
@@ -14,7 +15,15 @@ namespace WardlineAI.Api.Tests;
 // which point it at a throwaway container. Left null, the deliberately
 // unreachable string in appsettings.Test.json stands, so a test that opens a
 // connection by accident fails instead of reaching a real database.
-public class WardlineApiFactory(string environmentName = "Test", string? connectionString = null)
+//
+// aiHandler stands in for the Python AI service. Left null, the deliberately
+// unreachable base URL in appsettings.Test.json stands, so a test that scores by
+// accident lands in the "AI service is down" path rather than reaching a real
+// service — which is also how the pending-score behaviour is exercised.
+public class WardlineApiFactory(
+    string environmentName = "Test",
+    string? connectionString = null,
+    HttpMessageHandler? aiHandler = null)
     : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -40,6 +49,17 @@ public class WardlineApiFactory(string environmentName = "Test", string? connect
         }
 
         builder.ConfigureTestServices(services =>
-            services.AddControllers().AddApplicationPart(typeof(ErrorTestController).Assembly));
+        {
+            services.AddControllers().AddApplicationPart(typeof(ErrorTestController).Assembly);
+
+            if (aiHandler is not null)
+            {
+                // Replaces only the transport. The typed client, its base
+                // address and its timeout are still the ones the application
+                // configures, so what is under test is the real client.
+                services.AddHttpClient<AiServiceClient>()
+                    .ConfigurePrimaryHttpMessageHandler(() => aiHandler);
+            }
+        });
     }
 }

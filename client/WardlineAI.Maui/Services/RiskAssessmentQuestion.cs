@@ -42,5 +42,31 @@ public sealed record SubmittedAnswer(
     [property: JsonPropertyName("questionId")] string QuestionId,
     [property: JsonPropertyName("value")] int Value);
 
+// What came back from a submission, or from a retry of its scoring.
+//
+// Scored is what the page branches on rather than testing Score for null: "not
+// scored yet" is a state the user is shown and can retry from, and inferring it
+// from an absent field would make a parsing change look like a pending score.
 public sealed record SubmittedAssessmentResponse(
-    [property: JsonPropertyName("assessmentId")] string AssessmentId);
+    [property: JsonPropertyName("assessmentId")] string AssessmentId,
+    [property: JsonPropertyName("scored")] bool Scored,
+    [property: JsonPropertyName("score")] int? Score,
+    [property: JsonPropertyName("level")] string? Level);
+
+// The three levels the AI service can return. Spelled here only so the page can
+// put a Bulgarian word on one — nothing in the client decides what a level
+// means, and an unrecognised one is shown as "not ready" rather than guessed at.
+public static class RiskLevels
+{
+    public const string Low = "low";
+    public const string Moderate = "moderate";
+    public const string High = "high";
+
+    public static string? LabelFor(string? level) => level switch
+    {
+        Low => "Нисък риск",
+        Moderate => "Умерен риск",
+        High => "Висок риск",
+        _ => null,
+    };
+}

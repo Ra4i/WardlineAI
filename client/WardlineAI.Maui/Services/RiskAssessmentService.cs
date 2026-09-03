@@ -18,8 +18,9 @@ public sealed class RiskAssessmentService(WardlineApiClient api)
         return response?.Questions ?? [];
     }
 
-    // Everything at once, at the end. Returns the created assessment's id.
-    public async Task<string> SubmitAsync(
+    // Everything at once, at the end. Comes back with the assessment's id and,
+    // when the AI service could score it in the same request, its score.
+    public async Task<SubmittedAssessmentResponse> SubmitAsync(
         SubmitAssessmentRequest request, CancellationToken cancellationToken = default)
     {
         using var response = await api.Http.PostAsJsonAsync(
@@ -27,9 +28,32 @@ public sealed class RiskAssessmentService(WardlineApiClient api)
 
         response.EnsureSuccessStatusCode();
 
-        var submitted = await response.Content.ReadFromJsonAsync<SubmittedAssessmentResponse>(cancellationToken);
+        return await ReadAsync(response, cancellationToken);
+    }
 
-        return submitted?.AssessmentId
-            ?? throw new InvalidOperationException("The API did not return an assessment id.");
+    // Asks the API to score an assessment that came back pending — the retry
+    // behind the page's "result not ready" state.
+    //
+    // Deliberately not a re-submit: posting the questionnaire again would store
+    // a second assessment measuring the same ten minutes.
+    public async Task<SubmittedAssessmentResponse> ScoreAsync(
+        string assessmentId, CancellationToken cancellationToken = default)
+    {
+        using var response = await api.Http.PostAsync(
+            $"/risk-assessment/{assessmentId}/score", content: null, cancellationToken);
+
+        response.EnsureSuccessStatusCode();
+
+        return await ReadAsync(response, cancellationToken);
+    }
+
+    private static async Task<SubmittedAssessmentResponse> ReadAsync(
+        HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var body = await response.Content.ReadFromJsonAsync<SubmittedAssessmentResponse>(cancellationToken);
+
+        return body?.AssessmentId is { Length: > 0 }
+            ? body
+            : throw new InvalidOperationException("The API did not return an assessment id.");
     }
 }

@@ -6,15 +6,23 @@ using WardlineAI.Api.Contracts;
 using WardlineAI.Api.Data;
 using WardlineAI.Api.Entities;
 using WardlineAI.Api.Errors;
+using WardlineAI.Api.Services;
 
 namespace WardlineAI.Api.Controllers;
 
-// Serves the questionnaire and stores completed runs. Scoring it is TASK-011's
-// job, in the Python AI service — nothing here interprets an answer.
+// Serves the questionnaire, stores completed runs, and has them scored.
+//
+// The scoring method itself lives in the Python AI service: nothing here
+// interprets an answer or decides what a level means. This controller forwards
+// the stored answers, writes back what comes out, and — when the service cannot
+// be reached — leaves the assessment visibly pending rather than guessing.
 [ApiController]
 [Route("risk-assessment")]
 [Authorize(AuthorizationPolicies.AnonymousSession)]
-public class RiskAssessmentController(WardlineDbContext database, ICurrentUser currentUser) : ControllerBase
+public class RiskAssessmentController(
+    WardlineDbContext database,
+    ICurrentUser currentUser,
+    AiServiceClient aiService) : ControllerBase
 {
     [HttpGet("questions")]
     [ProducesResponseType<RiskAssessmentQuestionsResponse>(StatusCodes.Status200OK)]
@@ -66,11 +74,89 @@ public class RiskAssessmentController(WardlineDbContext database, ICurrentUser c
         };
 
         database.RiskAssessments.Add(assessment);
+
+        // Saved before scoring, and in its own call: the answers are the thing
+        // the user spent ten minutes on, and they must survive an AI service
+        // that is down. Scoring is an enrichment of a row that already exists.
         await database.SaveChangesAsync(cancellationToken);
 
-        return StatusCode(
-            StatusCodes.Status201Created,
-            new RiskAssessmentSubmittedResponse(assessment.Id.ToString()));
+        await TryScoreAsync(assessment, answers, cancellationToken);
+
+        return StatusCode(StatusCodes.Status201Created, Describe(assessment));
+    }
+
+    // Scores an assessment that is still pending — the retry behind the
+    // client's "score not ready" state.
+    //
+    // Separate from submit because a submission must never be repeated to get a
+    // score: re-posting the questionnaire would store a second row measuring
+    // the same ten minutes.
+    [HttpPost("{id:guid}/score")]
+    [ProducesResponseType<RiskAssessmentSubmittedResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Score(Guid id, CancellationToken cancellationToken)
+    {
+        var userId = currentUser.RequireUserId();
+
+        var assessment = await database.RiskAssessments
+            .FirstOrDefaultAsync(
+                candidate => candidate.Id == id && candidate.UserId == userId,
+                cancellationToken)
+
+            // Scoped to the caller's own assessments, and a 404 rather than a
+            // 403 for anyone else's: whether an id exists is not something to
+            // confirm to someone who cannot read it.
+            ?? throw new NotFoundException("That assessment was not found.");
+
+        // Already scored: return what is stored rather than scoring again. The
+        // method is deterministic, so a second run would only overwrite a value
+        // with itself — and a stored score is a record of what the user was
+        // told, which a later change to the weights must not silently rewrite.
+        if (!IsScored(assessment))
+        {
+            await TryScoreAsync(
+                assessment, AssessmentAnswers.FromJson(assessment.Answers).Answers, cancellationToken);
+        }
+
+        return Ok(Describe(assessment));
+    }
+
+    // Best-effort by design. A failure here is logged by AiServiceClient and
+    // leaves the row at RiskLevels.Pending, which is what the client shows a
+    // retry for. It never throws: the submission the user is waiting on has
+    // already succeeded.
+    private async Task TryScoreAsync(
+        RiskAssessment assessment,
+        IReadOnlyList<StoredAnswer> answers,
+        CancellationToken cancellationToken)
+    {
+        if (await aiService.ScoreRiskAsync(answers, cancellationToken) is not { } score)
+        {
+            return;
+        }
+
+        assessment.Score = score.Score;
+        assessment.RiskLevel = score.Level;
+
+        await database.SaveChangesAsync(cancellationToken);
+    }
+
+    private static bool IsScored(RiskAssessment assessment) =>
+        assessment.Score is not null && RiskLevels.IsScoredLevel(assessment.RiskLevel);
+
+    private static RiskAssessmentSubmittedResponse Describe(RiskAssessment assessment)
+    {
+        var scored = IsScored(assessment);
+
+        return new RiskAssessmentSubmittedResponse(
+            assessment.Id.ToString(),
+            scored,
+
+            // Null unless genuinely scored, so a pending assessment cannot be
+            // read as a score of zero at low risk.
+            scored ? assessment.Score : null,
+            scored ? assessment.RiskLevel : null);
     }
 
     // Every active question answered exactly once, with a value that question

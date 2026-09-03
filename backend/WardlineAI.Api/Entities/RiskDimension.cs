@@ -81,11 +81,30 @@ public static class RiskDimensions
         : throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown risk dimension.");
 }
 
-// What a risk assessment's risk_level says before TASK-011 has scored it.
+// What a risk assessment's risk_level can say.
+//
+// The three real levels are decided by the AI service, whose scoring_config.py
+// owns the thresholds. They are spelled here only so the API can recognise and
+// store what comes back; nothing in the backend decides what "high" means.
 public static class RiskLevels
 {
     // Not "low". An unscored assessment has no risk level, and writing a
     // plausible-looking one would be a fabricated clinical judgement — the same
     // rule the dashboards follow about never showing a number nobody measured.
+    //
+    // An assessment stays at this value when the AI service could not be
+    // reached, which is what makes an unscored row visible rather than silently
+    // indistinguishable from a low-risk one.
     public const string Pending = "pending";
+
+    public const string Low = "low";
+    public const string Moderate = "moderate";
+    public const string High = "high";
+
+    // The levels a score may carry. Pending is deliberately not among them:
+    // it is the absence of a level, not one of them.
+    public static IReadOnlyList<string> Scored { get; } = [Low, Moderate, High];
+
+    public static bool IsScoredLevel(string? level) =>
+        level is not null && Scored.Contains(level, StringComparer.Ordinal);
 }
