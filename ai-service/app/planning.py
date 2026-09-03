@@ -154,9 +154,7 @@ def _match_score(template: templates.TaskTemplate, ratios: dict[str, float]) -> 
     )
 
 
-def _leading_dimension(
-    template: templates.TaskTemplate, ratios: dict[str, float]
-) -> str | None:
+def _leading_dimension(template: templates.TaskTemplate, ratios: dict[str, float]) -> str | None:
     """The dimension that earned this task its place, for the plan's own record."""
     if not template.dimensions:
         return None
