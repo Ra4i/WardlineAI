@@ -46,18 +46,17 @@ public sealed class DashboardPresenter
         [
             new DashboardCard("Серия дни", "Виж напредъка", AppRoutes.Tab(AppMode.Problem, Screen.Progress))
                 .Awaiting("TASK-016"),
-            new DashboardCard("Следваща стъпка", "Отвори плана", AppRoutes.ActionPlan)
-                .Awaiting("TASK-012"),
             new DashboardCard("Последна значка", "Виж постиженията", AppRoutes.Tab(AppMode.Problem, Screen.Gamification))
                 .Awaiting("TASK-026"),
 
             // The questionnaire's only way in. Without it the route exists but
             // nothing reaches it, and TASK-012's plan has nothing to build on.
             DashboardCard.Link("Оценка на риска", "Започни", AppRoutes.RiskAssessment),
+            DashboardCard.Link("Следваща стъпка", "Отвори плана", AppRoutes.ActionPlan),
 
+            DashboardCard.Link(ScreenLabels.Education, Open, AppRoutes.Tab(AppMode.Problem, Screen.Education)),
             DashboardCard.Link(ScreenLabels.Chat, Open, AppRoutes.Tab(AppMode.Problem, Screen.Chat)),
             DashboardCard.Link(ScreenLabels.Diary, Open, AppRoutes.Tab(AppMode.Problem, Screen.Diary)),
-            DashboardCard.Link(ScreenLabels.Education, Open, AppRoutes.Tab(AppMode.Problem, Screen.Education)),
 
             // Redundant with the floating button that TASK-008 put on every
             // screen, and deliberately so: the spec asks for it here too, and a

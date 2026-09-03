@@ -55,11 +55,6 @@ public sealed class SosPage : PlaceholderPage
     }
 }
 
-public sealed class ActionPlanPage : PlaceholderPage
-{
-    public ActionPlanPage() : base("Първата крачка", "TASK-012") { }
-}
-
 public sealed class DiaryEntryPage : PlaceholderPage
 {
     public DiaryEntryPage() : base("Запис в дневника", "TASK-014") { }

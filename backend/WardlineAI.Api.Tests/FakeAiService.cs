@@ -52,12 +52,48 @@ public sealed class FakeAiService : HttpMessageHandler
     // Answers 200 with something that is not a score this backend can store.
     public static FakeAiService Returning(object body) => new(HttpStatusCode.OK, body);
 
+    // Plan generation calls /score-risk for the breakdown and then
+    // /generate-plan, so a handler serving both needs to answer per route.
+    private FakeAiService? _planResponder;
+
+    public int PlanCalls { get; private set; }
+
+    // Chains a plan response onto a scoring one: this handler answers
+    // /score-risk, the argument answers /generate-plan.
+    public FakeAiService ThenPlanning(FakeAiService plans)
+    {
+        _planResponder = plans;
+        return this;
+    }
+
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        ObservedRequests.Add(
-            request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken));
+        var body = request.Content is null
+            ? string.Empty
+            : await request.Content.ReadAsStringAsync(cancellationToken);
 
+        var isPlan = request.RequestUri!.AbsolutePath == "/generate-plan";
+
+        if (isPlan)
+        {
+            PlanCalls++;
+        }
+
+        if (isPlan && _planResponder is not null)
+        {
+            _planResponder.ObservedRequests.Add(body);
+
+            return _planResponder.Respond();
+        }
+
+        ObservedRequests.Add(body);
+
+        return Respond();
+    }
+
+    private HttpResponseMessage Respond()
+    {
         if (_transportFailure is not null)
         {
             throw _transportFailure;
@@ -68,6 +104,25 @@ public sealed class FakeAiService : HttpMessageHandler
             Content = _body is null ? null : JsonContent.Create(_body),
         };
     }
+
+    // A plan as POST /generate-plan returns it.
+    public static FakeAiService Planning(string title, params (string Title, int Day)[] tasks) =>
+        new(HttpStatusCode.OK, new
+        {
+            title,
+            level = "moderate",
+            mode = "problem",
+            days = 7,
+            tasks = tasks.Select(task => new
+            {
+                templateId = task.Title.ToLowerInvariant().Replace(' ', '-'),
+                title = task.Title,
+                description = $"{task.Title} — какво значи на практика.",
+                tag = "routine",
+                dimension = (string?)null,
+                dayOffset = task.Day,
+            }),
+        });
 
     // The answers the backend forwarded, parsed.
     public JsonElement LastRequest() =>

@@ -25,6 +25,7 @@ public static class MauiProgram
 
         builder.Services.AddSingleton<ProfileService>();
         builder.Services.AddSingleton<RiskAssessmentService>();
+        builder.Services.AddSingleton<ActionPlanService>();
         builder.Services.AddSingleton<PreferencesService>();
         builder.Services.AddSingleton<StartupRouter>();
 

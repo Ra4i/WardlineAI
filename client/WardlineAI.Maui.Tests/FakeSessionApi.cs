@@ -66,6 +66,17 @@ public sealed class FakeSessionApi : HttpMessageHandler
 
     public int ScoreRetries { get; private set; }
 
+    // The plans generated per user, so "current" answers with what was made
+    // rather than a fresh one each time.
+    private readonly Dictionary<string, ActionPlan> _plans = [];
+
+    public int PlansGenerated { get; private set; }
+
+    // Simulates the API failing to generate a plan. The backend substitutes its
+    // own fallback tasks rather than returning an empty plan, so this stands in
+    // for the API itself being unreachable.
+    public bool FailNextPlanGeneration { get; set; }
+
     // Simulates the token being rejected — expired, or the API's signing key
     // rotated. The client cannot tell the difference and should not care.
     public void RevokeAll() => _validTokens.Clear();
@@ -123,6 +134,19 @@ public sealed class FakeSessionApi : HttpMessageHandler
             && request.Method == HttpMethod.Post)
         {
             return ScoreAssessment(path);
+        }
+
+        if (path == "/action-plans/current" && request.Method == HttpMethod.Get)
+        {
+            return _plans.TryGetValue(userId, out var current)
+                ? Json(HttpStatusCode.OK, current)
+                : new HttpResponseMessage(HttpStatusCode.NotFound);
+        }
+
+        if (path.StartsWith("/action-plans/generate/", StringComparison.Ordinal)
+            && request.Method == HttpMethod.Post)
+        {
+            return GeneratePlan(userId, path.Split('/')[^1]);
         }
 
         // Any other route stands in for a protected feature endpoint.
@@ -252,6 +276,58 @@ public sealed class FakeSessionApi : HttpMessageHandler
         return Json(
             HttpStatusCode.OK,
             new SubmittedAssessmentResponse(id, true, 71, RiskLevels.High));
+    }
+
+    // Mirrors POST /action-plans/generate/{id}: idempotent per assessment, and
+    // never an empty task list.
+    private HttpResponseMessage GeneratePlan(string userId, string assessmentId)
+    {
+        if (FailNextPlanGeneration)
+        {
+            FailNextPlanGeneration = false;
+            return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+        }
+
+        if (_plans.TryGetValue(userId, out var existing)
+            && existing.RiskAssessmentId == assessmentId)
+        {
+            return Json(HttpStatusCode.OK, existing);
+        }
+
+        PlansGenerated++;
+
+        var today = DateOnly.FromDateTime(DateTime.Now);
+
+        var plan = new ActionPlan(
+            Guid.NewGuid().ToString(),
+            "Първата крачка: седмица с малки промени",
+            "active",
+            assessmentId,
+            DateTimeOffset.UtcNow,
+            [
+                new ActionPlanTask(
+                    Guid.NewGuid().ToString(),
+                    "Говори с един човек днес",
+                    "Само един. Може да е приятел или учител.",
+                    false,
+                    today),
+                new ActionPlanTask(
+                    Guid.NewGuid().ToString(),
+                    "Раздвижи се 20 минути",
+                    "Ходене, колело, каквото ти е под ръка.",
+                    false,
+                    today.AddDays(1)),
+                new ActionPlanTask(
+                    Guid.NewGuid().ToString(),
+                    "Запиши три реда в дневника",
+                    "Как мина денят. Три реда стигат.",
+                    false,
+                    today.AddDays(2)),
+            ]);
+
+        _plans[userId] = plan;
+
+        return Json(HttpStatusCode.Created, plan);
     }
 
     private static readonly HashSet<string> KnownKeys =

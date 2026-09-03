@@ -213,8 +213,7 @@ def test_an_answer_outside_the_scale_is_refused_rather_than_mis_scored(value):
 
 def test_every_score_in_the_range_has_a_level():
     assert all(
-        level_for(score) in config.LEVELS
-        for score in range(config.SCORE_MIN, config.SCORE_MAX + 1)
+        level_for(score) in config.LEVELS for score in range(config.SCORE_MIN, config.SCORE_MAX + 1)
     )
 
 
@@ -242,8 +241,7 @@ def test_the_documented_boundaries_hold(score, expected):
 
 def test_a_level_never_goes_down_as_the_score_goes_up():
     seen = [
-        config.LEVELS.index(level_for(s))
-        for s in range(config.SCORE_MIN, config.SCORE_MAX + 1)
+        config.LEVELS.index(level_for(s)) for s in range(config.SCORE_MIN, config.SCORE_MAX + 1)
     ]
 
     assert seen == sorted(seen)

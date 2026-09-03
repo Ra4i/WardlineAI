@@ -31,6 +31,7 @@ public sealed class ClientHarness(FakeSessionApi api, FakeSessionStore store)
             profile,
             new PreferencesService(api),
             new RiskAssessmentService(api),
+            new ActionPlanService(api),
             new StartupRouter(session, profile));
     }
 
@@ -44,5 +45,6 @@ public sealed class ClientHarness(FakeSessionApi api, FakeSessionStore store)
         ProfileService Profile,
         PreferencesService Preferences,
         RiskAssessmentService Assessments,
+        ActionPlanService Plans,
         StartupRouter Router);
 }

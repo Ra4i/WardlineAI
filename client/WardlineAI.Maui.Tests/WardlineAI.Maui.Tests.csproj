@@ -19,6 +19,8 @@
     is why it is here and they are not.
   -->
   <ItemGroup>
+    <Compile Include="..\WardlineAI.Maui\Services\ActionPlan.cs" Link="Services\ActionPlan.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\ActionPlanService.cs" Link="Services\ActionPlanService.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\AppMode.cs" Link="Services\AppMode.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\AppRoutes.cs" Link="Services\AppRoutes.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\DashboardCard.cs" Link="Services\DashboardCard.cs" />

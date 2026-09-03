@@ -18,6 +18,7 @@ public sealed class RiskAssessmentPage : ContentPage
     private const string Title_ = "Оценка на риска";
 
     private readonly RiskAssessmentService _assessments;
+    private readonly ActionPlanService _plans;
     private readonly VerticalStackLayout _body = new() { Spacing = 16 };
 
     private QuestionnaireFlow? _flow;
@@ -28,9 +29,10 @@ public sealed class RiskAssessmentPage : ContentPage
     // having it is also what stops a retry from re-submitting the questionnaire.
     private string? _assessmentId;
 
-    public RiskAssessmentPage(RiskAssessmentService assessments)
+    public RiskAssessmentPage(RiskAssessmentService assessments, ActionPlanService plans)
     {
         _assessments = assessments;
+        _plans = plans;
 
         Title = Title_;
         Shell.SetNavBarIsVisible(this, true);
@@ -244,12 +246,82 @@ public sealed class RiskAssessmentPage : ContentPage
             },
             new Button
             {
+                // The point of the whole flow: nobody leaves the questionnaire
+                // holding a bare score. The plan is generated here and the user
+                // is taken straight to it.
+                Text = "Виж какво можеш да направиш",
+                AutomationId = "assessment:see-plan",
+                HorizontalOptions = LayoutOptions.Center,
+                Command = new Command(async () => await ShowPlanAsync()),
+            });
+    }
+
+    // Generates the plan for the assessment just submitted, then opens it.
+    //
+    // A failure here costs the user nothing they have earned: the answers and
+    // the score are already stored, and the plan screen generates on its own
+    // terms too, so the fallback is simply to go there.
+    private async Task ShowPlanAsync()
+    {
+        if (_busy || _assessmentId is not { } assessmentId)
+        {
+            return;
+        }
+
+        _busy = true;
+
+        Show(
+            new Label
+            {
+                Text = "Подготвяме плана ти…",
+                FontSize = 18,
+                HorizontalTextAlignment = TextAlignment.Center,
+            },
+            new ActivityIndicator { IsRunning = true, HorizontalOptions = LayoutOptions.Center });
+
+        try
+        {
+            await _plans.GenerateAsync(assessmentId);
+            await AppNavigator.GoAsync(AppRoutes.ActionPlan);
+        }
+        catch (Exception)
+        {
+            ShowPlanFailed();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void ShowPlanFailed() =>
+        Show(
+            new Label
+            {
+                Text = "Планът ти не можа да се подготви.",
+                FontSize = 18,
+                HorizontalTextAlignment = TextAlignment.Center,
+            },
+            new Label
+            {
+                Text = "Отговорите ти са запазени. Опитай пак след малко.",
+                FontSize = 15,
+                HorizontalTextAlignment = TextAlignment.Center,
+            },
+            new Button
+            {
+                Text = "Опитай отново",
+                AutomationId = "assessment:retry-plan",
+                HorizontalOptions = LayoutOptions.Center,
+                Command = new Command(async () => await ShowPlanAsync()),
+            },
+            new Button
+            {
                 Text = "Готово",
                 AutomationId = "assessment:done",
                 HorizontalOptions = LayoutOptions.Center,
                 Command = new Command(async () => await AppNavigator.GoBackAsync()),
             });
-    }
 
     // The answers are stored; only the score is missing. Saying exactly that,
     // with a way to try again — rather than showing a number nobody calculated,
