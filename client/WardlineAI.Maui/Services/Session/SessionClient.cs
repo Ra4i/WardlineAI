@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 
-namespace WardlineAI.Maui.Services;
+namespace WardlineAI.Maui.Services.Session;
 
 // Typed client for /session only. Deliberately registered WITHOUT the
 // authentication handler: that handler asks SessionService for a token, and

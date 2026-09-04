@@ -3,13 +3,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WardlineAI.Api.Authentication;
-using WardlineAI.Api.Contracts;
 using WardlineAI.Api.Data;
-using WardlineAI.Api.Entities;
 using WardlineAI.Api.Errors;
-using WardlineAI.Api.Services;
+using ActionPlanEntity = WardlineAI.Api.Entities.ActionPlan.ActionPlan;
+using RiskAssessmentEntity = WardlineAI.Api.Entities.RiskAssessment.RiskAssessment;
 
-namespace WardlineAI.Api.Controllers;
+namespace WardlineAI.Api.Controllers.ActionPlan;
 
 // Generates and serves action plans.
 //
@@ -159,8 +158,8 @@ public class ActionPlansController(
     // alongside them, so what the AI service produced (its tags, the dimension
     // behind each task, the level it planned for) survives even though the task
     // rows carry only what the user needs to see.
-    private async Task<ActionPlan> StoreAsync(
-        RiskAssessment assessment,
+    private async Task<ActionPlanEntity> StoreAsync(
+        RiskAssessmentEntity assessment,
         Guid userId,
         GeneratedPlan generated,
         string source,
@@ -177,7 +176,7 @@ public class ActionPlansController(
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
-        var plan = new ActionPlan
+        var plan = new ActionPlanEntity
         {
             RiskAssessmentId = assessment.Id,
             UserId = userId,
@@ -227,7 +226,7 @@ public class ActionPlansController(
     // level and mode, just without personalisation. Failing the whole request
     // because the optional part was unavailable would be the wrong trade.
     private async Task<IReadOnlyDictionary<string, RiskScoreDimension>> BreakdownForAsync(
-        RiskAssessment assessment,
+        RiskAssessmentEntity assessment,
         CancellationToken cancellationToken)
     {
         var empty = new Dictionary<string, RiskScoreDimension>(StringComparer.Ordinal);
@@ -255,8 +254,8 @@ public class ActionPlansController(
         }
     }
 
-    private Task<ActionPlan?> LoadPlanAsync(
-        System.Linq.Expressions.Expression<Func<ActionPlan, bool>> predicate,
+    private Task<ActionPlanEntity?> LoadPlanAsync(
+        System.Linq.Expressions.Expression<Func<ActionPlanEntity, bool>> predicate,
         CancellationToken cancellationToken) =>
         database.ActionPlans
             .Include(plan => plan.Tasks)
@@ -265,7 +264,7 @@ public class ActionPlansController(
             .ThenByDescending(plan => plan.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
-    private static ActionPlanResponse Describe(ActionPlan plan) =>
+    private static ActionPlanResponse Describe(ActionPlanEntity plan) =>
         new(
             plan.Id.ToString(),
             plan.Title,

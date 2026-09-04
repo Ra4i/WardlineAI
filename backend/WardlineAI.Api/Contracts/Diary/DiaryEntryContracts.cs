@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace WardlineAI.Api.Contracts;
+namespace WardlineAI.Api.Contracts.Diary;
 
 // The diary's wire contracts.
 //

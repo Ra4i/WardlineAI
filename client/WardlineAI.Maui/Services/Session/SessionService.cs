@@ -1,4 +1,4 @@
-namespace WardlineAI.Maui.Services;
+namespace WardlineAI.Maui.Services.Session;
 
 // Owns the anonymous session: creates one on first launch, reuses the stored
 // one on every launch after that, and replaces it when the API stops accepting

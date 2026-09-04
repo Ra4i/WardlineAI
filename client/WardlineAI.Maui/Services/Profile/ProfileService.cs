@@ -1,6 +1,6 @@
 using System.Net.Http.Json;
 
-namespace WardlineAI.Maui.Services;
+namespace WardlineAI.Maui.Services.Profile;
 
 // The reusable mode-change call. Mode selection uses it on first launch and
 // Settings uses the same method to change mode later — there is no second code

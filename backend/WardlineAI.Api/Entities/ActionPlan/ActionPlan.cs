@@ -1,4 +1,7 @@
-namespace WardlineAI.Api.Entities;
+namespace WardlineAI.Api.Entities.ActionPlan;
+
+using RiskAssessmentEntity = WardlineAI.Api.Entities.RiskAssessment.RiskAssessment;
+using UserEntity = WardlineAI.Api.Entities.User;
 
 public class ActionPlan
 {
@@ -20,7 +23,7 @@ public class ActionPlan
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
-    public RiskAssessment RiskAssessment { get; set; } = null!;
-    public User User { get; set; } = null!;
+    public RiskAssessmentEntity RiskAssessment { get; set; } = null!;
+    public UserEntity User { get; set; } = null!;
     public ICollection<ActionPlanTask> Tasks { get; set; } = [];
 }

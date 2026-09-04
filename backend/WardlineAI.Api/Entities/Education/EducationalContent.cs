@@ -1,4 +1,4 @@
-namespace WardlineAI.Api.Entities;
+namespace WardlineAI.Api.Entities.Education;
 
 public class EducationalContent
 {

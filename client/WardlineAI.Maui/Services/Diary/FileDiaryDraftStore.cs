@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace WardlineAI.Maui.Services;
+namespace WardlineAI.Maui.Services.Diary;
 
 // Drafts on disk, in the app's private data directory.
 //

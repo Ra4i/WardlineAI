@@ -1,4 +1,4 @@
-namespace WardlineAI.Maui.Services;
+namespace WardlineAI.Maui.Services.Diary;
 
 // The seam over local storage. Everything draft-related depends on this rather
 // than on FileSystem, so the persistence rules can be exercised without a

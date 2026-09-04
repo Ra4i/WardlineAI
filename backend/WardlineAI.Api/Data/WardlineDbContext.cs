@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
-using WardlineAI.Api.Entities;
 
 namespace WardlineAI.Api.Data;
 

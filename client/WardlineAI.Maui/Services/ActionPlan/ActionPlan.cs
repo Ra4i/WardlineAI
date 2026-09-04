@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace WardlineAI.Maui.Services;
+namespace WardlineAI.Maui.Services.ActionPlan;
 
 // Mirrors the API's action-plan contracts.
 //

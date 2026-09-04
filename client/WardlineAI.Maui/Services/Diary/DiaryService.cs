@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 
-namespace WardlineAI.Maui.Services;
+namespace WardlineAI.Maui.Services.Diary;
 
 // The diary's four calls. Same arrangement as the other services: requests go
 // through WardlineApiClient, so the session token is attached by the pipeline

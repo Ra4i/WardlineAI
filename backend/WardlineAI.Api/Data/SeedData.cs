@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using WardlineAI.Api.Entities;
 
 namespace WardlineAI.Api.Data;
 

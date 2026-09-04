@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace WardlineAI.Api.Services;
+namespace WardlineAI.Api.Services.RiskAssessment;
 
 // The wire contract with the Python AI service's POST /score-risk.
 //

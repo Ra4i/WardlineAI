@@ -2,13 +2,11 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WardlineAI.Api.Authentication;
-using WardlineAI.Api.Contracts;
 using WardlineAI.Api.Data;
-using WardlineAI.Api.Entities;
 using WardlineAI.Api.Errors;
-using WardlineAI.Api.Services;
+using RiskAssessmentEntity = WardlineAI.Api.Entities.RiskAssessment.RiskAssessment;
 
-namespace WardlineAI.Api.Controllers;
+namespace WardlineAI.Api.Controllers.RiskAssessment;
 
 // Serves the questionnaire, stores completed runs, and has them scored.
 //
@@ -62,7 +60,7 @@ public class RiskAssessmentController(
 
         var answers = Validate(request, questions);
 
-        var assessment = new RiskAssessment
+        var assessment = new RiskAssessmentEntity
         {
             UserId = userId,
 
@@ -127,7 +125,7 @@ public class RiskAssessmentController(
     // retry for. It never throws: the submission the user is waiting on has
     // already succeeded.
     private async Task TryScoreAsync(
-        RiskAssessment assessment,
+        RiskAssessmentEntity assessment,
         IReadOnlyList<StoredAnswer> answers,
         CancellationToken cancellationToken)
     {
@@ -142,10 +140,10 @@ public class RiskAssessmentController(
         await database.SaveChangesAsync(cancellationToken);
     }
 
-    private static bool IsScored(RiskAssessment assessment) =>
+    private static bool IsScored(RiskAssessmentEntity assessment) =>
         assessment.Score is not null && RiskLevels.IsScoredLevel(assessment.RiskLevel);
 
-    private static RiskAssessmentSubmittedResponse Describe(RiskAssessment assessment)
+    private static RiskAssessmentSubmittedResponse Describe(RiskAssessmentEntity assessment)
     {
         var scored = IsScored(assessment);
 

@@ -1,4 +1,7 @@
-namespace WardlineAI.Api.Entities;
+namespace WardlineAI.Api.Entities.Diary;
+
+using DiaryTagsEntity = WardlineAI.Api.Entities.DiaryTags;
+using UserEntity = WardlineAI.Api.Entities.User;
 
 // One day's diary entry: how it felt, how strong the urge was, whether they
 // used, what set it off, and what helped.
@@ -53,8 +56,8 @@ public class JournalEntry
     public bool UsedToday { get; set; }
 
     // What set it off, and what helped. Both jsonb tag lists — see DiaryTags.
-    public DiaryTags Triggers { get; set; } = DiaryTags.Empty;
-    public DiaryTags WhatHelped { get; set; } = DiaryTags.Empty;
+    public DiaryTagsEntity Triggers { get; set; } = DiaryTagsEntity.Empty;
+    public DiaryTagsEntity WhatHelped { get; set; } = DiaryTagsEntity.Empty;
 
     // Anything that did not fit a tag. Optional, and nothing reads it: it is
     // there because a diary people cannot write in their own words is not a
@@ -78,7 +81,7 @@ public class JournalEntry
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
-    public User User { get; set; } = null!;
+    public UserEntity User { get; set; } = null!;
 
     // How long after the fact an entry may still be corrected.
     //

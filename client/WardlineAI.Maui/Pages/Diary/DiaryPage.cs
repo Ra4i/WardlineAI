@@ -1,6 +1,5 @@
-using WardlineAI.Maui.Services;
 
-namespace WardlineAI.Maui.Pages;
+namespace WardlineAI.Maui.Pages.Diary;
 
 // The recovery diary: how the day felt, how strong the urge was, whether they
 // used, what set it off, and what helped.

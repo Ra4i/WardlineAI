@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace WardlineAI.Maui.Services;
+namespace WardlineAI.Maui.Services.Diary;
 
 // An entry the user is part-way through, or has finished but the server has not
 // accepted yet.

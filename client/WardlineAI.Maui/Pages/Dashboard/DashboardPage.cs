@@ -1,7 +1,6 @@
 using WardlineAI.Maui.Controls;
-using WardlineAI.Maui.Services;
 
-namespace WardlineAI.Maui.Pages;
+namespace WardlineAI.Maui.Pages.Dashboard;
 
 // All three dashboards. They differ only in the mode they are built for —
 // DashboardPresenter turns that into a card set — so there is one page here and

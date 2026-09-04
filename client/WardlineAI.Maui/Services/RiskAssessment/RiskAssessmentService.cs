@@ -1,6 +1,6 @@
 using System.Net.Http.Json;
 
-namespace WardlineAI.Maui.Services;
+namespace WardlineAI.Maui.Services.RiskAssessment;
 
 // The two calls the questionnaire makes. Same arrangement as ProfileService:
 // requests go through WardlineApiClient, so the session token is attached by the

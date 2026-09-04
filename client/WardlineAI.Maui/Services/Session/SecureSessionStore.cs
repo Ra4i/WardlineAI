@@ -1,4 +1,4 @@
-namespace WardlineAI.Maui.Services;
+namespace WardlineAI.Maui.Services.Session;
 
 // Keeps the session token in the platform keystore (Android Keychain /
 // iOS Keychain) rather than in Preferences, which is plain text on disk.

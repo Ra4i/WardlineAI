@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace WardlineAI.Maui.Services;
+namespace WardlineAI.Maui.Services.Session;
 
 // Mirrors WardlineAI.Api.Contracts.SessionResponse.
 public sealed record SessionResponse(

@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace WardlineAI.Api.Contracts;
+namespace WardlineAI.Api.Contracts.Preferences;
 
 // A partial update: every property is nullable, and only the ones present in
 // the body are applied. That is what makes PATCH meaningful — a client toggling

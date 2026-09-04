@@ -1,4 +1,4 @@
-namespace WardlineAI.Api.Entities;
+namespace WardlineAI.Api.Entities.ActionPlan;
 
 // What an action plan's status column can say.
 public static class ActionPlanStatuses

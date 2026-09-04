@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace WardlineAI.Maui.Services;
+namespace WardlineAI.Maui.Services.RiskAssessment;
 
 // Mirrors the API's risk-assessment contracts.
 //

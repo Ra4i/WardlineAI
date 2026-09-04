@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace WardlineAI.Api.Entities;
+namespace WardlineAI.Api.Entities.RiskAssessment;
 
 // One question in the risk questionnaire.
 //

@@ -1,11 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WardlineAI.Api.Authentication;
-using WardlineAI.Api.Contracts;
 using WardlineAI.Api.Data;
-using WardlineAI.Api.Entities;
 
-namespace WardlineAI.Api.Controllers;
+namespace WardlineAI.Api.Controllers.Session;
 
 // Anonymous session issuance. This is the whole of WardlineAI's authentication:
 // there is no sign-up, no credentials and no profile.

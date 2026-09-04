@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace WardlineAI.Api.Contracts;
+namespace WardlineAI.Api.Contracts.RiskAssessment;
 
 // A whole questionnaire in one request. There is no partial submit and no
 // server-side draft: the in-progress questionnaire lives on the client until the

@@ -1,4 +1,6 @@
-namespace WardlineAI.Api.Entities;
+namespace WardlineAI.Api.Entities.ActionPlan;
+
+using ActionPlanEntity = WardlineAI.Api.Entities.ActionPlan.ActionPlan;
 
 public class ActionPlanTask
 {
@@ -24,5 +26,5 @@ public class ActionPlanTask
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
-    public ActionPlan ActionPlan { get; set; } = null!;
+    public ActionPlanEntity ActionPlan { get; set; } = null!;
 }

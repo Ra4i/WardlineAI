@@ -2,12 +2,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WardlineAI.Api.Authentication;
-using WardlineAI.Api.Contracts;
 using WardlineAI.Api.Data;
-using WardlineAI.Api.Entities;
 using WardlineAI.Api.Errors;
 
-namespace WardlineAI.Api.Controllers;
+namespace WardlineAI.Api.Controllers.Profile;
 
 [ApiController]
 [Route("profile")]

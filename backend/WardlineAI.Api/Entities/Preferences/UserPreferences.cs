@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace WardlineAI.Api.Entities;
+namespace WardlineAI.Api.Entities.Preferences;
 
 // The full, documented shape of users.preferences. Stored as jsonb but never
 // handled as arbitrary JSON: this record is the only thing that is ever written

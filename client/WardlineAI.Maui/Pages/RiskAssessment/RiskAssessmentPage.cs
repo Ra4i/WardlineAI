@@ -1,6 +1,5 @@
-using WardlineAI.Maui.Services;
 
-namespace WardlineAI.Maui.Pages;
+namespace WardlineAI.Maui.Pages.RiskAssessment;
 
 // The multi-step risk questionnaire: one question at a time, a progress bar, and
 // Back to change an answer already given.

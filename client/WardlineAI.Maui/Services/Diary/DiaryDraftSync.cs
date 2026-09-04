@@ -1,4 +1,4 @@
-namespace WardlineAI.Maui.Services;
+namespace WardlineAI.Maui.Services.Diary;
 
 // Gets finished drafts to the server, and keeps the ones it cannot.
 //

@@ -2,9 +2,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using WardlineAI.Api.Configuration;
 using WardlineAI.Api.Data;
-using WardlineAI.Api.Entities;
 
-namespace WardlineAI.Api.Services;
+namespace WardlineAI.Api.Services.ActionPlan;
+
+using ActionPlanEntity = WardlineAI.Api.Entities.ActionPlan.ActionPlan;
 
 // Grows an active plan by asking the AI service what should come next.
 //
@@ -34,7 +35,7 @@ public sealed class TaskAdaptationService(
     // enough ahead, it was adapted an hour ago, the AI service is down — and
     // all of them leave the user with a working plan on their screen, which is
     // what the caller renders.
-    public async Task<ActionPlan?> AdaptCurrentPlanAsync(
+    public async Task<ActionPlanEntity?> AdaptCurrentPlanAsync(
         Guid userId,
         bool ignoreInterval = false,
         CancellationToken cancellationToken = default)
@@ -133,7 +134,7 @@ public sealed class TaskAdaptationService(
 
     // Appends one batch to one plan. True if anything was actually appended.
     private async Task<bool> AdaptAsync(
-        ActionPlan plan,
+        ActionPlanEntity plan,
         bool ignoreInterval,
         CancellationToken cancellationToken)
     {

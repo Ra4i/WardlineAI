@@ -1,4 +1,6 @@
-namespace WardlineAI.Maui.Services;
+namespace WardlineAI.Maui.Services.Dashboard;
+
+using ActionPlanModel = WardlineAI.Maui.Services.ActionPlan.ActionPlan;
 
 // What each mode's dashboard is made of, and what a load or a failure does to
 // it. The three dashboard pages differ only in the AppMode they hand this, so
@@ -54,7 +56,7 @@ public sealed class DashboardPresenter
     // tasks are all done, and a plan call that failed all land in the same
     // place: the card reports no data rather than a number nobody earned. The
     // profile card above it is what carries a connection failure, with a retry.
-    public void ShowNextStep(ActionPlan? plan)
+    public void ShowNextStep(ActionPlanModel? plan)
     {
         if (NextStep is null)
         {

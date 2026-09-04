@@ -1,6 +1,5 @@
-using WardlineAI.Maui.Services;
 
-namespace WardlineAI.Maui.Pages;
+namespace WardlineAI.Maui.Pages.Profile;
 
 // Shown once, on the first launch where the account has no mode yet. Choosing
 // one is a PATCH to the API, so the choice survives a reinstall and not merely

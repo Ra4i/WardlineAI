@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace WardlineAI.Api.Contracts;
+namespace WardlineAI.Api.Contracts.ActionPlan;
 
 // A user's plan and its tasks, as the plan screen renders them.
 //

@@ -1,6 +1,5 @@
-using WardlineAI.Maui.Services;
 
-namespace WardlineAI.Maui.Pages;
+namespace WardlineAI.Maui.Pages.Preferences;
 
 // Reads preferences on load and writes each change straight back, so a value is
 // never held only in the UI: relaunching shows what the server stored.

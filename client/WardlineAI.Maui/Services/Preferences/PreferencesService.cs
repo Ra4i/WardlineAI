@@ -1,6 +1,6 @@
 using System.Net.Http.Json;
 
-namespace WardlineAI.Maui.Services;
+namespace WardlineAI.Maui.Services.Preferences;
 
 // Reads and writes preferences. Nothing here acts on them — sending a
 // notification or defaulting to safe mode belongs to the features that own

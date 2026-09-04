@@ -10,7 +10,6 @@ using WardlineAI.Api.Authentication;
 using WardlineAI.Api.Configuration;
 using WardlineAI.Api.Data;
 using WardlineAI.Api.Errors;
-using WardlineAI.Api.Services;
 
 namespace WardlineAI.Api.Extensions;
 

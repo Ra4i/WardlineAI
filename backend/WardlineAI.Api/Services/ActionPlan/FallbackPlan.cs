@@ -1,6 +1,5 @@
-using WardlineAI.Api.Entities;
 
-namespace WardlineAI.Api.Services;
+namespace WardlineAI.Api.Services.ActionPlan;
 
 // What a user gets when the AI service cannot produce a plan.
 //

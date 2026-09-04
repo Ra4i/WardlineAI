@@ -1,6 +1,7 @@
-using WardlineAI.Maui.Pages;
 
 namespace WardlineAI.Maui.Services;
+
+using DiaryEntryPageView = WardlineAI.Maui.Pages.DiaryEntryPage;
 
 // Wires AppRoutes to the pages that serve them, and refuses to let the app
 // start if the two have drifted apart.
@@ -22,7 +23,7 @@ public static class RouteRegistrar
         [AppRoutes.Settings] = typeof(SettingsPage),
         [AppRoutes.RiskAssessment] = typeof(RiskAssessmentPage),
         [AppRoutes.ActionPlan] = typeof(ActionPlanPage),
-        [AppRoutes.DiaryEntry] = typeof(DiaryEntryPage),
+        [AppRoutes.DiaryEntry] = typeof(DiaryEntryPageView),
         [AppRoutes.EducationItem] = typeof(EducationItemPage),
         [AppRoutes.TrustedContacts] = typeof(TrustedContactsPage),
         [AppRoutes.TrustedContactConsent] = typeof(TrustedContactConsentPage),

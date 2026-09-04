@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace WardlineAI.Maui.Services;
+namespace WardlineAI.Maui.Services.Profile;
 
 // Mirrors WardlineAI.Api.Contracts.ProfileResponse. Mode is null until the user
 // picks one.

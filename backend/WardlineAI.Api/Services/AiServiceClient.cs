@@ -1,5 +1,4 @@
 using System.Net.Http.Json;
-using WardlineAI.Api.Entities;
 
 namespace WardlineAI.Api.Services;
 

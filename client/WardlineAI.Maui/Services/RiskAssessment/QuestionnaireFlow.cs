@@ -1,4 +1,4 @@
-namespace WardlineAI.Maui.Services;
+namespace WardlineAI.Maui.Services.RiskAssessment;
 
 // The multi-step questionnaire, as logic rather than as a screen: which question
 // is showing, what has been answered, whether Back and Next are available, and

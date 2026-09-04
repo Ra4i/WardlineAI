@@ -2,12 +2,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WardlineAI.Api.Authentication;
-using WardlineAI.Api.Contracts;
 using WardlineAI.Api.Data;
-using WardlineAI.Api.Entities;
 using WardlineAI.Api.Errors;
 
-namespace WardlineAI.Api.Controllers;
+namespace WardlineAI.Api.Controllers.Diary;
 
 // The recovery diary: how the day felt, how strong the urge was, whether they
 // used, what set it off, and what helped.

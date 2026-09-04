@@ -1,5 +1,8 @@
 namespace WardlineAI.Api.Entities;
 
+using ActionPlanEntity = WardlineAI.Api.Entities.ActionPlan.ActionPlan;
+using RiskAssessmentEntity = WardlineAI.Api.Entities.RiskAssessment.RiskAssessment;
+
 public class User
 {
     public Guid Id { get; set; }
@@ -29,8 +32,8 @@ public class User
     public DateTimeOffset UpdatedAt { get; set; }
 
     public ICollection<Conversation> Conversations { get; set; } = [];
-    public ICollection<RiskAssessment> RiskAssessments { get; set; } = [];
-    public ICollection<ActionPlan> ActionPlans { get; set; } = [];
+    public ICollection<RiskAssessmentEntity> RiskAssessments { get; set; } = [];
+    public ICollection<ActionPlanEntity> ActionPlans { get; set; } = [];
     public ICollection<JournalEntry> JournalEntries { get; set; } = [];
     public ICollection<ProgressSnapshot> ProgressSnapshots { get; set; } = [];
     public ICollection<UserBadge> UserBadges { get; set; } = [];

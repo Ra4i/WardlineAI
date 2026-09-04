@@ -1,4 +1,4 @@
-namespace WardlineAI.Api.Entities;
+namespace WardlineAI.Api.Entities.Profile;
 
 // Which of the three journeys a user is on. Drives the dashboard they land on
 // and the persona the AI service answers with, so downstream code branches on

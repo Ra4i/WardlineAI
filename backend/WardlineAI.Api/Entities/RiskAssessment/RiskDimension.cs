@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
-namespace WardlineAI.Api.Entities;
+namespace WardlineAI.Api.Entities.RiskAssessment;
 
 // The six dimensions the risk questionnaire measures, straight from the product
 // spec. A closed set, never free text: TASK-011's scoring lives in the Python AI

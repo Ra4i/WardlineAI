@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace WardlineAI.Api.Entities;
+namespace WardlineAI.Api.Entities.RiskAssessment;
 
 // The documented shape of risk_assessments.answers — the contract between this
 // API and TASK-011's scoring in the Python AI service.

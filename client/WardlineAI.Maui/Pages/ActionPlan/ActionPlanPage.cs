@@ -1,6 +1,7 @@
-using WardlineAI.Maui.Services;
 
-namespace WardlineAI.Maui.Pages;
+namespace WardlineAI.Maui.Pages.ActionPlan;
+
+using ActionPlanModel = WardlineAI.Maui.Services.ActionPlan.ActionPlan;
 
 // The plan: a short list of concrete things to do, today's first.
 //
@@ -122,7 +123,7 @@ public sealed class ActionPlanPage : ContentPage
                 Command = new Command(async () => await AppNavigator.GoAsync(AppRoutes.RiskAssessment)),
             });
 
-    private void ShowPlan(ActionPlan plan)
+    private void ShowPlan(ActionPlanModel plan)
     {
         var today = DateOnly.FromDateTime(DateTime.Now);
 

@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace WardlineAI.Api.Contracts;
+namespace WardlineAI.Api.Contracts.RiskAssessment;
 
 // A stored assessment and, when the AI service could score it in the same
 // request, its score.

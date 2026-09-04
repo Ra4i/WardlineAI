@@ -1,7 +1,6 @@
 
-using WardlineAI.Maui.Services;
 
-namespace WardlineAI.Maui.Pages;
+namespace WardlineAI.Maui.Pages.Session;
 
 // The launch screen. Establishes the anonymous session, then hands off to mode
 // selection or straight to the chosen mode's dashboard.

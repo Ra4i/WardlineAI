@@ -1,4 +1,4 @@
-namespace WardlineAI.Maui.Services;
+namespace WardlineAI.Maui.Services.Diary;
 
 // The diary screen's wording, in Bulgarian like the rest of the UI. Same
 // arrangement as SettingsLabels and ScreenLabels: one source, bound from the

@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace WardlineAI.Api.Contracts;
+namespace WardlineAI.Api.Contracts.RiskAssessment;
 
 // The questionnaire as the client renders it. The client holds no copy of the
 // wording, so editing the bank in the database changes the app without shipping
