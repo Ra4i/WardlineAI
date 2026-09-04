@@ -40,9 +40,12 @@
                       Title="{x:Static services:ScreenLabels.Chat}"
                       ContentTemplate="{DataTemplate pages:ChatPage}" />
 
-        <ShellContent Route="problem-diary"
-                      Title="{x:Static services:ScreenLabels.Diary}"
-                      ContentTemplate="{DataTemplate pages:DiaryPage}" />
+        <!-- Assigned from DI in the code-behind rather than built by a
+             ContentTemplate: the diary needs its service and its draft store,
+             and a template activates a parameterless constructor. -->
+        <ShellContent x:Name="ProblemDiaryContent"
+                      Route="problem-diary"
+                      Title="{x:Static services:ScreenLabels.Diary}" />
 
         <ShellContent Route="problem-education"
                       Title="{x:Static services:ScreenLabels.Education}"

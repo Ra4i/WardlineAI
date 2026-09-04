@@ -13,6 +13,22 @@ public sealed class FakeSessionApi : HttpMessageHandler
     private readonly HashSet<string> _validTokens = [];
     private readonly Dictionary<string, string?> _modes = [];
     private readonly Dictionary<string, UserPreferences> _preferences = [];
+
+    // Diary entries in the order they were created, with the user they belong
+    // to, so the fake can answer both create and list.
+    private readonly List<(string UserId, string ClientEntryId, DiaryEntry Entry)> _diary = [];
+
+    // How many creates actually reached the fake, including refused ones — a
+    // test asserting that a retry stored nothing new needs to know the request
+    // was made rather than skipped.
+    public int DiaryCreateAttempts { get; private set; }
+
+    // Simulates no signal. Every diary create throws until it is cleared, which
+    // is the state the draft queue exists for.
+    public bool DiaryOffline { get; set; }
+
+    // Simulates the server refusing the entry: the failure a retry cannot fix.
+    public bool RefuseNextDiaryEntry { get; set; }
     private int _issued;
 
     public int SessionsCreated { get; private set; }
@@ -121,6 +137,16 @@ public sealed class FakeSessionApi : HttpMessageHandler
 
             case "/preferences" when request.Method == HttpMethod.Patch:
                 return await UpdatePreferencesAsync(userId, request, cancellationToken);
+
+            case "/diary-entries" when request.Method == HttpMethod.Post:
+                return await CreateDiaryEntryAsync(userId, request, cancellationToken);
+
+            case "/diary-entries" when request.Method == HttpMethod.Get:
+                return Json(HttpStatusCode.OK, new DiaryEntryPage(
+                    [.. _diary.Where(entry => entry.UserId == userId)
+                        .Select(entry => entry.Entry)
+                        .Reverse()],
+                    null));
 
             case "/risk-assessment/questions" when request.Method == HttpMethod.Get:
                 return Json(HttpStatusCode.OK, new QuestionnaireResponse(Questions));
@@ -359,6 +385,54 @@ public sealed class FakeSessionApi : HttpMessageHandler
     }
 
     private static string UserIdOf(string token) => token.Split('#')[0];
+
+    // Mirrors the API: an entry already stored under this client id comes back
+    // as a 200 rather than being stored again.
+    private async Task<HttpResponseMessage> CreateDiaryEntryAsync(
+        string userId, HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        DiaryCreateAttempts++;
+
+        if (DiaryOffline)
+        {
+            throw new HttpRequestException("Connection refused.");
+        }
+
+        if (RefuseNextDiaryEntry)
+        {
+            RefuseNextDiaryEntry = false;
+
+            return Json(HttpStatusCode.BadRequest, new { error = new { message = "mood is required." } });
+        }
+
+        var body = (await request.Content!.ReadFromJsonAsync<CreateDiaryEntry>(cancellationToken))!;
+
+        var existing = _diary.FirstOrDefault(
+            stored => stored.UserId == userId && stored.ClientEntryId == body.ClientEntryId);
+
+        if (existing.Entry is not null)
+        {
+            return Json(HttpStatusCode.OK, existing.Entry);
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var entry = new DiaryEntry(
+            Guid.NewGuid().ToString(),
+            DateOnly.FromDateTime(now.UtcDateTime),
+            body.Mood,
+            body.Craving,
+            body.UsedToday,
+            body.Triggers,
+            body.WhatHelped,
+            body.Note,
+            true,
+            now,
+            now);
+
+        _diary.Add((userId, body.ClientEntryId, entry));
+
+        return Json(HttpStatusCode.Created, entry);
+    }
 
     private static HttpResponseMessage Json<T>(HttpStatusCode status, T body) =>
         new(status) { Content = JsonContent.Create(body) };

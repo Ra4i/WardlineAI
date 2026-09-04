@@ -10,7 +10,8 @@ public partial class AppShell : Shell
         ModeSelectionPage modeSelection,
         ProblemDashboardPage problem,
         ParentDashboardPage parent,
-        FriendDashboardPage friend)
+        FriendDashboardPage friend,
+        DiaryPage diary)
     {
         InitializeComponent();
 
@@ -19,6 +20,7 @@ public partial class AppShell : Shell
         ProblemContent.Content = problem;
         ParentContent.Content = parent;
         FriendContent.Content = friend;
+        ProblemDiaryContent.Content = diary;
 
         // Both halves of the route catalog, checked before the first frame:
         // every detail route has a page, and every route the catalog says the

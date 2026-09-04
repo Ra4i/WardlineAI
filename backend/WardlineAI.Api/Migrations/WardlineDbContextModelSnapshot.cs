@@ -486,10 +486,14 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnName("id")
                         .HasDefaultValueSql("gen_random_uuid()");
 
-                    b.Property<string>("Content")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("content");
+                    b.Property<string>("ClientEntryId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("client_entry_id");
+
+                    b.Property<int>("Craving")
+                        .HasColumnType("integer")
+                        .HasColumnName("craving");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -503,10 +507,20 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnName("entry_date")
                         .HasDefaultValueSql("CURRENT_DATE");
 
-                    b.Property<string>("Mood")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
+                    b.Property<int>("Mood")
+                        .HasColumnType("integer")
                         .HasColumnName("mood");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Triggers")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("triggers")
+                        .HasDefaultValueSql("'{\"tags\":[]}'::jsonb");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
@@ -514,15 +528,31 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnName("updated_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<bool>("UsedToday")
+                        .HasColumnType("boolean")
+                        .HasColumnName("used_today");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
+                    b.Property<string>("WhatHelped")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("what_helped")
+                        .HasDefaultValueSql("'{\"tags\":[]}'::jsonb");
+
                     b.HasKey("Id")
                         .HasName("pk_journal_entries");
 
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_journal_entries_user_id");
+                    b.HasIndex("UserId", "ClientEntryId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_journal_entries_user_id_client_entry_id")
+                        .HasFilter("client_entry_id IS NOT NULL");
+
+                    b.HasIndex("UserId", "EntryDate")
+                        .HasDatabaseName("ix_journal_entries_user_id_entry_date");
 
                     b.ToTable("journal_entries", (string)null);
                 });
@@ -829,7 +859,7 @@ namespace WardlineAI.Api.Migrations
                             DisplayOrder = 90,
                             IsActive = true,
                             Kind = "choice",
-                            Options = "[{\"value\":0,\"label\":\"\\u0421 \\u043F\\u0440\\u0438\\u044F\\u0442\\u0435\\u043B\\u0438, \\u043A\\u043E\\u0438\\u0442\\u043E \\u043D\\u0435 \\u0443\\u043F\\u043E\\u0442\\u0440\\u0435\\u0431\\u044F\\u0432\\u0430\\u0442\"},{\"value\":1,\"label\":\"\\u0412 \\u0441\\u043C\\u0435\\u0441\\u0435\\u043D\\u0430 \\u043A\\u043E\\u043C\\u043F\\u0430\\u043D\\u0438\\u044F\"},{\"value\":2,\"label\":\"\\u0421\\u0430\\u043C(\\u0430)\"},{\"value\":3,\"label\":\"\\u0421 \\u043F\\u0440\\u0438\\u044F\\u0442\\u0435\\u043B\\u0438, \\u043A\\u043E\\u0438\\u0442\\u043E \\u0443\\u043F\\u043E\\u0442\\u0440\\u0435\\u0431\\u044F\\u0432\\u0430\\u0442\"}]",
+                            Options = "[{\"value\":0,\"label\":\"\\u0421 \\u043F\\u0440\\u0438\\u044F\\u0442\\u0435\\u043B\\u0438, \\u043A\\u043E\\u0438\\u0442\\u043E \\u043D\\u0435 \\u0443\\u043F\\u043E\\u0442\\u0440\\u0435\\u0431\\u044F\\u0432\\u0430\\u0442 \\u0430\\u043B\\u043A\\u043E\\u0445\\u043E\\u043B/\\u043D\\u0430\\u0440\\u043A\\u043E\\u0442\\u0438\\u0446\\u0438\"},{\"value\":1,\"label\":\"\\u0412 \\u0441\\u043C\\u0435\\u0441\\u0435\\u043D\\u0430 \\u043A\\u043E\\u043C\\u043F\\u0430\\u043D\\u0438\\u044F\"},{\"value\":2,\"label\":\"\\u0421\\u0430\\u043C(\\u0430)\"},{\"value\":3,\"label\":\"\\u0421 \\u043F\\u0440\\u0438\\u044F\\u0442\\u0435\\u043B\\u0438, \\u043A\\u043E\\u0438\\u0442\\u043E \\u0443\\u043F\\u043E\\u0442\\u0440\\u0435\\u0431\\u044F\\u0432\\u0430\\u0442 \\u0430\\u043B\\u043A\\u043E\\u0445\\u043E\\u043B/\\u043D\\u0430\\u0440\\u043A\\u043E\\u0442\\u0438\\u0446\\u0438\"}]",
                             Prompt = "С кого прекарваш най-много от свободното си време?",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },

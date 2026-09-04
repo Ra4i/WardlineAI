@@ -223,16 +223,49 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
         modelBuilder.Entity<JournalEntry>(entity =>
         {
             entity.ToTable("journal_entries");
-            entity.Property(e => e.Content).IsRequired();
-            entity.Property(e => e.Mood).HasMaxLength(50);
             entity.Property(e => e.EntryDate).HasDefaultValueSql("CURRENT_DATE");
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
+
+            // jsonb on the way out, a typed list on the way in — the same
+            // arrangement as users.preferences, and for the same reason: the
+            // comparer is what makes EF notice a change, since without one it
+            // would compare DiaryTags by reference. See DiaryTags for why the
+            // record spells out value equality over its list.
+            foreach (var tags in new[]
+                     {
+                         entity.Property(e => e.Triggers),
+                         entity.Property(e => e.WhatHelped),
+                     })
+            {
+                tags.HasColumnType("jsonb")
+                    .HasDefaultValueSql($"'{DiaryTags.Empty.ToJson()}'::jsonb")
+                    .HasConversion(
+                        value => value.ToJson(),
+                        json => DiaryTags.FromJson(json),
+                        new ValueComparer<DiaryTags>(
+                            (left, right) => left!.Equals(right),
+                            value => value.GetHashCode(),
+                            value => value));
+            }
 
             entity.HasOne(e => e.User)
                 .WithMany(u => u.JournalEntries)
                 .HasForeignKey(e => e.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            entity.Property(e => e.ClientEntryId).HasMaxLength(64);
+
+            // How the diary is read: one user's entries, newest day first. Both
+            // the list endpoint and "today's entry" go through this.
+            entity.HasIndex(e => new { e.UserId, e.EntryDate });
+
+            // What makes a retried write safe. Unique per user and filtered to
+            // rows that have one, so entries created without a client id — and
+            // every row written before this column existed — are unaffected.
+            entity.HasIndex(e => new { e.UserId, e.ClientEntryId })
+                .IsUnique()
+                .HasFilter("client_entry_id IS NOT NULL");
         });
 
         modelBuilder.Entity<ProgressSnapshot>(entity =>

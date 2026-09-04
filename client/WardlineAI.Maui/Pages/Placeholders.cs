@@ -15,11 +15,6 @@ public sealed class ChatPage : PlaceholderPage
     public ChatPage() : base(ScreenLabels.Chat, "TASK-018") { }
 }
 
-public sealed class DiaryPage : PlaceholderPage
-{
-    public DiaryPage() : base(ScreenLabels.Diary, "TASK-014") { }
-}
-
 public sealed class ProgressPage : PlaceholderPage
 {
     public ProgressPage() : base(ScreenLabels.Progress, "TASK-017") { }

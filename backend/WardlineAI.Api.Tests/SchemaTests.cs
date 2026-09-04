@@ -39,7 +39,13 @@ public class SchemaTests(PostgresFixture fixture)
                 "is_completed", "due_date", "completed_at", "created_at", "updated_at",
             ]
         },
-        { "journal_entries", ["id", "user_id", "content", "mood", "entry_date", "created_at", "updated_at"] },
+        {
+            "journal_entries",
+            [
+                "id", "user_id", "entry_date", "mood", "craving", "used_today", "triggers",
+                "what_helped", "note", "client_entry_id", "created_at", "updated_at",
+            ]
+        },
         { "progress_snapshots", ["id", "user_id", "snapshot_date", "metrics", "created_at"] },
         { "badges", ["id", "code", "name", "description", "icon_url", "conditions", "created_at", "updated_at"] },
         { "user_badges", ["id", "user_id", "badge_id", "awarded_at"] },

@@ -273,10 +273,10 @@ public static class SeedData
                 Kind = QuestionKinds.Choice,
                 Options =
                 [
-                    new QuestionOption(0, "С приятели, които не употребяват"),
+                    new QuestionOption(0, "С приятели, които не употребяват алкохол/наркотици"),
                     new QuestionOption(1, "В смесена компания"),
                     new QuestionOption(2, "Сам(а)"),
-                    new QuestionOption(3, "С приятели, които употребяват"),
+                    new QuestionOption(3, "С приятели, които употребяват алкохол/наркотици"),
                 ],
                 DisplayOrder = 90,
                 IsActive = true,

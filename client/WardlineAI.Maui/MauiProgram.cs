@@ -27,6 +27,16 @@ public static class MauiProgram
         builder.Services.AddSingleton<RiskAssessmentService>();
         builder.Services.AddSingleton<ActionPlanService>();
         builder.Services.AddSingleton<PreferencesService>();
+        builder.Services.AddSingleton<DiaryService>();
+
+        // Drafts live on disk in the app's private directory, behind the same
+        // kind of seam ISessionStore puts over SecureStorage.
+        builder.Services.AddSingleton<IDiaryDraftStore, FileDiaryDraftStore>();
+        builder.Services.AddSingleton<DiaryDraftSync>();
+
+        // The diary stamps its drafts, and the tests replace this to control
+        // what "now" is.
+        builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<StartupRouter>();
 
         builder.Services.AddSingleton<AppShell>();
@@ -37,6 +47,10 @@ public static class MauiProgram
         builder.Services.AddSingleton<ProblemDashboardPage>();
         builder.Services.AddSingleton<ParentDashboardPage>();
         builder.Services.AddSingleton<FriendDashboardPage>();
+
+        // A tab screen like the dashboards, so it keeps its draft while the
+        // user moves between tabs rather than rebuilding on every visit.
+        builder.Services.AddSingleton<DiaryPage>();
 
         // Pushed screens, resolved by Shell when their route is navigated to.
         // Transient, not singleton: a pushed page can legitimately appear twice

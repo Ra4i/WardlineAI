@@ -25,6 +25,12 @@
     <Compile Include="..\WardlineAI.Maui\Services\AppRoutes.cs" Link="Services\AppRoutes.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\DashboardCard.cs" Link="Services\DashboardCard.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\DashboardPresenter.cs" Link="Services\DashboardPresenter.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\DiaryDraft.cs" Link="Services\DiaryDraft.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\DiaryDraftSync.cs" Link="Services\DiaryDraftSync.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\DiaryEntry.cs" Link="Services\DiaryEntry.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\DiaryLabels.cs" Link="Services\DiaryLabels.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\DiaryService.cs" Link="Services\DiaryService.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\IDiaryDraftStore.cs" Link="Services\IDiaryDraftStore.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\ISessionStore.cs" Link="Services\ISessionStore.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\ModeLabels.cs" Link="Services\ModeLabels.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\PickerGuard.cs" Link="Services\PickerGuard.cs" />
