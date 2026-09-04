@@ -9,7 +9,7 @@ public sealed class ApiOptions
     // Plain HTTP for local dev only — AndroidManifest.xml opts into cleartext
     // traffic to match. Both must change together when this points at a
     // deployed API over HTTPS.
-    public static Uri DefaultBaseAddress => new("http://192.168.0.2:5242");
+    public static Uri DefaultBaseAddress => new("http://192.168.0.3:5242");
 
     public Uri BaseAddress { get; set; } = DefaultBaseAddress;
 }

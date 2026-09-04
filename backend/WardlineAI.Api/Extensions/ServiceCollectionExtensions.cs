@@ -38,6 +38,11 @@ public static class ServiceCollectionExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
+        services.AddOptions<AdaptationOptions>()
+            .Bind(configuration.GetSection(AdaptationOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
         services.AddOptions<AppOptions>()
             .Bind(configuration.GetSection(AppOptions.SectionName))
             .PostConfigure(options =>
@@ -155,6 +160,27 @@ public static class ServiceCollectionExtensions
                 };
             };
         });
+
+        return services;
+    }
+
+    // Daily task adaptation: the service that grows a plan, and the job that
+    // runs it at night.
+    //
+    // The service is scoped because it holds a DbContext; the job is a
+    // singleton BackgroundService that opens its own scope per sweep. Both are
+    // registered even when the nightly run is switched off — the job checks
+    // Enabled and returns, and the on-demand trigger on the plans controller
+    // keeps working, so adaptation stays exercisable in an environment where a
+    // background timer would be a nuisance.
+    public static IServiceCollection AddWardlineTaskAdaptation(this IServiceCollection services)
+    {
+        services.AddScoped<TaskAdaptationService>();
+
+        // Registered as itself as well as a hosted service, so a test can drive
+        // RunOnceAsync directly rather than waiting for the configured hour.
+        services.AddSingleton<DailyTaskAdaptationJob>();
+        services.AddHostedService(provider => provider.GetRequiredService<DailyTaskAdaptationJob>());
 
         return services;
     }

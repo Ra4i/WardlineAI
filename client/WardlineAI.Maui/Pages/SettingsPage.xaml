@@ -1,45 +1,67 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:services="clr-namespace:WardlineAI.Maui.Services"
              x:Class="WardlineAI.Maui.Pages.SettingsPage"
              Shell.NavBarIsVisible="True"
-             Title="Settings">
+             Title="{x:Static services:SettingsLabels.Title}">
+
+    <!-- Field order is the product requirement, top to bottom:
+         Mode, Language, Notifications, Safe Mode, App Lock.
+
+         Every label is bound with x:Static rather than typed inline, so the
+         Bulgarian wording has exactly one source and a test can assert it
+         without a device — the same arrangement ModeSelectionPage uses. -->
 
     <ScrollView>
         <VerticalStackLayout Padding="24" Spacing="20">
 
-            <!-- First, because it is the persona the rest of the app is
-                 drawn for, not a preference. Its items are filled in from
-                 ModeLabels in code-behind rather than typed here, so the spec
-                 wording still has exactly one source. -->
+            <!-- First, because it is the persona the rest of the app is drawn
+                 for, not a preference. Its items are filled in from ModeLabels
+                 in code-behind rather than typed here, so the spec wording
+                 still has exactly one source. -->
             <VerticalStackLayout Spacing="6">
-                <Label Text="Mode" />
+                <Label Text="{x:Static services:SettingsLabels.Mode}" />
                 <Picker x:Name="ModePicker" SelectedIndexChanged="OnModeChanged" />
             </VerticalStackLayout>
 
+            <VerticalStackLayout Spacing="6">
+                <Label Text="{x:Static services:SettingsLabels.Language}" />
+                <Picker x:Name="LanguagePicker" SelectedIndexChanged="OnLanguageChanged" />
+            </VerticalStackLayout>
+
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                <Label Grid.Column="0" Text="Notifications" VerticalOptions="Center" />
+                <Label Grid.Column="0"
+                       Text="{x:Static services:SettingsLabels.Notifications}"
+                       VerticalOptions="Center" />
                 <Switch x:Name="NotificationsSwitch" Grid.Column="1" Toggled="OnNotificationsToggled" />
             </Grid>
 
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                <Label Grid.Column="0" Text="Start in Safe Mode" VerticalOptions="Center" />
+                <Label Grid.Column="0"
+                       Text="{x:Static services:SettingsLabels.SafeMode}"
+                       VerticalOptions="Center" />
                 <Switch x:Name="SafeModeSwitch" Grid.Column="1" Toggled="OnSafeModeToggled" />
             </Grid>
 
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                <Label Grid.Column="0" Text="App lock" VerticalOptions="Center" />
+                <Label Grid.Column="0"
+                       Text="{x:Static services:SettingsLabels.AppLock}"
+                       VerticalOptions="Center" />
                 <Switch x:Name="AppLockSwitch" Grid.Column="1" Toggled="OnAppLockToggled" />
             </Grid>
 
-            <VerticalStackLayout Spacing="6">
-                <Label Text="Language" />
-                <Picker x:Name="LanguagePicker" SelectedIndexChanged="OnLanguageChanged" />
+            <!-- A failure says what did not happen and offers to do it again.
+                 The button is the difference between a retryable error and a
+                 dead label: without it the only way out of a failed save is to
+                 leave the screen and come back. -->
+            <VerticalStackLayout x:Name="StatusPanel" IsVisible="False" Spacing="8">
+                <Label x:Name="StatusLabel" HorizontalTextAlignment="Center" />
+                <Button x:Name="RetryButton"
+                        Text="{x:Static services:SettingsLabels.Retry}"
+                        IsVisible="False"
+                        Clicked="OnRetryClicked" />
             </VerticalStackLayout>
-
-            <Label x:Name="StatusLabel"
-                   IsVisible="False"
-                   HorizontalTextAlignment="Center" />
 
         </VerticalStackLayout>
     </ScrollView>

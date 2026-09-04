@@ -192,12 +192,19 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
                 .WithMany(u => u.ActionPlans)
                 .HasForeignKey(e => e.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // Both reads this table gets: one user's current plan, and the
+            // nightly job's sweep of every plan due for adaptation.
+            entity.HasIndex(e => new { e.UserId, e.Status });
+            entity.HasIndex(e => new { e.Status, e.LastAdaptedAt });
         });
 
         modelBuilder.Entity<ActionPlanTask>(entity =>
         {
             entity.ToTable("action_plan_tasks");
             entity.Property(e => e.Title).HasMaxLength(255).IsRequired();
+            entity.Property(e => e.TemplateId).HasMaxLength(100);
+            entity.Property(e => e.Tag).HasMaxLength(32);
             entity.Property(e => e.IsCompleted).HasDefaultValue(false);
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
@@ -206,6 +213,11 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
                 .WithMany(p => p.Tasks)
                 .HasForeignKey(e => e.ActionPlanId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            // How adaptation reads a history: the user's tasks in the order
+            // they were due. Without it the nightly job scans every task row in
+            // the table once per plan.
+            entity.HasIndex(e => new { e.ActionPlanId, e.DueDate });
         });
 
         modelBuilder.Entity<JournalEntry>(entity =>

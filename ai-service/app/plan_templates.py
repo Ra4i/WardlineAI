@@ -81,6 +81,26 @@ TASKS_PER_LEVEL: Final[dict[str, int]] = {
 # things due today.
 MAX_TASKS_PER_DAY: Final[int] = 1
 
+# ---------------------------------------------------------------------------
+# How much a task asks of someone
+# ---------------------------------------------------------------------------
+
+# Every template carries an effort, and adaptation is what reads it: a week of
+# completed tasks earns a harder next batch, a week of missed ones earns a
+# gentler one. Plan generation ignores it — the first plan is chosen by risk and
+# by what the assessment flagged, not by how much someone can take on, because
+# nothing is known about that yet.
+#
+# The scale is about activation, not about virtue. A stretch task is not a
+# better task; it is one that costs more to start, so it is the wrong thing to
+# hand someone who is already missing the gentle ones.
+EFFORT_GENTLE: Final[int] = 1  # A few minutes, alone, nothing to arrange.
+EFFORT_STEADY: Final[int] = 2  # An ordinary day's action, or one other person.
+EFFORT_STRETCH: Final[int] = 3  # Courage, or a conversation that could go badly.
+
+EFFORT_MIN: Final[int] = EFFORT_GENTLE
+EFFORT_MAX: Final[int] = EFFORT_STRETCH
+
 # How strongly a dimension the assessment flagged pulls a task into the plan.
 # Higher means plans track the answers more closely; 0 would make every plan for
 # a given level and mode identical.
@@ -133,6 +153,10 @@ class TaskTemplate:
     levels: tuple[str, ...]
     modes: tuple[str, ...]
 
+    # How much this task asks of someone; see the effort scale above. Adaptation
+    # reads it, plan generation does not.
+    effort: int = EFFORT_STEADY
+
     # Always in the plan, whatever the answers said.
     #
     # Ranking by dimension is right for ordinary tasks and wrong for this one:
@@ -155,6 +179,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(scoring.SOCIAL_CONTACTS, scoring.DEPRESSIVE_SYMPTOMS),
         levels=ALL_LEVELS,
         modes=(MODE_PROBLEM,),
+        effort=EFFORT_STEADY,
     ),
     TaskTemplate(
         id="change-your-route",
@@ -164,6 +189,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(scoring.SUBSTANCE_USE_FREQUENCY,),
         levels=(scoring.LEVEL_MODERATE, scoring.LEVEL_HIGH),
         modes=(MODE_PROBLEM,),
+        effort=EFFORT_GENTLE,
     ),
     TaskTemplate(
         id="avoid-one-place",
@@ -173,6 +199,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(scoring.SUBSTANCE_USE_FREQUENCY, scoring.SOCIAL_CONTACTS),
         levels=(scoring.LEVEL_MODERATE, scoring.LEVEL_HIGH),
         modes=(MODE_PROBLEM,),
+        effort=EFFORT_STRETCH,
     ),
     TaskTemplate(
         id="move-20-minutes",
@@ -182,6 +209,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(scoring.MENTAL_STATE, scoring.DEPRESSIVE_SYMPTOMS),
         levels=ALL_LEVELS,
         modes=(MODE_PROBLEM,),
+        effort=EFFORT_STEADY,
     ),
     TaskTemplate(
         id="write-three-lines",
@@ -191,6 +219,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(scoring.MENTAL_STATE, scoring.DEPRESSIVE_SYMPTOMS),
         levels=ALL_LEVELS,
         modes=(MODE_PROBLEM,),
+        effort=EFFORT_GENTLE,
     ),
     TaskTemplate(
         id="one-hour-earlier",
@@ -200,6 +229,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(scoring.MENTAL_STATE, scoring.SCHOOL_PROBLEMS),
         levels=ALL_LEVELS,
         modes=(MODE_PROBLEM,),
+        effort=EFFORT_STEADY,
     ),
     TaskTemplate(
         id="one-school-task",
@@ -209,6 +239,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(scoring.SCHOOL_PROBLEMS,),
         levels=(scoring.LEVEL_LOW, scoring.LEVEL_MODERATE),
         modes=(MODE_PROBLEM,),
+        effort=EFFORT_STEADY,
     ),
     TaskTemplate(
         id="eat-with-family",
@@ -218,6 +249,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(scoring.FAMILY_ENVIRONMENT,),
         levels=(scoring.LEVEL_LOW, scoring.LEVEL_MODERATE),
         modes=(MODE_PROBLEM,),
+        effort=EFFORT_STEADY,
     ),
     TaskTemplate(
         id="tell-one-adult",
@@ -227,6 +259,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(scoring.FAMILY_ENVIRONMENT, scoring.DEPRESSIVE_SYMPTOMS),
         levels=(scoring.LEVEL_HIGH,),
         modes=(MODE_PROBLEM,),
+        effort=EFFORT_STRETCH,
         essential=True,
     ),
     TaskTemplate(
@@ -237,6 +270,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(scoring.DEPRESSIVE_SYMPTOMS, scoring.MENTAL_STATE),
         levels=(scoring.LEVEL_HIGH,),
         modes=(MODE_PROBLEM,),
+        effort=EFFORT_GENTLE,
         essential=True,
     ),
     TaskTemplate(
@@ -249,6 +283,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(scoring.SUBSTANCE_USE_FREQUENCY, scoring.SOCIAL_CONTACTS),
         levels=(scoring.LEVEL_MODERATE, scoring.LEVEL_HIGH),
         modes=(MODE_PROBLEM,),
+        effort=EFFORT_STEADY,
     ),
     TaskTemplate(
         id="read-one-article",
@@ -258,6 +293,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(),
         levels=(scoring.LEVEL_LOW,),
         modes=(MODE_PROBLEM,),
+        effort=EFFORT_GENTLE,
     ),
     TaskTemplate(
         id="keep-what-works",
@@ -267,6 +303,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(),
         levels=(scoring.LEVEL_LOW,),
         modes=(MODE_PROBLEM,),
+        effort=EFFORT_GENTLE,
     ),
     # ---- Mode: parent -----------------------------------------------------
     TaskTemplate(
@@ -277,6 +314,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(scoring.FAMILY_ENVIRONMENT,),
         levels=ALL_LEVELS,
         modes=(MODE_PARENT,),
+        effort=EFFORT_STEADY,
     ),
     TaskTemplate(
         id="parent-eat-together",
@@ -286,6 +324,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(scoring.FAMILY_ENVIRONMENT,),
         levels=ALL_LEVELS,
         modes=(MODE_PARENT,),
+        effort=EFFORT_STEADY,
     ),
     TaskTemplate(
         id="parent-listen-without-fixing",
@@ -295,6 +334,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(scoring.FAMILY_ENVIRONMENT, scoring.MENTAL_STATE),
         levels=(scoring.LEVEL_MODERATE, scoring.LEVEL_HIGH),
         modes=(MODE_PARENT,),
+        effort=EFFORT_STRETCH,
     ),
     TaskTemplate(
         id="parent-learn-signs",
@@ -306,6 +346,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(),
         levels=ALL_LEVELS,
         modes=(MODE_PARENT,),
+        effort=EFFORT_GENTLE,
     ),
     TaskTemplate(
         id="parent-talk-to-school",
@@ -315,6 +356,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(scoring.SCHOOL_PROBLEMS,),
         levels=(scoring.LEVEL_MODERATE, scoring.LEVEL_HIGH),
         modes=(MODE_PARENT,),
+        effort=EFFORT_STRETCH,
     ),
     TaskTemplate(
         id="parent-contact-specialist",
@@ -324,6 +366,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(scoring.DEPRESSIVE_SYMPTOMS, scoring.MENTAL_STATE),
         levels=(scoring.LEVEL_HIGH,),
         modes=(MODE_PARENT,),
+        effort=EFFORT_STRETCH,
         essential=True,
     ),
     TaskTemplate(
@@ -334,6 +377,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(),
         levels=ALL_LEVELS,
         modes=(MODE_PARENT,),
+        effort=EFFORT_GENTLE,
     ),
     TaskTemplate(
         id="parent-agree-one-rule",
@@ -343,6 +387,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(scoring.FAMILY_ENVIRONMENT, scoring.SUBSTANCE_USE_FREQUENCY),
         levels=(scoring.LEVEL_MODERATE, scoring.LEVEL_HIGH),
         modes=(MODE_PARENT,),
+        effort=EFFORT_STRETCH,
     ),
     TaskTemplate(
         id="parent-note-what-changed",
@@ -352,6 +397,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(),
         levels=(scoring.LEVEL_LOW, scoring.LEVEL_MODERATE),
         modes=(MODE_PARENT,),
+        effort=EFFORT_GENTLE,
     ),
     TaskTemplate(
         id="parent-know-the-friends",
@@ -361,6 +407,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(scoring.SOCIAL_CONTACTS,),
         levels=(scoring.LEVEL_MODERATE, scoring.LEVEL_HIGH),
         modes=(MODE_PARENT,),
+        effort=EFFORT_STEADY,
     ),
     # ---- Mode: friend -----------------------------------------------------
     TaskTemplate(
@@ -371,6 +418,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(scoring.SOCIAL_CONTACTS, scoring.DEPRESSIVE_SYMPTOMS),
         levels=ALL_LEVELS,
         modes=(MODE_FRIEND,),
+        effort=EFFORT_GENTLE,
     ),
     TaskTemplate(
         id="friend-do-something-together",
@@ -380,6 +428,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(scoring.SOCIAL_CONTACTS, scoring.SUBSTANCE_USE_FREQUENCY),
         levels=ALL_LEVELS,
         modes=(MODE_FRIEND,),
+        effort=EFFORT_STEADY,
     ),
     TaskTemplate(
         id="friend-listen-without-judging",
@@ -389,6 +438,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(scoring.MENTAL_STATE, scoring.DEPRESSIVE_SYMPTOMS),
         levels=(scoring.LEVEL_MODERATE, scoring.LEVEL_HIGH),
         modes=(MODE_FRIEND,),
+        effort=EFFORT_STRETCH,
     ),
     TaskTemplate(
         id="friend-learn-what-helps",
@@ -398,6 +448,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(),
         levels=ALL_LEVELS,
         modes=(MODE_FRIEND,),
+        effort=EFFORT_GENTLE,
     ),
     TaskTemplate(
         id="friend-tell-an-adult",
@@ -407,6 +458,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(scoring.DEPRESSIVE_SYMPTOMS, scoring.MENTAL_STATE),
         levels=(scoring.LEVEL_HIGH,),
         modes=(MODE_FRIEND,),
+        effort=EFFORT_STRETCH,
         essential=True,
     ),
     TaskTemplate(
@@ -417,6 +469,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(scoring.DEPRESSIVE_SYMPTOMS,),
         levels=(scoring.LEVEL_HIGH,),
         modes=(MODE_FRIEND,),
+        effort=EFFORT_GENTLE,
     ),
     TaskTemplate(
         id="friend-invite-somewhere-else",
@@ -426,6 +479,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(scoring.SUBSTANCE_USE_FREQUENCY, scoring.SOCIAL_CONTACTS),
         levels=(scoring.LEVEL_MODERATE, scoring.LEVEL_HIGH),
         modes=(MODE_FRIEND,),
+        effort=EFFORT_STEADY,
     ),
     TaskTemplate(
         id="friend-take-care-of-yourself",
@@ -435,6 +489,7 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(),
         levels=ALL_LEVELS,
         modes=(MODE_FRIEND,),
+        effort=EFFORT_GENTLE,
     ),
     TaskTemplate(
         id="friend-note-what-you-noticed",
@@ -444,5 +499,6 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         dimensions=(),
         levels=(scoring.LEVEL_LOW, scoring.LEVEL_MODERATE),
         modes=(MODE_FRIEND,),
+        effort=EFFORT_GENTLE,
     ),
 )

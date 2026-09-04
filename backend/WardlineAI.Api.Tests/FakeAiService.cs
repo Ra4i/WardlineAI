@@ -66,6 +66,24 @@ public sealed class FakeAiService : HttpMessageHandler
         return this;
     }
 
+    // And adaptation onto both. A test that generates a plan and then adapts it
+    // exercises all three routes through one handler, which is what the backend
+    // actually does over a plan's life.
+    private FakeAiService? _adaptResponder;
+
+    public int AdaptCalls { get; private set; }
+
+    public FakeAiService ThenAdapting(FakeAiService adaptations)
+    {
+        _adaptResponder = adaptations;
+        return this;
+    }
+
+    // The bodies the backend sent to /adapt-tasks. The chained handler is the
+    // one that recorded them, and a test only ever holds the outer handler, so
+    // they are reached through it rather than by keeping both around.
+    public List<string> AdaptRequests => _adaptResponder?.ObservedRequests ?? ObservedRequests;
+
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -73,18 +91,30 @@ public sealed class FakeAiService : HttpMessageHandler
             ? string.Empty
             : await request.Content.ReadAsStringAsync(cancellationToken);
 
-        var isPlan = request.RequestUri!.AbsolutePath == "/generate-plan";
+        var path = request.RequestUri!.AbsolutePath;
 
-        if (isPlan)
+        if (path == "/generate-plan")
         {
             PlanCalls++;
+
+            if (_planResponder is not null)
+            {
+                _planResponder.ObservedRequests.Add(body);
+
+                return _planResponder.Respond();
+            }
         }
 
-        if (isPlan && _planResponder is not null)
+        if (path == "/adapt-tasks")
         {
-            _planResponder.ObservedRequests.Add(body);
+            AdaptCalls++;
 
-            return _planResponder.Respond();
+            if (_adaptResponder is not null)
+            {
+                _adaptResponder.ObservedRequests.Add(body);
+
+                return _adaptResponder.Respond();
+            }
         }
 
         ObservedRequests.Add(body);
@@ -115,7 +145,7 @@ public sealed class FakeAiService : HttpMessageHandler
             days = 7,
             tasks = tasks.Select(task => new
             {
-                templateId = task.Title.ToLowerInvariant().Replace(' ', '-'),
+                templateId = Slug(task.Title),
                 title = task.Title,
                 description = $"{task.Title} — какво значи на практика.",
                 tag = "routine",
@@ -123,6 +153,49 @@ public sealed class FakeAiService : HttpMessageHandler
                 dayOffset = task.Day,
             }),
         });
+
+    // A batch as POST /adapt-tasks returns it.
+    //
+    // direction and completionRate are what the AI service decided; this fake
+    // does not decide anything, so they are given rather than derived. The
+    // pytest suite covers which direction a history earns — what belongs here
+    // is what the backend does with the answer.
+    public static FakeAiService Adapting(
+        string direction = "advance",
+        double? completionRate = 1.0,
+        params (string Title, int Day)[] tasks) =>
+        new(HttpStatusCode.OK, new
+        {
+            level = "moderate",
+            mode = "problem",
+            direction,
+            completionRate,
+            tasks = tasks.Select(task => new
+            {
+                templateId = Slug(task.Title),
+                title = task.Title,
+                description = $"{task.Title} — какво значи на практика.",
+                tag = "routine",
+                dimension = (string?)null,
+                effort = 2,
+                dayOffset = task.Day,
+                repeated = false,
+            }),
+        });
+
+    // An adaptation with no tasks in it — the one answer the AI service promises
+    // never to give, so the backend has to refuse it rather than store it.
+    public static FakeAiService AdaptingWithNothing() =>
+        new(HttpStatusCode.OK, new
+        {
+            level = "moderate",
+            mode = "problem",
+            direction = "steady",
+            completionRate = (double?)null,
+            tasks = Array.Empty<object>(),
+        });
+
+    private static string Slug(string title) => title.ToLowerInvariant().Replace(' ', '-');
 
     // The answers the backend forwarded, parsed.
     public JsonElement LastRequest() =>

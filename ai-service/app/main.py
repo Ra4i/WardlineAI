@@ -1,6 +1,7 @@
 from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.adaptation import AdaptationError, CompletionRecord, adapt_tasks
 from app.config import Settings
 from app.planning import PlanningError, generate_plan
 from app.scoring import Answer, ScoringError, score_answers
@@ -53,6 +54,44 @@ class GeneratePlanRequest(BaseModel):
     # what makes two plans at the same level differ according to what the two
     # people actually reported.
     breakdown: dict[str, BreakdownEntry] = Field(default_factory=dict)
+
+
+class CompletionRecordRequest(BaseModel):
+    """One task the user was given, and what became of it.
+
+    The backend sends these oldest first, and sends only tasks whose day has
+    passed — a plan's unstarted days are not misses. ``templateId`` and ``tag``
+    are optional because a task row created before this feature existed carries
+    neither; the record still counts toward the completion rate without them.
+    """
+
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+    completed: bool
+    template_id: str | None = Field(default=None, alias="templateId")
+    tag: str | None = None
+
+
+class AdaptTasksRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+    level: str
+    mode: str
+
+    # Empty is a real case, not a broken request: a plan whose tasks are all
+    # still ahead of its owner has nothing to adapt on yet, and gets new
+    # material at the gentlest effort rather than an error.
+    history: list[CompletionRecordRequest] = Field(default_factory=list)
+
+    # Optional override of the level's batch size, for a caller that wants a
+    # single task rather than the usual few.
+    count: int | None = None
+
+    # EXTENSION POINT: diary-informed adaptation, wired after TASK-014/015.
+    # Accepted and ignored, so the backend can begin sending it before this
+    # service reads it — see DiarySignal in app/adaptation.py. extra="ignore"
+    # would tolerate it anyway; naming it here is what makes the seam findable.
+    diary: dict[str, object] | None = None
 
 
 def create_app() -> FastAPI:
@@ -108,6 +147,38 @@ def create_app() -> FastAPI:
             ) from error
 
         return plan.as_dict()
+
+    # Stateless, like the other two. The completion history arrives in the
+    # request and the next batch goes back in the response: nothing is read
+    # from or written to a database, and this service has no idea whose history
+    # it just looked at. The C# backend owns the rows and appends what comes
+    # back to the active plan.
+    @app.post("/adapt-tasks")
+    def adapt_tasks_endpoint(request: AdaptTasksRequest) -> dict[str, object]:
+        try:
+            adaptation = adapt_tasks(
+                history=[
+                    CompletionRecord(
+                        completed=record.completed,
+                        template_id=record.template_id,
+                        tag=record.tag,
+                    )
+                    for record in request.history
+                ],
+                level=request.level,
+                mode=request.mode,
+                count=request.count,
+            )
+        except AdaptationError as error:
+            # 422 for a request that cannot produce a batch — an unknown level
+            # or mode. The backend leaves the plan as it is rather than
+            # appending anything; a plan that did not grow tonight is a far
+            # smaller problem than one that grew wrongly.
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)
+            ) from error
+
+        return adaptation.as_dict()
 
     return app
 

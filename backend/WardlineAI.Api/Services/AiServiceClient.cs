@@ -89,6 +89,83 @@ public sealed class AiServiceClient(HttpClient httpClient, ILogger<AiServiceClie
         }
     }
 
+    // Chooses the next batch of tasks from how the user's recent ones went, or
+    // returns null if the service could not choose one.
+    //
+    // Null rather than an exception, as with the other two calls, but the
+    // consequence here is the mildest of the three: nothing is appended and the
+    // plan stays exactly as it was. There is deliberately no fallback batch —
+    // FallbackPlan exists because an empty plan screen is unacceptable, whereas
+    // a plan that did not grow tonight is invisible to its owner. Inventing
+    // tasks locally to fill a gap nobody would notice would be the worse trade,
+    // because this backend does not know what makes a task harder or gentler.
+    public async Task<AdaptedTasks?> AdaptTasksAsync(
+        string level,
+        UserMode mode,
+        IReadOnlyList<TaskCompletionRecord> history,
+        CancellationToken cancellationToken = default)
+    {
+        var request = new AdaptTasksRequest(level, UserModes.ToWire(mode), history);
+
+        try
+        {
+            using var response = await httpClient.PostAsJsonAsync(
+                "/adapt-tasks", request, cancellationToken);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogError(
+                    "The AI service refused to adapt tasks with {StatusCode}. "
+                    + "The plan is left as it is.",
+                    (int)response.StatusCode);
+
+                return null;
+            }
+
+            var adapted = await response.Content.ReadFromJsonAsync<AdaptedTasks>(cancellationToken);
+
+            // An empty batch is the one answer the AI service promises never to
+            // give: running out of new material makes it repeat a category
+            // rather than return nothing. Getting one anyway means something
+            // over there is wrong, so it is refused rather than stored as a
+            // night on which the plan silently did not move.
+            if (adapted is null || adapted.Tasks.Count == 0)
+            {
+                logger.LogError(
+                    "The AI service returned an unusable adaptation ({TaskCount} tasks). "
+                    + "The plan is left as it is.",
+                    adapted?.Tasks.Count ?? 0);
+
+                return null;
+            }
+
+            if (adapted.Tasks.Any(task => string.IsNullOrWhiteSpace(task.Title)))
+            {
+                // A blank row on someone's plan screen is worse than no row.
+                logger.LogError(
+                    "The AI service returned an adaptation containing a task with no title. "
+                    + "The plan is left as it is.");
+
+                return null;
+            }
+
+            return adapted;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+
+            logger.LogError(
+                exception,
+                "The AI service could not be reached to adapt tasks. The plan is left as it is.");
+
+            return null;
+        }
+    }
+
     // Generates an action plan for a scored assessment, or returns null if the
     // service could not produce one.
     //

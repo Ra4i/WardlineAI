@@ -36,6 +36,10 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<DateTimeOffset?>("LastAdaptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_adapted_at");
+
                     b.Property<Guid>("RiskAssessmentId")
                         .HasColumnType("uuid")
                         .HasColumnName("risk_assessment_id");
@@ -72,8 +76,11 @@ namespace WardlineAI.Api.Migrations
                     b.HasIndex("RiskAssessmentId")
                         .HasDatabaseName("ix_action_plans_risk_assessment_id");
 
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_action_plans_user_id");
+                    b.HasIndex("Status", "LastAdaptedAt")
+                        .HasDatabaseName("ix_action_plans_status_last_adapted_at");
+
+                    b.HasIndex("UserId", "Status")
+                        .HasDatabaseName("ix_action_plans_user_id_status");
 
                     b.ToTable("action_plans", (string)null);
                 });
@@ -114,6 +121,16 @@ namespace WardlineAI.Api.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("is_completed");
 
+                    b.Property<string>("Tag")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("tag");
+
+                    b.Property<string>("TemplateId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("template_id");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(255)
@@ -129,8 +146,8 @@ namespace WardlineAI.Api.Migrations
                     b.HasKey("Id")
                         .HasName("pk_action_plan_tasks");
 
-                    b.HasIndex("ActionPlanId")
-                        .HasDatabaseName("ix_action_plan_tasks_action_plan_id");
+                    b.HasIndex("ActionPlanId", "DueDate")
+                        .HasDatabaseName("ix_action_plan_tasks_action_plan_id_due_date");
 
                     b.ToTable("action_plan_tasks", (string)null);
                 });

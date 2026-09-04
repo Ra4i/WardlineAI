@@ -9,9 +9,15 @@ public enum CardState
     // Real data, from a real endpoint.
     Loaded,
 
-    // The feature behind this card does not exist yet. Says so, in words, and
-    // names the task that will fill it in.
-    Placeholder,
+    // There is nothing to show: the feature behind this card does not exist
+    // yet, or it exists and has no data for this user. The card says so in
+    // words and shows no number.
+    //
+    // The two are deliberately one state. To the person reading it "no streak
+    // recorded" and "streaks are not built yet" are the same fact, and the
+    // difference is ours to track in the code, not theirs to decode off a
+    // dashboard.
+    Empty,
 
     // The call failed. Carries a retry, because a dashboard that goes blank on
     // a dropped connection is worse than one that admits it.
@@ -28,10 +34,15 @@ public enum CardState
 // net10.0. DashboardCardView draws whatever this says.
 public sealed class DashboardCard
 {
-    // The one thing a placeholder card is allowed to show. Deliberately not a
-    // number and not an empty string: a card reading "0" or "—" is indistinguishable
-    // from a real measurement of nothing.
-    public const string NotYetAvailable = "Още не е налично";
+    // The one thing a card with nothing to show is allowed to say. Deliberately
+    // not a number and not a blank: a card reading "0" or "—" is
+    // indistinguishable from a real measurement of nothing.
+    //
+    // It names no internal task. A task code on a user's screen tells them
+    // nothing they can act on and quietly advertises how much of the app is
+    // unfinished — which, on a safety app someone opens in a bad moment, is the
+    // last thing it should be saying.
+    public const string NoDataYet = "Още няма данни";
 
     public const string Unreachable = "Няма връзка със сървъра.";
 
@@ -82,12 +93,16 @@ public sealed class DashboardCard
         return this;
     }
 
-    // Names the task rather than saying only "coming soon": on a build where
-    // half the dashboard is stubbed, which half matters to whoever is looking.
-    public DashboardCard Awaiting(string task)
+    // Nothing to show yet. The card keeps its title and its button — it is
+    // still a way to the screen behind it — and simply reports no data.
+    //
+    // A card left in this state costs nothing when its feature lands: the
+    // presenter starts calling Show with a real value and this stops being
+    // reached, with no change to the view or to the card set.
+    public DashboardCard Empty()
     {
-        State = CardState.Placeholder;
-        Value = $"{NotYetAvailable} · {task}";
+        State = CardState.Empty;
+        Value = NoDataYet;
 
         return this;
     }

@@ -27,6 +27,7 @@
     <Compile Include="..\WardlineAI.Maui\Services\DashboardPresenter.cs" Link="Services\DashboardPresenter.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\ISessionStore.cs" Link="Services\ISessionStore.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\ModeLabels.cs" Link="Services\ModeLabels.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\PickerGuard.cs" Link="Services\PickerGuard.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\PreferencesService.cs" Link="Services\PreferencesService.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\PreferencesUpdate.cs" Link="Services\PreferencesUpdate.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\ProfileResponse.cs" Link="Services\ProfileResponse.cs" />
@@ -36,6 +37,7 @@
     <Compile Include="..\WardlineAI.Maui\Services\RiskAssessmentService.cs" Link="Services\RiskAssessmentService.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Screen.cs" Link="Services\Screen.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\ScreenLabels.cs" Link="Services\ScreenLabels.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\SettingsLabels.cs" Link="Services\SettingsLabels.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\SessionAuthenticationHandler.cs" Link="Services\SessionAuthenticationHandler.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\SessionClient.cs" Link="Services\SessionClient.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\SessionResponse.cs" Link="Services\SessionResponse.cs" />
@@ -43,6 +45,18 @@
     <Compile Include="..\WardlineAI.Maui\Services\StartupRouter.cs" Link="Services\StartupRouter.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\UserPreferences.cs" Link="Services\UserPreferences.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\WardlineApiClient.cs" Link="Services\WardlineApiClient.cs" />
+  </ItemGroup>
+
+  <!--
+    The Settings XAML is copied next to the test assembly, not compiled, so the
+    field order the product spec pins can be asserted without a device. It is
+    the one requirement on that screen that lives only in markup: the labels
+    themselves are constants and are tested directly.
+  -->
+  <ItemGroup>
+    <None Include="..\WardlineAI.Maui\Pages\SettingsPage.xaml"
+          Link="SettingsPage.xaml"
+          CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

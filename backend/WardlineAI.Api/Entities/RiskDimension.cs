@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace WardlineAI.Api.Entities;
 
 // The six dimensions the risk questionnaire measures, straight from the product
@@ -105,6 +107,9 @@ public static class RiskLevels
     // it is the absence of a level, not one of them.
     public static IReadOnlyList<string> Scored { get; } = [Low, Moderate, High];
 
-    public static bool IsScoredLevel(string? level) =>
+    // [NotNullWhen] so a caller that has checked a nullable level can pass it
+    // straight on: the check is the null check, and repeating it afterwards to
+    // satisfy the compiler would read as though it could still be null.
+    public static bool IsScoredLevel([NotNullWhen(true)] string? level) =>
         level is not null && Scored.Contains(level, StringComparer.Ordinal);
 }

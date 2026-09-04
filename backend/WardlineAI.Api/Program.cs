@@ -7,6 +7,7 @@ builder.Services.AddWardlineDatabase();
 builder.Services.AddWardlineErrorHandling();
 builder.Services.AddWardlineAuthentication();
 builder.Services.AddAiServiceClient();
+builder.Services.AddWardlineTaskAdaptation();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 

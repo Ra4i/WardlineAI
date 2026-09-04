@@ -61,14 +61,16 @@ public class DashboardTests
     }
 
     [Fact]
-    public void A_placeholder_card_names_the_task_that_will_fill_it_in()
+    public void A_card_with_nothing_to_show_says_so_without_naming_a_task()
     {
-        var card = new DashboardCard("Серия дни", "Виж", AppRoutes.ActionPlan).Awaiting("TASK-016");
+        var card = new DashboardCard("Серия дни", "Виж", AppRoutes.ActionPlan).Empty();
 
-        Assert.Equal(CardState.Placeholder, card.State);
-        Assert.Contains(DashboardCard.NotYetAvailable, card.Value);
-        Assert.Contains("TASK-016", card.Value);
+        Assert.Equal(CardState.Empty, card.State);
+        Assert.Equal(DashboardCard.NoDataYet, card.Value);
+
+        // The card is still a way to the screen behind it, not a dead tile.
         Assert.False(card.CanRetry);
+        Assert.Equal(AppRoutes.ActionPlan, card.ActionRoute);
     }
 
     // A link card has nothing to fetch, so it is usable from the moment it
@@ -98,17 +100,35 @@ public class DashboardTests
     }
 
     [Fact]
-    public void Every_stubbed_feature_is_labelled_as_one()
+    public void A_card_with_no_data_shows_the_neutral_empty_state()
     {
         Assert.All(
             AppModes.All
                 .SelectMany(mode => new DashboardPresenter(mode).Cards)
-                .Where(card => card.State is CardState.Placeholder),
-            card =>
-            {
-                Assert.StartsWith(DashboardCard.NotYetAvailable, card.Value);
-                Assert.Contains("TASK-", card.Value);
-            });
+                .Where(card => card.State is CardState.Empty),
+            card => Assert.Equal(DashboardCard.NoDataYet, card.Value));
+    }
+
+    // Internal task ids are for the source, never for a screen. Asserted across
+    // every mode and every state a card can be left in, because the tag used to
+    // be produced by the card itself and could come back anywhere.
+    [Fact]
+    public void No_card_on_any_dashboard_ever_shows_an_internal_task_id()
+    {
+        var presenters = AppModes.All.Select(mode => new DashboardPresenter(mode)).ToList();
+
+        // Freshly built, mid-load, failed, and after a plan that came back empty
+        // — every state the user can actually catch a card in.
+        foreach (var presenter in presenters)
+        {
+            presenter.Loading();
+            presenter.Failed();
+            presenter.ShowNextStep(null);
+        }
+
+        Assert.All(
+            presenters.SelectMany(presenter => presenter.Cards),
+            card => Assert.DoesNotContain("TASK-", card.Value ?? string.Empty, StringComparison.Ordinal));
     }
 
     // ---- Each mode's dashboard ----------------------------------------------
@@ -116,8 +136,8 @@ public class DashboardTests
     [Theory]
     [InlineData(AppMode.Problem, new[]
     {
-        "Режим", "Серия дни", "Следваща стъпка", "Последна значка", "Оценка на риска",
-        "Чат", "Дневник", "Обучение", "SOS",
+        "Чат", "Серия дни", "Оценка на риска", "Следваща стъпка", "Последна значка",
+        "Обучение", "Дневник", "Режим", "SOS",
     })]
     [InlineData(AppMode.Parent, new[]
     {
@@ -220,7 +240,10 @@ public class DashboardTests
         presenter.Loading();
         presenter.Show(AppMode.Parent);
 
-        Assert.Equal(ModeLabels.Parent, presenter.Cards[0].Value);
+        // Found by title rather than by index: the profile card sits eighth on
+        // this dashboard and first on the other two, and which mode it reports
+        // is what this test is about.
+        Assert.Equal(ModeLabels.Parent, ProfileCard(presenter).Value);
     }
 
     // The requirement is a retry-able error state, not a blank screen. On a
@@ -248,15 +271,20 @@ public class DashboardTests
     }
 
     [Fact]
-    public void A_failure_does_not_turn_a_stub_into_an_error()
+    public void A_failure_does_not_turn_an_empty_card_into_an_error()
     {
         var presenter = new DashboardPresenter(AppMode.Problem);
 
         presenter.Failed();
 
         // A feature that does not exist yet has not failed, and saying it has
-        // would send someone looking for a network problem.
-        Assert.Equal(3, presenter.Cards.Count(card => card.State is CardState.Placeholder));
+        // would send someone looking for a network problem. Three on this
+        // dashboard: the streak, the next step and the badge.
+        Assert.Equal(3, presenter.Cards.Count(card => card.State is CardState.Empty));
+
+        // Exactly one card carries the failure, and it is the one with a retry.
+        var failed = Assert.Single(presenter.Cards, card => card.State is CardState.Error);
+        Assert.True(failed.CanRetry);
     }
 
     [Fact]
@@ -269,7 +297,115 @@ public class DashboardTests
         presenter.Loading();
         presenter.Show(AppMode.Friend);
 
-        Assert.Equal(ModeLabels.Friend, presenter.Cards[0].Value);
+        Assert.Equal(ModeLabels.Friend, ProfileCard(presenter).Value);
         Assert.DoesNotContain(presenter.Cards, card => card.State is CardState.Error);
     }
+
+    // ---- The next step, from the plan endpoint ------------------------------
+
+    // GET /action-plans/current exists, so this card shows real data rather
+    // than an empty state — the first task the user has not ticked off.
+    [Fact]
+    public void The_next_step_card_shows_the_first_unfinished_task()
+    {
+        var presenter = new DashboardPresenter(AppMode.Problem);
+
+        presenter.ShowNextStep(PlanOf(
+            ("Говори с един човек днес", true),
+            ("Раздвижи се 20 минути", false),
+            ("Запиши три реда в дневника", false)));
+
+        var card = NextStepCard(presenter);
+
+        Assert.Equal(CardState.Loaded, card.State);
+        Assert.Equal("Раздвижи се 20 минути", card.Value);
+    }
+
+    // Someone who has not finished a questionnaire has no plan. That is an
+    // ordinary state, not a failure, and not a reason to invent a step.
+    [Fact]
+    public void No_plan_yet_leaves_the_next_step_card_empty()
+    {
+        var presenter = new DashboardPresenter(AppMode.Problem);
+
+        presenter.ShowNextStep(null);
+
+        var card = NextStepCard(presenter);
+
+        Assert.Equal(CardState.Empty, card.State);
+        Assert.Equal(DashboardCard.NoDataYet, card.Value);
+    }
+
+    [Fact]
+    public void A_plan_with_everything_done_leaves_the_next_step_card_empty()
+    {
+        var presenter = new DashboardPresenter(AppMode.Problem);
+
+        presenter.ShowNextStep(PlanOf(("Говори с един човек днес", true)));
+
+        Assert.Equal(DashboardCard.NoDataYet, NextStepCard(presenter).Value);
+    }
+
+    // What the page does when the plan call throws: the same empty state, so a
+    // dropped connection cannot leave a stale step on screen. The connection
+    // itself is reported by the profile card, which carries the retry.
+    [Fact]
+    public void A_failed_load_leaves_the_next_step_empty_rather_than_stale()
+    {
+        var presenter = new DashboardPresenter(AppMode.Problem);
+
+        presenter.ShowNextStep(PlanOf(("Раздвижи се 20 минути", false)));
+        Assert.Equal(CardState.Loaded, NextStepCard(presenter).State);
+
+        presenter.Failed();
+
+        Assert.Equal(DashboardCard.NoDataYet, NextStepCard(presenter).Value);
+    }
+
+    // Only the problem dashboard has a plan card, which is how DashboardPage
+    // knows not to fetch a plan it has nowhere to put.
+    [Theory]
+    [InlineData(AppMode.Parent)]
+    [InlineData(AppMode.Friend)]
+    public void A_dashboard_without_a_plan_card_asks_for_no_plan(AppMode mode)
+    {
+        var presenter = new DashboardPresenter(mode);
+
+        Assert.Null(presenter.NextStep);
+
+        // And telling it about a plan anyway changes nothing.
+        presenter.ShowNextStep(PlanOf(("Раздвижи се 20 минути", false)));
+
+        Assert.DoesNotContain(presenter.Cards, card => card.Title == "Следваща стъпка");
+    }
+
+    [Fact]
+    public void The_problem_dashboard_has_exactly_one_plan_card()
+    {
+        var presenter = new DashboardPresenter(AppMode.Problem);
+
+        Assert.NotNull(presenter.NextStep);
+        Assert.Same(presenter.NextStep, NextStepCard(presenter));
+    }
+
+    // ---- Helpers ------------------------------------------------------------
+
+    // The one card with a load state, wherever its mode places it.
+    private static DashboardCard ProfileCard(DashboardPresenter presenter) =>
+        presenter.Cards.Single(card => card.Title == "Режим");
+
+    private static DashboardCard NextStepCard(DashboardPresenter presenter) =>
+        presenter.Cards.Single(card => card.Title == "Следваща стъпка");
+
+    private static ActionPlan PlanOf(params (string Title, bool Done)[] tasks) =>
+        new(
+            "plan-1",
+            "Първата крачка",
+            "active",
+            "assessment-1",
+            DateTimeOffset.UtcNow,
+            [
+                .. tasks.Select((task, index) => new ActionPlanTask(
+                    $"task-{index}", task.Title, null, task.Done, null)),
+            ]);
 }

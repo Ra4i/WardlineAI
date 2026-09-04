@@ -24,6 +24,7 @@ public class ActionPlansController(
     WardlineDbContext database,
     ICurrentUser currentUser,
     AiServiceClient aiService,
+    TaskAdaptationService adaptation,
     ILogger<ActionPlansController> logger) : ControllerBase
 {
     // Generates the plan for a scored assessment and stores it.
@@ -121,6 +122,35 @@ public class ActionPlansController(
         return Ok(Describe(plan));
     }
 
+    // Grows the current plan now, rather than waiting for tonight's sweep.
+    //
+    // The whole plan comes back, not just the new tasks, so the screen has one
+    // thing to render either way. It is also the honest shape for an endpoint
+    // that may legitimately add nothing: the plan is already dated a week
+    // ahead, or the AI service is unavailable and the existing tasks stand. A
+    // user is owed a working list, not an error about a background feature.
+    [HttpPost("current/adapt")]
+    [ProducesResponseType<ActionPlanResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Adapt(CancellationToken cancellationToken)
+    {
+        var userId = currentUser.RequireUserId();
+
+        // ignoreInterval: someone who asked for this is not the nightly sweep
+        // coming round twice, and refusing them because a job ran at 3am would
+        // be enforcing a rule that exists to pace a scheduler, not a person.
+        var plan = await adaptation.AdaptCurrentPlanAsync(
+            userId, ignoreInterval: true, cancellationToken)
+            ?? throw new NotFoundException("You do not have a plan yet.");
+
+        // Reloaded rather than described from the tracked instance, so the
+        // response is ordered by the same query GET /action-plans/current uses.
+        var reloaded = await LoadPlanAsync(candidate => candidate.Id == plan.Id, cancellationToken);
+
+        return Ok(Describe(reloaded!));
+    }
+
     // One action_plans row, plus one action_plan_tasks row per task — never a
     // single blob. The rows are the point: TASK-013 marks them complete and
     // adapts them individually, which a serialised list could not support.
@@ -160,6 +190,13 @@ public class ActionPlansController(
                 {
                     Title = task.Title,
                     Description = task.Description,
+
+                    // Carried onto the row so adaptation can read what someone
+                    // completed rather than infer it from a title that may have
+                    // been reworded since.
+                    TemplateId = task.TemplateId,
+                    Tag = task.Tag,
+
                     IsCompleted = false,
 
                     // A day offset becomes a real date once, here, rather than

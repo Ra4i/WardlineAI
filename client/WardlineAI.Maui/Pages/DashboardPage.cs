@@ -10,23 +10,20 @@ namespace WardlineAI.Maui.Pages;
 public abstract class DashboardPage : ContentPage
 {
     private readonly ProfileService _profile;
+    private readonly ActionPlanService _plans;
     private readonly DashboardPresenter _presenter;
     private readonly VerticalStackLayout _cards = new() { Spacing = 12 };
 
-    // /profile is read once per launch, not on every return to this tab: the
-    // mode cannot change without going through Settings, which rebuilds nothing
-    // here that a re-read would fix.
-    private bool _loaded;
-
     // These pages are singletons, so a tab switch away and back re-enters
-    // OnAppearing while a slow request is still in flight — _loaded is not set
-    // until it returns. Without this, that second pass issues a duplicate
-    // /profile request and races the first to the same card.
+    // OnAppearing while a slow request is still in flight. Without this guard
+    // that second pass issues a duplicate /profile request and races the first
+    // to the same card.
     private bool _loading;
 
-    protected DashboardPage(AppMode mode, ProfileService profile)
+    protected DashboardPage(AppMode mode, ProfileService profile, ActionPlanService plans)
     {
         _profile = profile;
+        _plans = plans;
         _presenter = new DashboardPresenter(mode);
 
         // The nav bar names the mode, so the three are distinguishable at a
@@ -48,14 +45,19 @@ public abstract class DashboardPage : ContentPage
         Render();
     }
 
+    // /profile is re-read every time the dashboard appears, not once per
+    // launch. These pages are singletons, so a cached first answer would
+    // outlive the thing it describes: changing mode in Settings and coming back
+    // would find this page still showing the mode the user has just left.
+    //
+    // It is one small request against a screen the user is looking at, and the
+    // card it feeds says "loading" while it is in flight — a stale persona is
+    // the more expensive of the two.
     protected override async void OnAppearing()
     {
         base.OnAppearing();
 
-        if (!_loaded)
-        {
-            await LoadAsync();
-        }
+        await LoadAsync();
     }
 
     private async Task LoadAsync()
@@ -76,11 +78,10 @@ public abstract class DashboardPage : ContentPage
 
         try
         {
-            // The one real call a dashboard can make today. A mode is always
-            // stored by the time a dashboard is on screen, but if the API
-            // somehow says otherwise, show what it said, not what we assumed.
+            // A mode is always stored by the time a dashboard is on screen, but
+            // if the API somehow says otherwise, show what it said, not what we
+            // assumed.
             _presenter.Show(await _profile.GetModeAsync() ?? _presenter.Mode);
-            _loaded = true;
         }
         catch (Exception)
         {
@@ -88,10 +89,26 @@ public abstract class DashboardPage : ContentPage
             // and offers a retry, and every other card on the page still works.
             _presenter.Failed();
         }
-        finally
+
+        // Separately from the mode, and only where there is a card for it. Two
+        // endpoints, two independent answers: a plan that will not load is no
+        // reason to leave the mode card blank, or the other way round.
+        //
+        // Every failure here lands on the same empty state as "no plan yet",
+        // because to the reader they are the same fact — see ShowNextStep.
+        if (_presenter.NextStep is not null)
         {
-            _loading = false;
+            try
+            {
+                _presenter.ShowNextStep(await _plans.GetCurrentAsync());
+            }
+            catch (Exception)
+            {
+                _presenter.ShowNextStep(null);
+            }
         }
+
+        _loading = false;
 
         Render();
     }
@@ -110,11 +127,11 @@ public abstract class DashboardPage : ContentPage
         card.CanRetry ? LoadAsync() : AppNavigator.GoAsync(card.ActionRoute);
 }
 
-public sealed class ProblemDashboardPage(ProfileService profile)
-    : DashboardPage(AppMode.Problem, profile);
+public sealed class ProblemDashboardPage(ProfileService profile, ActionPlanService plans)
+    : DashboardPage(AppMode.Problem, profile, plans);
 
-public sealed class ParentDashboardPage(ProfileService profile)
-    : DashboardPage(AppMode.Parent, profile);
+public sealed class ParentDashboardPage(ProfileService profile, ActionPlanService plans)
+    : DashboardPage(AppMode.Parent, profile, plans);
 
-public sealed class FriendDashboardPage(ProfileService profile)
-    : DashboardPage(AppMode.Friend, profile);
+public sealed class FriendDashboardPage(ProfileService profile, ActionPlanService plans)
+    : DashboardPage(AppMode.Friend, profile, plans);

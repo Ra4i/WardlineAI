@@ -27,13 +27,16 @@ public class SchemaTests(PostgresFixture fixture)
         },
         {
             "action_plans",
-            ["id", "risk_assessment_id", "user_id", "title", "status", "structure", "created_at", "updated_at"]
+            [
+                "id", "risk_assessment_id", "user_id", "title", "status", "structure",
+                "last_adapted_at", "created_at", "updated_at",
+            ]
         },
         {
             "action_plan_tasks",
             [
-                "id", "action_plan_id", "title", "description", "is_completed", "due_date",
-                "completed_at", "created_at", "updated_at",
+                "id", "action_plan_id", "title", "description", "template_id", "tag",
+                "is_completed", "due_date", "completed_at", "created_at", "updated_at",
             ]
         },
         { "journal_entries", ["id", "user_id", "content", "mood", "entry_date", "created_at", "updated_at"] },
