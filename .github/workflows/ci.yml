@@ -120,10 +120,13 @@ jobs:
       # Plain net10.0, no MAUI workloads: the session logic is linked in as
       # source. Runs before the workload install so a logic failure surfaces in
       # under a minute instead of after an SDK download.
+      - name: Restore client test project
+        run: dotnet restore client/WardlineAI.Maui.Tests/WardlineAI.Maui.Tests.csproj
+
       - name: Test session logic
         run: >
           dotnet test client/WardlineAI.Maui.Tests/WardlineAI.Maui.Tests.csproj
-          -c Release
+          -c Release --no-restore
           --logger "console;verbosity=normal"
 
       - name: Set up JDK
