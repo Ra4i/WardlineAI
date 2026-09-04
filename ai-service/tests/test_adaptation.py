@@ -112,9 +112,7 @@ def test_keeping_up_earns_a_harder_batch_than_falling_behind(level, mode):
 @pytest.mark.parametrize("mode", MODES)
 @pytest.mark.parametrize("level", LEVELS)
 def test_the_two_histories_are_read_as_the_opposite_directions(level, mode):
-    assert adapt_tasks(keeping_up(level, mode), level, mode).direction == (
-        tuning.DIRECTION_ADVANCE
-    )
+    assert adapt_tasks(keeping_up(level, mode), level, mode).direction == (tuning.DIRECTION_ADVANCE)
     assert adapt_tasks(falling_behind(level, mode), level, mode).direction == (
         tuning.DIRECTION_REINFORCE
     )
