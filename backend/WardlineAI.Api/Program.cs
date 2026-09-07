@@ -1,3 +1,4 @@
+using Scalar.AspNetCore;
 using WardlineAI.Api.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -8,6 +9,7 @@ builder.Services.AddWardlineErrorHandling();
 builder.Services.AddWardlineAuthentication();
 builder.Services.AddAiServiceClient();
 builder.Services.AddWardlineTaskAdaptation();
+builder.Services.AddWardlineDiaryInsights();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
@@ -27,6 +29,7 @@ app.UseAuthorization();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.MapScalarApiReference();
 }
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));

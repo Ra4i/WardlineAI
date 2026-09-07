@@ -10,6 +10,7 @@ using WardlineAI.Api.Authentication;
 using WardlineAI.Api.Configuration;
 using WardlineAI.Api.Data;
 using WardlineAI.Api.Errors;
+using WardlineAI.Api.Services.Diary;
 
 namespace WardlineAI.Api.Extensions;
 
@@ -39,6 +40,11 @@ public static class ServiceCollectionExtensions
 
         services.AddOptions<AdaptationOptions>()
             .Bind(configuration.GetSection(AdaptationOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddOptions<DiaryInsightsOptions>()
+            .Bind(configuration.GetSection(DiaryInsightsOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
@@ -180,6 +186,32 @@ public static class ServiceCollectionExtensions
         // RunOnceAsync directly rather than waiting for the configured hour.
         services.AddSingleton<DailyTaskAdaptationJob>();
         services.AddHostedService(provider => provider.GetRequiredService<DailyTaskAdaptationJob>());
+
+        return services;
+    }
+
+    // Diary pattern analysis: the service that reads a diary and stores what the
+    // AI service made of it, the queue that keeps that off the save path, the
+    // worker that drains the queue, and the nightly sweep for people who have
+    // stopped writing.
+    //
+    // The service is scoped because it holds a DbContext. The queue is a
+    // singleton because a controller writes to it and a background worker reads
+    // from it — one channel, for the life of the process. Both background
+    // services are registered even when Enabled is off; each checks it and
+    // returns, so the wiring is the same in every environment and only the
+    // behaviour differs.
+    public static IServiceCollection AddWardlineDiaryInsights(this IServiceCollection services)
+    {
+        services.AddScoped<DiaryInsightsService>();
+        services.AddSingleton<DiaryInsightsQueue>();
+        services.AddHostedService<DiaryInsightsWorker>();
+
+        // Registered as itself as well as a hosted service, so a test can drive
+        // RunOnceAsync directly rather than waiting for the configured hour —
+        // the same arrangement DailyTaskAdaptationJob uses.
+        services.AddSingleton<DailyDiaryInsightsJob>();
+        services.AddHostedService(provider => provider.GetRequiredService<DailyDiaryInsightsJob>());
 
         return services;
     }

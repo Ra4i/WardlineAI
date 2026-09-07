@@ -26,6 +26,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<ActionPlanService>();
         builder.Services.AddSingleton<PreferencesService>();
         builder.Services.AddSingleton<DiaryService>();
+        builder.Services.AddSingleton<DiaryInsightsService>();
 
         // Drafts live on disk in the app's private directory, behind the same
         // kind of seam ISessionStore puts over SecureStorage.

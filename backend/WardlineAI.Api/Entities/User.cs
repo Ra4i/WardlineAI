@@ -35,6 +35,12 @@ public class User
     public ICollection<RiskAssessmentEntity> RiskAssessments { get; set; } = [];
     public ICollection<ActionPlanEntity> ActionPlans { get; set; } = [];
     public ICollection<JournalEntry> JournalEntries { get; set; } = [];
+
+    // The current reading of that diary, or null until one has been taken. One,
+    // not many: insights are a current reading rather than a history — see
+    // DiaryInsights.
+    public DiaryInsights? DiaryInsights { get; set; }
+
     public ICollection<ProgressSnapshot> ProgressSnapshots { get; set; } = [];
     public ICollection<UserBadge> UserBadges { get; set; } = [];
     public ICollection<SosEvent> SosEvents { get; set; } = [];

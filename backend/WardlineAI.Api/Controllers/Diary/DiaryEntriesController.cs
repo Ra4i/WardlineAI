@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using WardlineAI.Api.Authentication;
 using WardlineAI.Api.Data;
 using WardlineAI.Api.Errors;
+using WardlineAI.Api.Services.Diary;
 
 namespace WardlineAI.Api.Controllers.Diary;
 
@@ -22,13 +23,18 @@ namespace WardlineAI.Api.Controllers.Diary;
 //   worth nothing if the history behind them can be tidied up afterwards.
 //
 // Nothing here interprets an entry. Deciding what a run of high cravings means
-// is TASK-015's job, in the AI service, reading rows this controller stored.
+// belongs to the AI service, reading rows this controller stored — and it
+// happens after the fact, never during a save. A stored entry asks for the
+// analysis to be redone by dropping a user id in a queue, which is a bounded,
+// non-blocking write; the answer arrives on the diary screen a moment later
+// through GET /diary-insights. Writing must never wait on being understood.
 [ApiController]
 [Route("diary-entries")]
 [Authorize(AuthorizationPolicies.AnonymousSession)]
 public class DiaryEntriesController(
     WardlineDbContext database,
     ICurrentUser currentUser,
+    DiaryInsightsQueue insights,
     TimeProvider clock) : ControllerBase
 {
     // How many entries one page holds. A month of daily entries, so the common
@@ -118,6 +124,16 @@ public class DiaryEntriesController(
 
             return Ok(Describe(stored, today));
         }
+
+        // A new entry may change what the last few weeks say, so the analysis is
+        // asked for again. Only here, and not on the retry path above: that
+        // request stored nothing, so there is nothing new to read.
+        //
+        // Not awaited, and its result deliberately ignored. This is the whole of
+        // "analysis never blocks a save" — the queue drops the request when it is
+        // full and the nightly sweep picks the person up instead, which costs
+        // them a few hours of staleness and costs this request nothing.
+        insights.Enqueue(userId);
 
         return CreatedAtAction(
             nameof(GetById),

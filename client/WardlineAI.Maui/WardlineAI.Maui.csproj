@@ -17,7 +17,54 @@
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">21.0</SupportedOSPlatformVersion>
     <TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">21.0</TargetPlatformMinVersion>
+
+    <!--
+      The API the app talks to. THE one place this address is written — see
+      ApiOptions, which reads it and holds no copy of its own.
+
+      This file is shared and tracked, so the value below is a fallback, not
+      where you point the app at your own machine. DHCP keeps handing dev
+      machines a different LAN IP, and hand-editing this line every time just
+      moves the fragility into a tracked file everyone else's build reads too.
+
+      To override on your own machine, without touching this or any tracked
+      file: copy WardlineAI.Maui.csproj.user.example to
+      WardlineAI.Maui.csproj.user (already covered by client/.gitignore's
+      *.user rule — MSBuild imports a project's .user file automatically, no
+      extra wiring needed here) and set WardlineApiBaseUrl there. One property
+      in one untracked file, picked up by both `dotnet build` and Visual
+      Studio, and never touched by anyone else's build.
+
+      For a one-off or CI build instead:
+
+        dotnet build -p:WardlineApiBaseUrl=http://192.168.0.42:5242
+
+      Plain HTTP for local development only — AndroidManifest.xml opts into
+      cleartext traffic to match, and both must change together when this points
+      at a deployed API over HTTPS.
+
+      Either way the value is still compiled in, so changing it needs a
+      rebuild and redeploy — that part is inherent to a mobile client, not
+      something this indirection removes. If the address keeps changing
+      because of DHCP, `adb reverse tcp:5242 tcp:5242` with
+      http://localhost:5242 as your .csproj.user override is the fix that
+      stops it moving at all.
+    -->
+    <WardlineApiBaseUrl Condition="'$(WardlineApiBaseUrl)' == ''">http://192.168.0.2:5242</WardlineApiBaseUrl>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      Carries the property above into the assembly, where ApiOptions reads it
+      back. An assembly attribute rather than a generated source file because it
+      is the smallest thing that works: no build target, no codegen, no extra
+      file to keep in step.
+    -->
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>WardlineApiBaseUrl</_Parameter1>
+      <_Parameter2>$(WardlineApiBaseUrl)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
 
   <ItemGroup>
     <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#512BD4" />

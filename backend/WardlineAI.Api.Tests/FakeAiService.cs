@@ -84,6 +84,23 @@ public sealed class FakeAiService : HttpMessageHandler
     // they are reached through it rather than by keeping both around.
     public List<string> AdaptRequests => _adaptResponder?.ObservedRequests ?? ObservedRequests;
 
+    // And diary analysis onto the rest. A test that writes a diary and then
+    // reads its insights goes through /analyze-diary only, but it shares a
+    // handler with everything else the backend calls over a session's life.
+    private FakeAiService? _diaryResponder;
+
+    public int DiaryCalls { get; private set; }
+
+    public FakeAiService ThenAnalysingDiary(FakeAiService analyses)
+    {
+        _diaryResponder = analyses;
+        return this;
+    }
+
+    // The bodies the backend sent to /analyze-diary, reached through the outer
+    // handler like AdaptRequests is.
+    public List<string> DiaryRequests => _diaryResponder?.ObservedRequests ?? ObservedRequests;
+
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -114,6 +131,18 @@ public sealed class FakeAiService : HttpMessageHandler
                 _adaptResponder.ObservedRequests.Add(body);
 
                 return _adaptResponder.Respond();
+            }
+        }
+
+        if (path == "/analyze-diary")
+        {
+            DiaryCalls++;
+
+            if (_diaryResponder is not null)
+            {
+                _diaryResponder.ObservedRequests.Add(body);
+
+                return _diaryResponder.Respond();
             }
         }
 
@@ -193,6 +222,56 @@ public sealed class FakeAiService : HttpMessageHandler
             direction = "steady",
             completionRate = (double?)null,
             tasks = Array.Empty<object>(),
+        });
+
+    // A reading as POST /analyze-diary returns it.
+    //
+    // What a given diary yields is the AI service's decision, and its pytest
+    // suite is where "three high Fridays produce a Friday insight" is proved.
+    // This fake decides nothing: it answers with whatever the test configured,
+    // so what is under test here is what the backend does with each answer.
+    public static FakeAiService AnalysingDiary(
+        int entryCount,
+        params (string Kind, string Statement, string Strategy)[] insights) =>
+        new(HttpStatusCode.OK, new
+        {
+            status = "ok",
+            entryCount,
+            minimumEntries = 7,
+            insights = insights.Select(insight => new
+            {
+                kind = insight.Kind,
+                statement = insight.Statement,
+                strategy = insight.Strategy,
+                strength = 1.0,
+            }),
+        });
+
+    // Enough diary to look at, and nothing found in it. Distinct from the state
+    // below, and the two must stay distinguishable all the way to the screen.
+    public static FakeAiService AnalysingDiaryWithNoPattern(int entryCount) =>
+        AnalysingDiary(entryCount);
+
+    // Too short a diary to say anything about — what the AI service answers for
+    // someone who has been writing for three days.
+    public static FakeAiService AnalysingDiaryAsTooShort(int entryCount, int minimumEntries = 7) =>
+        new(HttpStatusCode.OK, new
+        {
+            status = "not_enough_data",
+            entryCount,
+            minimumEntries,
+            insights = Array.Empty<object>(),
+        });
+
+    // A status this backend has never heard of, which must not be written into
+    // a row and read back later by a screen with no idea what to render.
+    public static FakeAiService AnalysingDiaryWithAnUnknownStatus() =>
+        new(HttpStatusCode.OK, new
+        {
+            status = "probably_fine",
+            entryCount = 21,
+            minimumEntries = 7,
+            insights = Array.Empty<object>(),
         });
 
     private static string Slug(string title) => title.ToLowerInvariant().Replace(' ', '-');

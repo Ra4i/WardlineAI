@@ -13,6 +13,12 @@ namespace WardlineAI.Maui.Services.Diary;
 // unreadable response. Losing an evening someone described is the one outcome
 // this feature must never produce, and every branch below is written with that
 // in mind.
+//
+// The second rule, and the one this class got wrong: `waiting` means the server
+// was never reached, and nothing else. Every other failure — any status it
+// answered with, anything unexpected — is `needsAttention`. The two drive
+// different messages on screen, and reporting a real error as "saved on your
+// phone" tells someone their entry is safe when it was never stored.
 public sealed class DiaryDraftSync(DiaryService diary, IDiaryDraftStore store)
 {
     // What one pass achieved. Returned rather than logged so the screen can say
@@ -86,19 +92,37 @@ public sealed class DiaryDraftSync(DiaryService diary, IDiaryDraftStore store)
             }
             catch (DiaryRefusedException refused)
             {
-                // The server understood and said no. Retrying sends the same
-                // body to the same rejection, so this waits for a person: the
-                // draft is kept, flagged, and shown on the screen to be fixed.
+                // The server was reached and answered with a non-2xx. It does
+                // not matter which one: a 400 for a bad value, a 401 for a token
+                // it will not take, a 500 because something broke over there —
+                // all of them are real errors that a person has to see. The
+                // draft is kept, flagged with the status, and shown on the
+                // screen to be dealt with.
+                //
+                // This must never be counted as waiting. "Saved on your phone
+                // until there is a connection" said to someone who HAS a
+                // connection is a lie that hides the failure completely, which
+                // is exactly how this bug stayed invisible.
                 draft.LastError = refused.Message;
                 needsAttention++;
             }
+            catch (DiaryUnreachableException)
+            {
+                // The only genuine offline case: nothing reached the server.
+                // The entry stays on disk and the next sync sends it, which is
+                // safe because the draft carries its client id and the server
+                // treats a repeat as the same entry.
+                waiting++;
+            }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                // No signal, a timeout, a 500. The entry may even have been
-                // stored — the response is what went missing — and the retry is
-                // safe either way because the draft carries its client id and
-                // the server treats a repeat as the same entry.
-                waiting++;
+                // Something unforeseen — an unreadable response body, a bug
+                // here. Kept as a last resort so one bad draft cannot end the
+                // loop for the rest of the queue, but counted as needing
+                // attention rather than as waiting: an error nobody predicted is
+                // the last thing that should be reported as a missing signal.
+                draft.LastError = exception.Message;
+                needsAttention++;
             }
         }
 

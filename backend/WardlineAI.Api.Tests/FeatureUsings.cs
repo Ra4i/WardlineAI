@@ -17,4 +17,5 @@ global using WardlineAI.Api.Entities.Safety;
 global using WardlineAI.Api.Entities;
 global using WardlineAI.Api.Services;
 global using WardlineAI.Api.Services.ActionPlan;
+global using WardlineAI.Api.Services.Diary;
 global using WardlineAI.Api.Services.RiskAssessment;

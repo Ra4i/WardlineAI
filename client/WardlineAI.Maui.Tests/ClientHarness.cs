@@ -29,6 +29,7 @@ public sealed class ClientHarness(FakeSessionApi api, FakeSessionStore store)
         var api = new WardlineApiClient(authenticated);
         var profile = new ProfileService(api);
         var diary = new DiaryService(api);
+        var insights = new DiaryInsightsService(api);
 
         return new Services(
             session,
@@ -37,6 +38,7 @@ public sealed class ClientHarness(FakeSessionApi api, FakeSessionStore store)
             new RiskAssessmentService(api),
             new ActionPlanService(api),
             diary,
+            insights,
 
             // The draft store survives a relaunch, like the keystore does: it
             // is the phone's disk, not something a new process starts empty.
@@ -56,6 +58,7 @@ public sealed class ClientHarness(FakeSessionApi api, FakeSessionStore store)
         RiskAssessmentService Assessments,
         ActionPlanService Plans,
         DiaryService Diary,
+        DiaryInsightsService Insights,
         DiaryDraftSync Drafts,
         StartupRouter Router);
 }

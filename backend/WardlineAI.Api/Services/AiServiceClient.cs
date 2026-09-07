@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using WardlineAI.Api.Services.Diary;
 
 namespace WardlineAI.Api.Services;
 
@@ -160,6 +161,74 @@ public sealed class AiServiceClient(HttpClient httpClient, ILogger<AiServiceClie
             logger.LogError(
                 exception,
                 "The AI service could not be reached to adapt tasks. The plan is left as it is.");
+
+            return null;
+        }
+    }
+
+    // Reads a batch of diary entries and returns what the AI service made of
+    // them, or null if it could not be asked.
+    //
+    // Null rather than an exception, as with the other three, and here the
+    // consequence is the mildest of the lot: the stored reading stands and the
+    // screen shows what it showed yesterday. There is deliberately no local
+    // fallback. FallbackPlan exists because an empty plan screen is
+    // unacceptable; an insight this backend invented would be a claim about a
+    // person's own weeks made by code that has never looked at their diary,
+    // which is worse than showing nothing.
+    public async Task<DiaryAnalysis?> AnalyzeDiaryAsync(
+        IReadOnlyList<AnalyzeDiaryEntry> entries,
+        CancellationToken cancellationToken = default)
+    {
+        var request = new AnalyzeDiaryRequest(entries);
+
+        try
+        {
+            using var response = await httpClient.PostAsJsonAsync(
+                "/analyze-diary", request, cancellationToken);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogError(
+                    "The AI service refused to analyse a diary with {StatusCode}. "
+                    + "The stored insights stand.",
+                    (int)response.StatusCode);
+
+                return null;
+            }
+
+            var analysis = await response.Content.ReadFromJsonAsync<DiaryAnalysis>(cancellationToken);
+
+            if (analysis is null || !DiaryInsightStatuses.IsKnown(analysis.Status))
+            {
+                // A status this backend does not recognise would otherwise be
+                // written into the row and read back by a screen that has no
+                // idea what to render for it.
+                logger.LogError(
+                    "The AI service returned an unusable diary analysis status '{Status}'. "
+                    + "The stored insights stand.",
+                    analysis?.Status);
+
+                return null;
+            }
+
+            // An empty insight list is NOT an error here, unlike an empty plan
+            // or an empty adaptation. A diary with no pattern in it is the
+            // ordinary case, and the honest answer is to store the fact that
+            // nothing was found.
+            return analysis;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+
+            logger.LogError(
+                exception,
+                "The AI service could not be reached to analyse a diary. "
+                + "The stored insights stand.");
 
             return null;
         }

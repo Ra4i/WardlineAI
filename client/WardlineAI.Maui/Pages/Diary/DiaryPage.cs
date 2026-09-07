@@ -14,8 +14,13 @@ namespace WardlineAI.Maui.Pages.Diary;
 public sealed class DiaryPage : ContentPage
 {
     private readonly DiaryService _diary;
+    private readonly DiaryInsightsService _insights;
     private readonly DiaryDraftSync _sync;
     private readonly TimeProvider _clock;
+
+    // What the AI service noticed in the last few weeks. The panel decides what
+    // is said in each state; this file only draws it.
+    private readonly DiaryInsightsPanel _panel = new();
 
     private DiaryDraft _draft = new();
 
@@ -50,6 +55,7 @@ public sealed class DiaryPage : ContentPage
 
     private readonly Button _save = new() { Text = DiaryLabels.Save };
     private readonly Label _status = new() { IsVisible = false };
+    private readonly VerticalStackLayout _insightCards = new() { Spacing = 12 };
     private readonly VerticalStackLayout _history = new() { Spacing = 12 };
 
     private bool _busy;
@@ -59,9 +65,14 @@ public sealed class DiaryPage : ContentPage
     // would mark an untouched scale as answered.
     private bool _binding;
 
-    public DiaryPage(DiaryService diary, DiaryDraftSync sync, TimeProvider clock)
+    public DiaryPage(
+        DiaryService diary,
+        DiaryInsightsService insights,
+        DiaryDraftSync sync,
+        TimeProvider clock)
     {
         _diary = diary;
+        _insights = insights;
         _sync = sync;
         _clock = clock;
 
@@ -111,6 +122,15 @@ public sealed class DiaryPage : ContentPage
                     Section(DiaryLabels.Note, null, _note),
                     _save,
                     _status,
+
+                    // Between the form and the history: someone opens this
+                    // screen to write, so what they came for stays at the top,
+                    // and what the app has noticed sits where they will meet it
+                    // on the way down rather than instead of the thing they came
+                    // to do.
+                    new Label { Text = DiaryLabels.Insights, FontSize = 18, FontAttributes = FontAttributes.Bold },
+                    _insightCards,
+
                     new Label { Text = DiaryLabels.History, FontSize = 18, FontAttributes = FontAttributes.Bold },
                     _history,
                 },
@@ -144,7 +164,91 @@ public sealed class DiaryPage : ContentPage
         }
 
         await LoadHistoryAsync();
+        await LoadInsightsAsync();
     }
+
+    // ---- Insights -----------------------------------------------------------
+
+    // Read, never computed here and never waited on.
+    //
+    // The API answers with whatever reading it has stored and refreshes in the
+    // background, so this is one small request against a screen the user is
+    // already looking at. An entry saved a moment ago may not be reflected yet;
+    // that is the trade that keeps saving instant, and it costs a person nothing
+    // they can see.
+    private async Task LoadInsightsAsync()
+    {
+        _panel.Loading();
+        RenderInsights();
+
+        try
+        {
+            _panel.Show(await _insights.GetAsync());
+        }
+        catch (Exception)
+        {
+            // Its own error state with its own retry. A failure here must not
+            // touch the form or the history — someone whose insights will not
+            // load can still write today's entry, which is what the screen is
+            // for.
+            _panel.Failed();
+        }
+
+        RenderInsights();
+    }
+
+    private void RenderInsights()
+    {
+        _insightCards.Clear();
+
+        if (_panel.State == DiaryInsightsPanel.PanelState.Loading)
+        {
+            _insightCards.Add(new ActivityIndicator { IsRunning = true, HorizontalOptions = LayoutOptions.Start });
+
+            return;
+        }
+
+        if (_panel.Message is { } message)
+        {
+            _insightCards.Add(Muted(message));
+
+            if (_panel.CanRetry)
+            {
+                var retry = new Button { Text = DiaryLabels.Retry, HorizontalOptions = LayoutOptions.Start };
+                retry.Clicked += (_, _) => _ = LoadInsightsAsync();
+
+                _insightCards.Add(retry);
+            }
+
+            return;
+        }
+
+        foreach (var insight in _panel.Insights)
+        {
+            _insightCards.Add(InsightCard(insight));
+        }
+    }
+
+    // A statement and the thing to try about it, always together. The strategy
+    // is not decoration: an observation about someone's own worst days, handed
+    // over with nothing to do about it, is a burden rather than an insight.
+    private static Border InsightCard(DiaryInsight insight) =>
+        new()
+        {
+            Padding = 12,
+            StrokeThickness = 1,
+            Stroke = Color.FromArgb("#40808080"),
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 12 },
+            Content = new VerticalStackLayout
+            {
+                Spacing = 6,
+                Children =
+                {
+                    new Label { Text = insight.Statement },
+                    Muted(insight.Strategy),
+                },
+            },
+        };
 
     // ---- Answering ----------------------------------------------------------
 
@@ -298,16 +402,20 @@ public sealed class DiaryPage : ContentPage
             BindDraft();
             ShowStatus(DiaryLabels.Saved);
         }
-        catch (DiaryRefusedException)
+        catch (DiaryUnreachableException)
         {
-            // The day closed, or a value is out of range. Nothing is queued —
-            // an edit is not something to retry silently against a day that has
-            // moved on.
-            ShowStatus(DiaryLabels.NeedsAttention);
+            // Nothing reached the server, so the offline wording is the truth.
+            // Listed first and narrowly, because it is the only failure allowed
+            // to produce it.
+            ShowStatus(DiaryLabels.QueuedOffline);
         }
         catch (Exception)
         {
-            ShowStatus(DiaryLabels.QueuedOffline);
+            // The day closed, a value is out of range, the token was refused,
+            // something broke on the server. All of them are real errors the
+            // person has to see — an edit is not something to retry silently
+            // against a day that has moved on, and none of them mean "offline".
+            ShowStatus(DiaryLabels.NeedsAttention);
         }
     }
 

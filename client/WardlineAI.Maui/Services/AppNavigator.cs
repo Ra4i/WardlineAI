@@ -47,9 +47,20 @@ public static class AppNavigator
             return false;
         }
 
+        // Declared routes are ShellContent — a tab, or one of the two pre-mode
+        // screens — and switching to one needs Shell's absolute "//" form, per
+        // AppRoutes' own contract. Given bare, as every dashboard card's route
+        // is, GoToAsync resolves it relative to wherever the user already is
+        // instead of switching, and silently does nothing useful. Detail
+        // routes are pushed onto that stack and must stay exactly as given, or
+        // "//" would reset the stack instead of adding to it.
+        var destination = AppRoutes.Declared.Contains(AppRoutes.Normalise(route), StringComparer.Ordinal)
+            ? $"//{AppRoutes.Normalise(route)}"
+            : route!;
+
         try
         {
-            await shell.GoToAsync(route!);
+            await shell.GoToAsync(destination);
             return true;
         }
         catch (Exception)

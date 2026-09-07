@@ -46,6 +46,13 @@ public class SchemaTests(PostgresFixture fixture)
                 "what_helped", "note", "client_entry_id", "created_at", "updated_at",
             ]
         },
+        {
+            "diary_insights",
+            [
+                "id", "user_id", "status", "entry_count", "minimum_entries", "insights",
+                "generated_at", "created_at", "updated_at",
+            ]
+        },
         { "progress_snapshots", ["id", "user_id", "snapshot_date", "metrics", "created_at"] },
         { "badges", ["id", "code", "name", "description", "icon_url", "conditions", "created_at", "updated_at"] },
         { "user_badges", ["id", "user_id", "badge_id", "awarded_at"] },

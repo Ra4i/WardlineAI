@@ -1,8 +1,11 @@
+from datetime import date
+
 from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.adaptation import AdaptationError, CompletionRecord, adapt_tasks
 from app.config import Settings
+from app.insights import DiaryEntry, analyze_diary
 from app.planning import PlanningError, generate_plan
 from app.scoring import Answer, ScoringError, score_answers
 
@@ -94,6 +97,36 @@ class AdaptTasksRequest(BaseModel):
     diary: dict[str, object] | None = None
 
 
+class DiaryEntryRequest(BaseModel):
+    """One diary entry, as the C# backend stores and forwards it.
+
+    ``entryId``, ``note`` and the timestamps are tolerated rather than rejected,
+    because the backend forwards rows it already has rather than picking them
+    apart first. Nothing here reads them, and the note in particular is never
+    analysed: the diary's free-text half is the person's own and the patterns
+    are built on the tags beside it — see DiaryTags in the backend.
+    """
+
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+    entry_date: date = Field(alias="entryDate")
+    mood: int
+    craving: int
+    used_today: bool = Field(alias="usedToday")
+
+    # Empty is ordinary: someone can record a day without naming what set it off.
+    triggers: list[str] = Field(default_factory=list)
+    what_helped: list[str] = Field(default_factory=list, alias="whatHelped")
+
+
+class AnalyzeDiaryRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+    # Empty is a real case rather than a broken request: a fresh account has no
+    # diary, and the answer is "not enough data yet" rather than an error.
+    entries: list[DiaryEntryRequest] = Field(default_factory=list)
+
+
 def create_app() -> FastAPI:
     settings = Settings.from_env()
     settings.validate()
@@ -179,6 +212,34 @@ def create_app() -> FastAPI:
             ) from error
 
         return adaptation.as_dict()
+
+    # Stateless, like the other three. The entries arrive in the request and the
+    # insights go back in the response: this service never reads a diary from a
+    # database, holds no credentials to do so, and has no idea whose fortnight
+    # it just looked at. The C# backend gathers the rows and stores what comes
+    # back with a generated-at timestamp.
+    #
+    # There is no failure path worth a 422 here. Every batch is analysable —
+    # a batch too small to say anything about is answered with "not enough data
+    # yet", which is a result rather than an error, and the client shows it as
+    # one.
+    @app.post("/analyze-diary")
+    def analyze_diary_endpoint(request: AnalyzeDiaryRequest) -> dict[str, object]:
+        analysis = analyze_diary(
+            [
+                DiaryEntry(
+                    entry_date=entry.entry_date,
+                    mood=entry.mood,
+                    craving=entry.craving,
+                    used_today=entry.used_today,
+                    triggers=tuple(entry.triggers),
+                    what_helped=tuple(entry.what_helped),
+                )
+                for entry in request.entries
+            ]
+        )
+
+        return analysis.as_dict()
 
     return app
 

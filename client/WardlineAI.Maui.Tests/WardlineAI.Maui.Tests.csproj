@@ -28,6 +28,9 @@
     <Compile Include="..\WardlineAI.Maui\Services\Diary\DiaryDraft.cs" Link="Services\Diary\DiaryDraft.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Diary\DiaryDraftSync.cs" Link="Services\Diary\DiaryDraftSync.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Diary\DiaryEntry.cs" Link="Services\Diary\DiaryEntry.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Diary\DiaryInsight.cs" Link="Services\Diary\DiaryInsight.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Diary\DiaryInsightsPanel.cs" Link="Services\Diary\DiaryInsightsPanel.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Diary\DiaryInsightsService.cs" Link="Services\Diary\DiaryInsightsService.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Diary\DiaryLabels.cs" Link="Services\Diary\DiaryLabels.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Diary\DiaryService.cs" Link="Services\Diary\DiaryService.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Diary\IDiaryDraftStore.cs" Link="Services\Diary\IDiaryDraftStore.cs" />

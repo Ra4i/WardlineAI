@@ -26,8 +26,34 @@ public sealed class FakeSessionApi : HttpMessageHandler
     // is the state the draft queue exists for.
     public bool DiaryOffline { get; set; }
 
+    // What GET /diary-insights answers with. Defaults to a fresh account's
+    // honest answer: not enough diary yet, and nothing claimed.
+    public DiaryInsights Insights { get; set; } =
+        new(DiaryInsightStatuses.NotEnoughData, [], 0, 0, null);
+
+    // Simulates the insights call failing — a 500, a proxy in the way. The diary
+    // screen must keep working around it, since someone whose insights will not
+    // load can still write today's entry.
+    public bool FailNextInsights { get; set; }
+
+    public int InsightsRequests { get; private set; }
+
     // Simulates the server refusing the entry: the failure a retry cannot fix.
     public bool RefuseNextDiaryEntry { get; set; }
+
+    // Simulates the server answering every diary create with a non-2xx — a 401
+    // for a token it will not take, a 500 because something broke there.
+    //
+    // Persistent rather than one-shot, unlike RefuseNextDiaryEntry, because of
+    // SessionAuthenticationHandler: a single 401 is answered by throwing the
+    // token away and retrying once with a fresh session, so a one-shot 401
+    // self-heals and never reaches the caller. Only a server that keeps refusing
+    // gets that far, which is the state worth testing.
+    //
+    // The distinction that matters: the server WAS reached. None of these may be
+    // reported to the user as "saved on your phone until there is a connection",
+    // which is the bug this exists to pin down.
+    public HttpStatusCode? DiaryEntryStatus { get; set; }
     private int _issued;
 
     public int SessionsCreated { get; private set; }
@@ -139,6 +165,17 @@ public sealed class FakeSessionApi : HttpMessageHandler
 
             case "/diary-entries" when request.Method == HttpMethod.Post:
                 return await CreateDiaryEntryAsync(userId, request, cancellationToken);
+
+            case "/diary-insights" when request.Method == HttpMethod.Get:
+                InsightsRequests++;
+
+                if (FailNextInsights)
+                {
+                    FailNextInsights = false;
+                    return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+                }
+
+                return Json(HttpStatusCode.OK, Insights);
 
             case "/diary-entries" when request.Method == HttpMethod.Get:
                 return Json(HttpStatusCode.OK, new DiaryEntryPage(
@@ -402,6 +439,11 @@ public sealed class FakeSessionApi : HttpMessageHandler
             RefuseNextDiaryEntry = false;
 
             return Json(HttpStatusCode.BadRequest, new { error = new { message = "mood is required." } });
+        }
+
+        if (DiaryEntryStatus is { } status)
+        {
+            return Json(status, new { error = new { message = "refused." } });
         }
 
         var body = (await request.Content!.ReadFromJsonAsync<CreateDiaryEntry>(cancellationToken))!;

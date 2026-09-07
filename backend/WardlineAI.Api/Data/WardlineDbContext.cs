@@ -13,6 +13,7 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
     public DbSet<ActionPlan> ActionPlans => Set<ActionPlan>();
     public DbSet<ActionPlanTask> ActionPlanTasks => Set<ActionPlanTask>();
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
+    public DbSet<DiaryInsights> DiaryInsights => Set<DiaryInsights>();
     public DbSet<ProgressSnapshot> ProgressSnapshots => Set<ProgressSnapshot>();
     public DbSet<Badge> Badges => Set<Badge>();
     public DbSet<UserBadge> UserBadges => Set<UserBadge>();
@@ -265,6 +266,48 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
             entity.HasIndex(e => new { e.UserId, e.ClientEntryId })
                 .IsUnique()
                 .HasFilter("client_entry_id IS NOT NULL");
+        });
+
+        modelBuilder.Entity<DiaryInsights>(entity =>
+        {
+            entity.ToTable("diary_insights", table => table.HasCheckConstraint(
+                "ck_diary_insights_status",
+                $"status IN ('{string.Join("', '", DiaryInsightStatuses.All)}')"));
+
+            entity.Property(e => e.Status).HasMaxLength(32).IsRequired();
+
+            // The same jsonb-with-a-comparer arrangement as journal_entries'
+            // tags and users' preferences: without the comparer EF would compare
+            // DiaryInsightSet by reference and never notice a new reading.
+            entity.Property(e => e.Insights)
+                .HasColumnType("jsonb")
+                .HasDefaultValueSql($"'{DiaryInsightSet.Empty.ToJson()}'::jsonb")
+                .HasConversion(
+                    value => value.ToJson(),
+                    json => DiaryInsightSet.FromJson(json),
+                    new ValueComparer<DiaryInsightSet>(
+                        (left, right) => left!.Equals(right),
+                        value => value.GetHashCode(),
+                        value => value));
+
+            entity.Property(e => e.GeneratedAt).HasDefaultValueSql("now()");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
+
+            // Users are soft-deleted, never hard-deleted — the same restriction
+            // every other table under a user carries.
+            entity.HasOne(e => e.User)
+                .WithOne(u => u.DiaryInsights)
+                .HasForeignKey<DiaryInsights>(e => e.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // One current reading per person, enforced rather than assumed: two
+            // analyses racing to store a first result would otherwise leave two
+            // rows and make "current insights" a question with two answers.
+            entity.HasIndex(e => e.UserId).IsUnique();
+
+            // How the nightly sweep finds stale readings.
+            entity.HasIndex(e => e.GeneratedAt);
         });
 
         modelBuilder.Entity<ProgressSnapshot>(entity =>

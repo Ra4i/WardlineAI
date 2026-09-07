@@ -1,0 +1,17 @@
+<Project>
+  <!--
+    Per-developer override for the API base address, so a DHCP-reassigned LAN
+    IP is a one-line edit to a file nobody else's build reads, instead of a
+    hand-edit to the tracked WardlineApiBaseUrl default in
+    WardlineAI.Maui.csproj.
+
+    To use: copy this file to WardlineAI.Maui.csproj.user (same folder) and
+    set the value below to your machine's current address. That file is
+    already covered by client/.gitignore's *.user rule, and MSBuild imports a
+    project's .user file automatically — nothing else to wire up. Still needs
+    a rebuild/redeploy to take effect, same as the tracked default.
+  -->
+  <PropertyGroup>
+    <WardlineApiBaseUrl>http://192.168.0.2:5242</WardlineApiBaseUrl>
+  </PropertyGroup>
+</Project>

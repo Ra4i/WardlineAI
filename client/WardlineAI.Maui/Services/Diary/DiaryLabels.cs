@@ -40,6 +40,28 @@ public static class DiaryLabels
 
     public const string DraftRecovered = "Възстановен незавършен запис.";
 
+    // ---- Insights -----------------------------------------------------------
+
+    // The heading over what the AI service noticed. "We", not "the app noticed
+    // about you": the sentences underneath are about someone's own weeks, and
+    // the heading should not sound like a verdict being handed down.
+    public const string Insights = "Какво се забелязва";
+
+    // Enough diary was read and nothing stood out. A finding, said as one —
+    // never dressed up as a pattern to fill the space.
+    public const string NoPatternYet = "Засега няма ясна повторяемост. И това е информация.";
+
+    // Too little diary to say anything yet. An encouragement, because that is
+    // what it is: the answer is more days, and they are days someone has to
+    // write.
+    public const string NotEnoughData = "Още няма достатъчно записи. Продължавай — с времето ще има какво да покажем.";
+
+    // The same, when the API has said how many more are needed. {0} is that
+    // number, and it is only ever a number the API gave us.
+    public const string NotEnoughDataWithCount = "Още {0} записа и ще има какво да покажем.";
+
+    public const string InsightsFailed = "Наблюденията не можаха да се заредят.";
+
     public const string History = "Предишни записи";
     public const string NoEntriesYet = "Още няма записи.";
     public const string HistoryFailed = "Записите не можаха да се заредят.";
