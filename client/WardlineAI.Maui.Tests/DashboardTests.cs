@@ -135,7 +135,7 @@ public class DashboardTests
     [Theory]
     [InlineData(AppMode.Problem, new[]
     {
-        "Чат", "Серия дни", "Оценка на риска", "Следваща стъпка", "Последна значка",
+        "Чат", "Серия дни", "Прогноза за риск", "Оценка на риска", "Следваща стъпка", "Последна значка",
         "Обучение", "Дневник", "Режим", "SOS",
     })]
     [InlineData(AppMode.Parent, new[]
@@ -277,9 +277,10 @@ public class DashboardTests
         presenter.Failed();
 
         // A feature that does not exist yet has not failed, and saying it has
-        // would send someone looking for a network problem. Three on this
-        // dashboard: the streak, the next step and the badge.
-        Assert.Equal(3, presenter.Cards.Count(card => card.State is CardState.Empty));
+        // would send someone looking for a network problem. Four on this
+        // dashboard: the streak, the risk prediction, the next step and the
+        // badge.
+        Assert.Equal(4, presenter.Cards.Count(card => card.State is CardState.Empty));
 
         // Exactly one card carries the failure, and it is the one with a retry.
         var failed = Assert.Single(presenter.Cards, card => card.State is CardState.Error);
@@ -387,6 +388,176 @@ public class DashboardTests
         Assert.Same(presenter.NextStep, NextStepCard(presenter));
     }
 
+    // ---- The streak, from progress ------------------------------------------
+
+    // GET /progress exists now, so this card shows a real count rather than
+    // an empty state — TASK-016 and TASK-017's own MUST NOT BREAK requirement.
+    [Fact]
+    public void The_streak_card_shows_the_computed_days()
+    {
+        var presenter = new DashboardPresenter(AppMode.Problem);
+
+        presenter.ShowStreak(5);
+
+        Assert.Equal(CardState.Loaded, StreakCard(presenter).State);
+        Assert.Equal(ProgressLabels.StreakValue(5), StreakCard(presenter).Value);
+    }
+
+    // No progress history is an ordinary state for a new account, not a
+    // reason to show an error of its own.
+    [Fact]
+    public void No_progress_history_leaves_the_streak_card_empty()
+    {
+        var presenter = new DashboardPresenter(AppMode.Problem);
+
+        presenter.ShowStreak(null);
+
+        Assert.Equal(CardState.Empty, StreakCard(presenter).State);
+        Assert.Equal(DashboardCard.NoDataYet, StreakCard(presenter).Value);
+    }
+
+    // What the page does when the progress call throws: the same empty state
+    // as no history at all, never a stale number.
+    [Fact]
+    public void A_failed_load_leaves_the_streak_empty_rather_than_stale()
+    {
+        var presenter = new DashboardPresenter(AppMode.Problem);
+
+        presenter.ShowStreak(3);
+        Assert.Equal(CardState.Loaded, StreakCard(presenter).State);
+
+        presenter.Failed();
+
+        Assert.Equal(DashboardCard.NoDataYet, StreakCard(presenter).Value);
+    }
+
+    // Only the problem dashboard measures a substance-free streak — parent and
+    // friend have no diary of their own to count one from.
+    [Theory]
+    [InlineData(AppMode.Parent)]
+    [InlineData(AppMode.Friend)]
+    public void A_dashboard_without_a_streak_card_ignores_being_shown_one(AppMode mode)
+    {
+        var presenter = new DashboardPresenter(mode);
+
+        Assert.Null(presenter.Streak);
+
+        presenter.ShowStreak(9);
+
+        Assert.DoesNotContain(presenter.Cards, card => card.Title == "Серия дни");
+    }
+
+    [Fact]
+    public void The_problem_dashboard_has_exactly_one_streak_card()
+    {
+        var presenter = new DashboardPresenter(AppMode.Problem);
+
+        Assert.NotNull(presenter.Streak);
+        Assert.Same(presenter.Streak, StreakCard(presenter));
+    }
+
+    // ---- The risk prediction, from GET /risk-predictions ---------------------
+
+    // TASK-021's forecast, shown as the plain sentence the AI service wrote —
+    // this card never generates or edits wording of its own.
+    [Fact]
+    public void The_risk_prediction_card_shows_the_strongest_forecast()
+    {
+        var presenter = new DashboardPresenter(AppMode.Problem);
+
+        presenter.ShowRiskPrediction(new RiskPredictions(
+            RiskPredictionStatuses.Ok,
+            [
+                new RiskPredictionItem("weekday_spike", "В петък желанието е по-силно.", "Планирай предварително."),
+            ],
+            EntryCount: 21,
+            MinimumEntries: 14,
+            GeneratedAt: DateTimeOffset.UtcNow));
+
+        var card = RiskPredictionCard(presenter);
+
+        Assert.Equal(CardState.Loaded, card.State);
+        Assert.Equal("В петък желанието е по-силно.", card.Value);
+    }
+
+    // Not enough diary yet and enough diary with nothing correlated in it both
+    // land on the card's ordinary empty state — the diary screen is where the
+    // two are told apart in words, not a dashboard tile.
+    [Fact]
+    public void Not_enough_data_leaves_the_risk_prediction_card_empty()
+    {
+        var presenter = new DashboardPresenter(AppMode.Problem);
+
+        presenter.ShowRiskPrediction(new RiskPredictions(
+            RiskPredictionStatuses.NotEnoughData, [], EntryCount: 3, MinimumEntries: 14, GeneratedAt: null));
+
+        Assert.Equal(DashboardCard.NoDataYet, RiskPredictionCard(presenter).Value);
+    }
+
+    [Fact]
+    public void No_forecast_yet_leaves_the_risk_prediction_card_empty()
+    {
+        var presenter = new DashboardPresenter(AppMode.Problem);
+
+        presenter.ShowRiskPrediction(null);
+
+        var card = RiskPredictionCard(presenter);
+
+        Assert.Equal(CardState.Empty, card.State);
+        Assert.Equal(DashboardCard.NoDataYet, card.Value);
+    }
+
+    // What the page does when the predictions call throws: the same empty
+    // state as no forecast at all, never a stale forecast on screen.
+    [Fact]
+    public void A_failed_load_leaves_the_risk_prediction_empty_rather_than_stale()
+    {
+        var presenter = new DashboardPresenter(AppMode.Problem);
+
+        presenter.ShowRiskPrediction(new RiskPredictions(
+            RiskPredictionStatuses.Ok,
+            [new RiskPredictionItem("weekday_spike", "В петък е по-тежко.", "Планирай предварително.")],
+            EntryCount: 21,
+            MinimumEntries: 14,
+            GeneratedAt: DateTimeOffset.UtcNow));
+
+        Assert.Equal(CardState.Loaded, RiskPredictionCard(presenter).State);
+
+        presenter.Failed();
+
+        Assert.Equal(DashboardCard.NoDataYet, RiskPredictionCard(presenter).Value);
+    }
+
+    // Only the problem dashboard forecasts risk — parent and friend have no
+    // diary, chat emotion tags or task history of their own to draw one from.
+    [Theory]
+    [InlineData(AppMode.Parent)]
+    [InlineData(AppMode.Friend)]
+    public void A_dashboard_without_a_risk_prediction_card_ignores_being_shown_one(AppMode mode)
+    {
+        var presenter = new DashboardPresenter(mode);
+
+        Assert.Null(presenter.RiskPrediction);
+
+        presenter.ShowRiskPrediction(new RiskPredictions(
+            RiskPredictionStatuses.Ok,
+            [new RiskPredictionItem("weekday_spike", "В петък е по-тежко.", "Планирай предварително.")],
+            EntryCount: 21,
+            MinimumEntries: 14,
+            GeneratedAt: DateTimeOffset.UtcNow));
+
+        Assert.DoesNotContain(presenter.Cards, card => card.Title == "Прогноза за риск");
+    }
+
+    [Fact]
+    public void The_problem_dashboard_has_exactly_one_risk_prediction_card()
+    {
+        var presenter = new DashboardPresenter(AppMode.Problem);
+
+        Assert.NotNull(presenter.RiskPrediction);
+        Assert.Same(presenter.RiskPrediction, RiskPredictionCard(presenter));
+    }
+
     // ---- Helpers ------------------------------------------------------------
 
     // The one card with a load state, wherever its mode places it.
@@ -395,6 +566,12 @@ public class DashboardTests
 
     private static DashboardCard NextStepCard(DashboardPresenter presenter) =>
         presenter.Cards.Single(card => card.Title == "Следваща стъпка");
+
+    private static DashboardCard StreakCard(DashboardPresenter presenter) =>
+        presenter.Cards.Single(card => card.Title == "Серия дни");
+
+    private static DashboardCard RiskPredictionCard(DashboardPresenter presenter) =>
+        presenter.Cards.Single(card => card.Title == "Прогноза за риск");
 
     private static ActionPlan PlanOf(params (string Title, bool Done)[] tasks) =>
         new(

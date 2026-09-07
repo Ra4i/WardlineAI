@@ -1,0 +1,74 @@
+{
+  "start_node_id": "mood_check",
+  "crisis_node_id": "crisis_support",
+  "nodes": {
+    "mood_check": {
+      "bot_message": "Как се чувстваш днес?",
+      "tags": ["mood"],
+      "options": [
+        { "id": "mood_ok", "label": "Добре съм", "next": "reason_check" },
+        { "id": "mood_bad", "label": "Тежко ми е", "next": "reason_check" },
+        { "id": "mood_numb", "label": "Не знам как да го опиша", "next": "reason_check" }
+      ]
+    },
+    "reason_check": {
+      "bot_message": "Какво те кара да посегнеш към наркотиците?",
+      "tags": ["trigger"],
+      "options": [
+        { "id": "reason_stress", "label": "Стресът", "next": "worry_check" },
+        { "id": "reason_loneliness", "label": "Самотата", "next": "worry_check" },
+        { "id": "reason_peer_pressure", "label": "Натискът от приятели", "next": "worry_check" },
+        { "id": "reason_other", "label": "Нещо друго", "next": "worry_check" }
+      ]
+    },
+    "worry_check": {
+      "bot_message": "Какво най-много те тревожи?",
+      "tags": ["worry"],
+      "options": [
+        { "id": "worry_family", "label": "Семейството ми", "next": "support_check" },
+        { "id": "worry_future", "label": "Бъдещето ми", "next": "support_check" },
+        { "id": "worry_health", "label": "Здравето ми", "next": "support_check" },
+        { "id": "worry_nothing", "label": "Нищо конкретно", "next": "support_check" }
+      ]
+    },
+    "support_check": {
+      "bot_message": "Имаш ли човек, на когото вярваш?",
+      "tags": ["support"],
+      "options": [
+        { "id": "support_yes", "label": "Да, имам", "next": "encourage_talk" },
+        { "id": "support_no", "label": "Не, нямам такъв човек", "next": "professional_help" }
+      ]
+    },
+    "encourage_talk": {
+      "bot_message": "Радвам се да го чуя. Разговорът с човек, на когото вярваш, наистина помага. Искаш ли да поговорим още, или предпочиташ да поговориш с професионалист?",
+      "tags": ["encouragement"],
+      "options": [
+        { "id": "continue_chat", "label": "Да продължим разговора", "next": "mood_check" },
+        { "id": "talk_to_professional", "label": "Искам професионална помощ", "next": "professional_help" }
+      ]
+    },
+    "professional_help": {
+      "bot_message": "Говоренето с психолог, терапевт или консултант е важна стъпка и е напълно нормално да поискаш такава помощ. Искаш ли да продължим разговора междувременно?",
+      "tags": ["professional_help", "routing"],
+      "options": [
+        { "id": "continue_after_help", "label": "Да, нека продължим", "next": "mood_check" },
+        { "id": "end_for_now", "label": "Не, засега това е достатъчно", "next": "closing" }
+      ]
+    },
+    "closing": {
+      "bot_message": "Благодаря, че сподели с мен. Тук съм, когато поискаш да поговорим отново.",
+      "tags": ["closing"],
+      "options": [
+        { "id": "restart", "label": "Искам да започнем отначало", "next": "mood_check" }
+      ]
+    },
+    "crisis_support": {
+      "bot_message": "Чувам те и това, което споделяш, звучи много сериозно. Не си сам/сама в това. Ако си в непосредствена опасност, моля свържи се веднага на спешен номер 112 или с национална телефонна линия за психологическа подкрепа. Искаш ли да продължим да говорим, докато потърсиш помощ?",
+      "tags": ["crisis"],
+      "options": [
+        { "id": "crisis_continue", "label": "Да, остани с мен", "next": "mood_check" },
+        { "id": "crisis_end", "label": "Не, засега това е достатъчно", "next": "closing" }
+      ]
+    }
+  }
+}

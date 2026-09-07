@@ -41,6 +41,11 @@ public class User
     // DiaryInsights.
     public DiaryInsights? DiaryInsights { get; set; }
 
+    // The current cross-signal forecast from diary, chat and task history —
+    // TASK-021. One, not many, for the same reason as DiaryInsights: a
+    // forecast is a current reading, replaced rather than accumulated.
+    public RiskPredictions? RiskPredictions { get; set; }
+
     public ICollection<ProgressSnapshot> ProgressSnapshots { get; set; } = [];
     public ICollection<UserBadge> UserBadges { get; set; } = [];
     public ICollection<SosEvent> SosEvents { get; set; } = [];

@@ -110,8 +110,8 @@ public sealed class DiaryPage : ContentPage
                 Children =
                 {
                     new Label { Text = DiaryLabels.Question, FontSize = 22, FontAttributes = FontAttributes.Bold },
-                    Section(DiaryLabels.Mood, _moodValue, _moodButtons, Scale(DiaryLabels.MoodLow, DiaryLabels.MoodHigh)),
-                    Section(DiaryLabels.Craving, _cravingValue, _craving, Scale(DiaryLabels.CravingLow, DiaryLabels.CravingHigh)),
+                    Section(DiaryLabels.Mood, _moodValue, _moodButtons, RangeLabel(DiaryLabels.MoodLow, DiaryLabels.MoodHigh)),
+                    Section(DiaryLabels.Craving, _cravingValue, _craving, RangeLabel(DiaryLabels.CravingLow, DiaryLabels.CravingHigh)),
                     Section(DiaryLabels.UsedToday, null, new HorizontalStackLayout
                     {
                         Spacing = 8,
@@ -695,7 +695,7 @@ public sealed class DiaryPage : ContentPage
             Content = (View)content,
         };
 
-    private static Label Scale(string low, string high) =>
+    private static Label RangeLabel(string low, string high) =>
         Muted($"{low} → {high}");
 
     private static Label Muted(string text) =>

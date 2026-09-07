@@ -1,5 +1,6 @@
 using Scalar.AspNetCore;
 using WardlineAI.Api.Extensions;
+using WardlineAI.Api.Hubs;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -10,6 +11,10 @@ builder.Services.AddWardlineAuthentication();
 builder.Services.AddAiServiceClient();
 builder.Services.AddWardlineTaskAdaptation();
 builder.Services.AddWardlineDiaryInsights();
+builder.Services.AddWardlineRiskPrediction();
+builder.Services.AddWardlineProgress();
+builder.Services.AddWardlineChat();
+builder.Services.AddSignalR();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
@@ -34,6 +39,7 @@ if (app.Environment.IsDevelopment())
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapControllers();
+app.MapHub<ChatHub>("/hubs/chat");
 
 // Before the first request rather than on it: the schema is a precondition for
 // serving, not something to discover halfway through a session handshake.

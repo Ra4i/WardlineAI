@@ -101,6 +101,62 @@ public sealed class FakeAiService : HttpMessageHandler
     // handler like AdaptRequests is.
     public List<string> DiaryRequests => _diaryResponder?.ObservedRequests ?? ObservedRequests;
 
+    // And risk prediction onto the rest, the same way diary analysis is
+    // chained on. TASK-021's nightly sweep calls /predict-risk on its own,
+    // never alongside the other routes in one request, but the shared-handler
+    // arrangement is kept for consistency with every other feature here.
+    private FakeAiService? _riskResponder;
+
+    public int PredictRiskCalls { get; private set; }
+
+    public FakeAiService ThenPredictingRisk(FakeAiService predictions)
+    {
+        _riskResponder = predictions;
+        return this;
+    }
+
+    // The bodies the backend sent to /predict-risk, reached through the outer
+    // handler like DiaryRequests is.
+    public List<string> PredictRiskRequests => _riskResponder?.ObservedRequests ?? ObservedRequests;
+
+    // POST /chat — TASK-018's guided flow. A queue rather than one fixed
+    // response, because a multi-turn test sends more than one turn and each
+    // call to /chat is its own step through the flow with its own reply —
+    // the second turn must not receive the first turn's answer again.
+    private readonly Queue<object> _chatResponses = new();
+
+    public int ChatCalls { get; private set; }
+
+    public List<string> ChatRequests { get; } = [];
+
+    // One turn as POST /chat returns it — the AI service's ordinary,
+    // successful answer to the next call.
+    public static FakeAiService ChattingTurn(
+        string replyText,
+        string nextNodeId,
+        IEnumerable<(string Id, string Label)>? options = null,
+        bool crisisFlag = false) =>
+        new FakeAiService(HttpStatusCode.OK, null).ThenChattingTurn(replyText, nextNodeId, options, crisisFlag);
+
+    // Queues one more turn, for the next /chat call after the ones already queued.
+    public FakeAiService ThenChattingTurn(
+        string replyText,
+        string nextNodeId,
+        IEnumerable<(string Id, string Label)>? options = null,
+        bool crisisFlag = false)
+    {
+        _chatResponses.Enqueue(new
+        {
+            reply_text = replyText,
+            options = (options ?? []).Select(option => new { id = option.Id, label = option.Label }),
+            next_node_id = nextNodeId,
+            emotion_tag = "neutral",
+            crisis_flag = crisisFlag,
+        });
+
+        return this;
+    }
+
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -144,6 +200,29 @@ public sealed class FakeAiService : HttpMessageHandler
 
                 return _diaryResponder.Respond();
             }
+        }
+
+        if (path == "/predict-risk")
+        {
+            PredictRiskCalls++;
+
+            if (_riskResponder is not null)
+            {
+                _riskResponder.ObservedRequests.Add(body);
+
+                return _riskResponder.Respond();
+            }
+        }
+
+        if (path == "/chat" && _chatResponses.Count > 0)
+        {
+            ChatCalls++;
+            ChatRequests.Add(body);
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(_chatResponses.Dequeue()),
+            };
         }
 
         ObservedRequests.Add(body);
@@ -272,6 +351,58 @@ public sealed class FakeAiService : HttpMessageHandler
             entryCount = 21,
             minimumEntries = 7,
             insights = Array.Empty<object>(),
+        });
+
+    // A forecast as POST /predict-risk returns it.
+    //
+    // What a given bundle yields is the AI service's decision, and its pytest
+    // suite is where "Friday craving after a conflict trigger yields matching
+    // predictions" is proved. This fake decides nothing: it answers with
+    // whatever the test configured, so what is under test here is what the
+    // backend does with each answer.
+    public static FakeAiService PredictingRisk(
+        int entryCount, params (string Kind, string Statement, string Strategy)[] predictions) =>
+        new(HttpStatusCode.OK, new
+        {
+            status = "ok",
+            entryCount,
+            minimumEntries = 14,
+            predictions = predictions.Select(prediction => new
+            {
+                kind = prediction.Kind,
+                statement = prediction.Statement,
+                strategy = prediction.Strategy,
+                strength = 1.0,
+            }),
+        });
+
+    // Enough diary to forecast from, and nothing correlated in it. Distinct
+    // from the state below, and the two must stay distinguishable all the way
+    // to the screen.
+    public static FakeAiService PredictingRiskWithNoPattern(int entryCount) =>
+        PredictingRisk(entryCount);
+
+    // Too little diary to forecast from — what the AI service answers when
+    // the bundle's diary half is thinner than it needs, regardless of how
+    // much chat or task history came with it.
+    public static FakeAiService PredictingRiskAsTooShort(int entryCount, int minimumEntries = 14) =>
+        new(HttpStatusCode.OK, new
+        {
+            status = "not_enough_data",
+            entryCount,
+            minimumEntries,
+            predictions = Array.Empty<object>(),
+        });
+
+    // A status this backend has never heard of, which must not be written
+    // into a row and read back later by a screen with no idea what to render.
+    public static FakeAiService PredictingRiskWithAnUnknownStatus() =>
+        new(HttpStatusCode.OK, new
+        {
+            status = "probably_fine",
+            entryCount = 21,
+            minimumEntries = 14,
+            predictions = Array.Empty<object>(),
         });
 
     private static string Slug(string title) => title.ToLowerInvariant().Replace(' ', '-');

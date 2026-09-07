@@ -166,6 +166,11 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<string>("CurrentNodeId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("current_node_id");
+
                     b.Property<DateTimeOffset?>("EndedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ended_at");
@@ -222,6 +227,11 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
+
+                    b.Property<string>("EmotionTag")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("emotion_tag");
 
                     b.Property<string>("Role")
                         .IsRequired()
@@ -641,21 +651,51 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnName("id")
                         .HasDefaultValueSql("gen_random_uuid()");
 
+                    b.Property<int?>("ActivityMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("activity_minutes");
+
+                    b.Property<int?>("Craving")
+                        .HasColumnType("integer")
+                        .HasColumnName("craving");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
-                    b.Property<string>("Metrics")
-                        .HasColumnType("jsonb")
-                        .HasColumnName("metrics");
+                    b.Property<int?>("Mood")
+                        .HasColumnType("integer")
+                        .HasColumnName("mood");
+
+                    b.Property<double?>("SleepHours")
+                        .HasColumnType("double precision")
+                        .HasColumnName("sleep_hours");
 
                     b.Property<DateOnly>("SnapshotDate")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("date")
                         .HasColumnName("snapshot_date")
                         .HasDefaultValueSql("CURRENT_DATE");
+
+                    b.Property<int?>("TasksCompleted")
+                        .HasColumnType("integer")
+                        .HasColumnName("tasks_completed");
+
+                    b.Property<int?>("TasksTotal")
+                        .HasColumnType("integer")
+                        .HasColumnName("tasks_total");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<bool?>("UsedToday")
+                        .HasColumnType("boolean")
+                        .HasColumnName("used_today");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
@@ -664,8 +704,9 @@ namespace WardlineAI.Api.Migrations
                     b.HasKey("Id")
                         .HasName("pk_progress_snapshots");
 
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_progress_snapshots_user_id");
+                    b.HasIndex("UserId", "SnapshotDate")
+                        .IsUnique()
+                        .HasDatabaseName("ix_progress_snapshots_user_id_snapshot_date");
 
                     b.ToTable("progress_snapshots", (string)null);
                 });
@@ -936,6 +977,73 @@ namespace WardlineAI.Api.Migrations
                             Options = "[{\"value\":0,\"label\":\"\\u0421\\u043F\\u043E\\u043A\\u043E\\u0439\\u043D\\u043E\"},{\"value\":1,\"label\":\"\\u0421 \\u043B\\u0435\\u043A\\u0438 \\u0437\\u0430\\u0442\\u0440\\u0443\\u0434\\u043D\\u0435\\u043D\\u0438\\u044F\"},{\"value\":2,\"label\":\"\\u041B\\u043E\\u0448\\u043E\"},{\"value\":3,\"label\":\"\\u041F\\u043E\\u0447\\u0442\\u0438 \\u043D\\u0435 \\u0441\\u043F\\u044F\"}]",
                             Prompt = "Как спиш през последните две седмици?",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        });
+                });
+
+            modelBuilder.Entity("WardlineAI.Api.Entities.RiskPrediction.RiskPredictions", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("EntryCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("entry_count");
+
+                    b.Property<DateTimeOffset>("GeneratedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("generated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("MinimumEntries")
+                        .HasColumnType("integer")
+                        .HasColumnName("minimum_entries");
+
+                    b.Property<string>("Predictions")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("predictions")
+                        .HasDefaultValueSql("'{\"predictions\":[]}'::jsonb");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_risk_predictions");
+
+                    b.HasIndex("GeneratedAt")
+                        .HasDatabaseName("ix_risk_predictions_generated_at");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_risk_predictions_user_id");
+
+                    b.ToTable("risk_predictions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_risk_predictions_status", "status IN ('ok', 'not_enough_data')");
                         });
                 });
 
@@ -1340,6 +1448,18 @@ namespace WardlineAI.Api.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("WardlineAI.Api.Entities.RiskPrediction.RiskPredictions", b =>
+                {
+                    b.HasOne("WardlineAI.Api.Entities.User", "User")
+                        .WithOne("RiskPredictions")
+                        .HasForeignKey("WardlineAI.Api.Entities.RiskPrediction.RiskPredictions", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_risk_predictions_users_user_id");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("WardlineAI.Api.Entities.Safety.SosEvent", b =>
                 {
                     b.HasOne("WardlineAI.Api.Entities.User", "User")
@@ -1397,6 +1517,8 @@ namespace WardlineAI.Api.Migrations
                     b.Navigation("ProgressSnapshots");
 
                     b.Navigation("RiskAssessments");
+
+                    b.Navigation("RiskPredictions");
 
                     b.Navigation("SosEvents");
 

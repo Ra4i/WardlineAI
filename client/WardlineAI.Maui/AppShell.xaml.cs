@@ -1,3 +1,4 @@
+using WardlineAI.Maui.Pages.Chat;
 
 namespace WardlineAI.Maui;
 
@@ -9,7 +10,10 @@ public partial class AppShell : Shell
         ProblemDashboardPage problem,
         ParentDashboardPage parent,
         FriendDashboardPage friend,
-        DiaryPage diary)
+        DiaryPage diary,
+        ProgressPage progress,
+        ProblemChatPage problemChat,
+        ParentChatPage parentChat)
     {
         InitializeComponent();
 
@@ -19,6 +23,9 @@ public partial class AppShell : Shell
         ParentContent.Content = parent;
         FriendContent.Content = friend;
         ProblemDiaryContent.Content = diary;
+        ProblemProgressContent.Content = progress;
+        ProblemChatContent.Content = problemChat;
+        ParentChatContent.Content = parentChat;
 
         // Both halves of the route catalog, checked before the first frame:
         // every detail route has a page, and every route the catalog says the

@@ -14,6 +14,7 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
     public DbSet<ActionPlanTask> ActionPlanTasks => Set<ActionPlanTask>();
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
     public DbSet<DiaryInsights> DiaryInsights => Set<DiaryInsights>();
+    public DbSet<RiskPredictions> RiskPredictions => Set<RiskPredictions>();
     public DbSet<ProgressSnapshot> ProgressSnapshots => Set<ProgressSnapshot>();
     public DbSet<Badge> Badges => Set<Badge>();
     public DbSet<UserBadge> UserBadges => Set<UserBadge>();
@@ -80,6 +81,7 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
         {
             entity.ToTable("conversations");
             entity.Property(e => e.Title).HasMaxLength(255);
+            entity.Property(e => e.CurrentNodeId).HasMaxLength(100);
             entity.Property(e => e.StartedAt).HasDefaultValueSql("now()");
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
@@ -96,6 +98,7 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
             entity.ToTable("messages");
             entity.Property(e => e.Role).HasMaxLength(20).IsRequired();
             entity.Property(e => e.Content).IsRequired();
+            entity.Property(e => e.EmotionTag).HasMaxLength(30);
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
 
             entity.HasOne(e => e.Conversation)
@@ -310,17 +313,64 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
             entity.HasIndex(e => e.GeneratedAt);
         });
 
+        modelBuilder.Entity<RiskPredictions>(entity =>
+        {
+            entity.ToTable("risk_predictions", table => table.HasCheckConstraint(
+                "ck_risk_predictions_status",
+                $"status IN ('{string.Join("', '", RiskPredictionStatuses.All)}')"));
+
+            entity.Property(e => e.Status).HasMaxLength(32).IsRequired();
+
+            // The same jsonb-with-a-comparer arrangement as diary_insights'
+            // Insights column: without the comparer EF would compare
+            // RiskPredictionSet by reference and never notice a new forecast.
+            entity.Property(e => e.Predictions)
+                .HasColumnType("jsonb")
+                .HasDefaultValueSql($"'{RiskPredictionSet.Empty.ToJson()}'::jsonb")
+                .HasConversion(
+                    value => value.ToJson(),
+                    json => RiskPredictionSet.FromJson(json),
+                    new ValueComparer<RiskPredictionSet>(
+                        (left, right) => left!.Equals(right),
+                        value => value.GetHashCode(),
+                        value => value));
+
+            entity.Property(e => e.GeneratedAt).HasDefaultValueSql("now()");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
+
+            // Users are soft-deleted, never hard-deleted — the same
+            // restriction diary_insights carries.
+            entity.HasOne(e => e.User)
+                .WithOne(u => u.RiskPredictions)
+                .HasForeignKey<RiskPredictions>(e => e.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // One current forecast per person, enforced rather than assumed —
+            // the same reasoning as diary_insights' unique index.
+            entity.HasIndex(e => e.UserId).IsUnique();
+
+            // How the nightly sweep finds stale forecasts.
+            entity.HasIndex(e => e.GeneratedAt);
+        });
+
         modelBuilder.Entity<ProgressSnapshot>(entity =>
         {
             entity.ToTable("progress_snapshots");
             entity.Property(e => e.SnapshotDate).HasDefaultValueSql("CURRENT_DATE");
-            entity.Property(e => e.Metrics).HasColumnType("jsonb");
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
 
             entity.HasOne(e => e.User)
                 .WithMany(u => u.ProgressSnapshots)
                 .HasForeignKey(e => e.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // What makes the nightly rollup idempotent: a rerun for a day it
+            // already wrote finds the row and updates it, and the index makes
+            // a second insert impossible even if that read-then-write ever
+            // raced itself.
+            entity.HasIndex(e => new { e.UserId, e.SnapshotDate }).IsUnique();
         });
 
         modelBuilder.Entity<Badge>(entity =>

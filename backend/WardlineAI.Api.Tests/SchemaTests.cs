@@ -19,8 +19,11 @@ public class SchemaTests(PostgresFixture fixture)
                 "created_at", "updated_at",
             ]
         },
-        { "conversations", ["id", "user_id", "title", "started_at", "ended_at", "created_at", "updated_at"] },
-        { "messages", ["id", "conversation_id", "role", "content", "created_at"] },
+        {
+            "conversations",
+            ["id", "user_id", "title", "started_at", "ended_at", "current_node_id", "created_at", "updated_at"]
+        },
+        { "messages", ["id", "conversation_id", "role", "content", "emotion_tag", "created_at"] },
         {
             "risk_assessments",
             ["id", "user_id", "risk_level", "score", "answers", "notes", "assessed_at", "created_at", "updated_at"]
@@ -53,7 +56,14 @@ public class SchemaTests(PostgresFixture fixture)
                 "generated_at", "created_at", "updated_at",
             ]
         },
-        { "progress_snapshots", ["id", "user_id", "snapshot_date", "metrics", "created_at"] },
+        {
+            "progress_snapshots",
+            [
+                "id", "user_id", "snapshot_date", "mood", "craving", "used_today",
+                "tasks_completed", "tasks_total", "sleep_hours", "activity_minutes",
+                "created_at", "updated_at",
+            ]
+        },
         { "badges", ["id", "code", "name", "description", "icon_url", "conditions", "created_at", "updated_at"] },
         { "user_badges", ["id", "user_id", "badge_id", "awarded_at"] },
         { "user_points", ["id", "user_id", "total_points", "level", "created_at", "updated_at"] },
@@ -113,7 +123,6 @@ public class SchemaTests(PostgresFixture fixture)
     [InlineData("risk_assessment_questions", "options", "jsonb")]
     [InlineData("action_plans", "structure", "jsonb")]
     [InlineData("badges", "conditions", "jsonb")]
-    [InlineData("progress_snapshots", "metrics", "jsonb")]
     [InlineData("educational_content", "body", "jsonb")]
     [InlineData("educational_content", "target_modes", "jsonb")]
     [InlineData("trusted_contacts", "encrypted_name", "bytea")]

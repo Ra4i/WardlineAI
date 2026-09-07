@@ -4,13 +4,17 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Primitives;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using WardlineAI.Api.Authentication;
 using WardlineAI.Api.Configuration;
 using WardlineAI.Api.Data;
 using WardlineAI.Api.Errors;
+using WardlineAI.Api.Services.Chat;
 using WardlineAI.Api.Services.Diary;
+using WardlineAI.Api.Services.Progress;
+using WardlineAI.Api.Services.RiskPrediction;
 
 namespace WardlineAI.Api.Extensions;
 
@@ -45,6 +49,16 @@ public static class ServiceCollectionExtensions
 
         services.AddOptions<DiaryInsightsOptions>()
             .Bind(configuration.GetSection(DiaryInsightsOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddOptions<ProgressOptions>()
+            .Bind(configuration.GetSection(ProgressOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddOptions<RiskPredictionOptions>()
+            .Bind(configuration.GetSection(RiskPredictionOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
@@ -121,6 +135,30 @@ public static class ServiceCollectionExtensions
                 // exception detail keeps validation failures out of the
                 // WWW-Authenticate header too.
                 bearer.IncludeErrorDetails = false;
+
+                // SignalR cannot always put a bearer token in an Authorization
+                // header — the browser transports it would otherwise need
+                // (Server-Sent Events, long polling) cannot set custom headers
+                // on the request that starts them. This is the standard,
+                // documented fix: a hub connection may carry its token on the
+                // query string instead, and it is accepted only for hub
+                // requests, so nothing else about how a token is presented
+                // changes.
+                bearer.Events = new JwtBearerEvents
+                {
+                    OnMessageReceived = context =>
+                    {
+                        var accessToken = context.Request.Query["access_token"];
+
+                        if (!StringValues.IsNullOrEmpty(accessToken)
+                            && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                        {
+                            context.Token = accessToken;
+                        }
+
+                        return Task.CompletedTask;
+                    },
+                };
             });
 
         services.AddAuthorizationBuilder()
@@ -212,6 +250,52 @@ public static class ServiceCollectionExtensions
         // the same arrangement DailyTaskAdaptationJob uses.
         services.AddSingleton<DailyDiaryInsightsJob>();
         services.AddHostedService(provider => provider.GetRequiredService<DailyDiaryInsightsJob>());
+
+        return services;
+    }
+
+    // The nightly progress rollup: the service that turns one day's diary and
+    // task completions into one snapshot per user, and the job that runs it.
+    //
+    // The service is scoped because it holds a DbContext; the job is a
+    // singleton BackgroundService that opens its own scope per sweep — the same
+    // arrangement as task adaptation and diary insights, and registered even
+    // when Enabled is off so a test can still drive RunOnceAsync directly.
+    public static IServiceCollection AddWardlineProgress(this IServiceCollection services)
+    {
+        services.AddScoped<ProgressRollupService>();
+
+        services.AddSingleton<DailyProgressRollupJob>();
+        services.AddHostedService(provider => provider.GetRequiredService<DailyProgressRollupJob>());
+
+        return services;
+    }
+
+    // Cross-signal risk prediction (TASK-021): the service that gathers a
+    // person's diary, chat and task history and stores what the AI service
+    // forecasts from them, and the nightly job that runs it.
+    //
+    // The service is scoped because it holds a DbContext; the job is a
+    // singleton BackgroundService that opens its own scope per sweep — the
+    // same arrangement as diary insights and progress. Unlike diary insights
+    // there is no queue and no worker: this feature has only the nightly
+    // sweep, by design — see RiskPredictionService's own comment for why.
+    public static IServiceCollection AddWardlineRiskPrediction(this IServiceCollection services)
+    {
+        services.AddScoped<RiskPredictionService>();
+
+        services.AddSingleton<DailyRiskPredictionJob>();
+        services.AddHostedService(provider => provider.GetRequiredService<DailyRiskPredictionJob>());
+
+        return services;
+    }
+
+    // The 24/7 companion chat: the service ChatHub uses for persistence.
+    // Scoped because it holds a DbContext, the same as every other feature
+    // service here — the hub itself carries no state of its own.
+    public static IServiceCollection AddWardlineChat(this IServiceCollection services)
+    {
+        services.AddScoped<ChatService>();
 
         return services;
     }

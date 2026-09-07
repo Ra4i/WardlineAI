@@ -23,6 +23,7 @@
     <Compile Include="..\WardlineAI.Maui\Services\ActionPlan\ActionPlanService.cs" Link="Services\ActionPlan\ActionPlanService.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\AppMode.cs" Link="Services\AppMode.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\AppRoutes.cs" Link="Services\AppRoutes.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Chat\ChatLabels.cs" Link="Services\Chat\ChatLabels.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Dashboard\DashboardCard.cs" Link="Services\Dashboard\DashboardCard.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Dashboard\DashboardPresenter.cs" Link="Services\Dashboard\DashboardPresenter.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Diary\DiaryDraft.cs" Link="Services\Diary\DiaryDraft.cs" />
@@ -41,9 +42,17 @@
     <Compile Include="..\WardlineAI.Maui\Services\Preferences\PreferencesUpdate.cs" Link="Services\Preferences\PreferencesUpdate.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Profile\ProfileResponse.cs" Link="Services\Profile\ProfileResponse.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Profile\ProfileService.cs" Link="Services\Profile\ProfileService.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Progress\ProgressCalculations.cs" Link="Services\Progress\ProgressCalculations.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Progress\ProgressLabels.cs" Link="Services\Progress\ProgressLabels.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Progress\ProgressPanel.cs" Link="Services\Progress\ProgressPanel.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Progress\ProgressRanges.cs" Link="Services\Progress\ProgressRanges.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Progress\ProgressService.cs" Link="Services\Progress\ProgressService.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Progress\ProgressSnapshot.cs" Link="Services\Progress\ProgressSnapshot.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\RiskAssessment\QuestionnaireFlow.cs" Link="Services\RiskAssessment\QuestionnaireFlow.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\RiskAssessment\RiskAssessmentQuestion.cs" Link="Services\RiskAssessment\RiskAssessmentQuestion.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\RiskAssessment\RiskAssessmentService.cs" Link="Services\RiskAssessment\RiskAssessmentService.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\RiskPrediction\RiskPrediction.cs" Link="Services\RiskPrediction\RiskPrediction.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\RiskPrediction\RiskPredictionService.cs" Link="Services\RiskPrediction\RiskPredictionService.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Screen.cs" Link="Services\Screen.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\ScreenLabels.cs" Link="Services\ScreenLabels.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\SettingsLabels.cs" Link="Services\SettingsLabels.cs" />

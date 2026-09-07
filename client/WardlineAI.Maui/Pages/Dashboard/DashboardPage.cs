@@ -1,4 +1,5 @@
 using WardlineAI.Maui.Controls;
+using WardlineAI.Maui.Services.Progress;
 
 namespace WardlineAI.Maui.Pages.Dashboard;
 
@@ -10,6 +11,8 @@ public abstract class DashboardPage : ContentPage
 {
     private readonly ProfileService _profile;
     private readonly ActionPlanService _plans;
+    private readonly ProgressService _progress;
+    private readonly RiskPredictionService _riskPredictions;
     private readonly DashboardPresenter _presenter;
     private readonly VerticalStackLayout _cards = new() { Spacing = 12 };
 
@@ -19,10 +22,17 @@ public abstract class DashboardPage : ContentPage
     // to the same card.
     private bool _loading;
 
-    protected DashboardPage(AppMode mode, ProfileService profile, ActionPlanService plans)
+    protected DashboardPage(
+        AppMode mode,
+        ProfileService profile,
+        ActionPlanService plans,
+        ProgressService progress,
+        RiskPredictionService riskPredictions)
     {
         _profile = profile;
         _plans = plans;
+        _progress = progress;
+        _riskPredictions = riskPredictions;
         _presenter = new DashboardPresenter(mode);
 
         // The nav bar names the mode, so the three are distinguishable at a
@@ -107,6 +117,37 @@ public abstract class DashboardPage : ContentPage
             }
         }
 
+        // A third, independent answer, same treatment: a streak that will not
+        // load says nothing about the plan or the mode.
+        if (_presenter.Streak is not null)
+        {
+            try
+            {
+                var progress = await _progress.GetAsync();
+
+                _presenter.ShowStreak(ProgressCalculations.StreakDays(progress.Snapshots));
+            }
+            catch (Exception)
+            {
+                _presenter.ShowStreak(null);
+            }
+        }
+
+        // A fourth, independent answer: a forecast that will not load says
+        // nothing about the plan, the streak or the mode, the same as every
+        // other card here.
+        if (_presenter.RiskPrediction is not null)
+        {
+            try
+            {
+                _presenter.ShowRiskPrediction(await _riskPredictions.GetAsync());
+            }
+            catch (Exception)
+            {
+                _presenter.ShowRiskPrediction(null);
+            }
+        }
+
         _loading = false;
 
         Render();
@@ -126,11 +167,14 @@ public abstract class DashboardPage : ContentPage
         card.CanRetry ? LoadAsync() : AppNavigator.GoAsync(card.ActionRoute);
 }
 
-public sealed class ProblemDashboardPage(ProfileService profile, ActionPlanService plans)
-    : DashboardPage(AppMode.Problem, profile, plans);
+public sealed class ProblemDashboardPage(
+    ProfileService profile, ActionPlanService plans, ProgressService progress, RiskPredictionService riskPredictions)
+    : DashboardPage(AppMode.Problem, profile, plans, progress, riskPredictions);
 
-public sealed class ParentDashboardPage(ProfileService profile, ActionPlanService plans)
-    : DashboardPage(AppMode.Parent, profile, plans);
+public sealed class ParentDashboardPage(
+    ProfileService profile, ActionPlanService plans, ProgressService progress, RiskPredictionService riskPredictions)
+    : DashboardPage(AppMode.Parent, profile, plans, progress, riskPredictions);
 
-public sealed class FriendDashboardPage(ProfileService profile, ActionPlanService plans)
-    : DashboardPage(AppMode.Friend, profile, plans);
+public sealed class FriendDashboardPage(
+    ProfileService profile, ActionPlanService plans, ProgressService progress, RiskPredictionService riskPredictions)
+    : DashboardPage(AppMode.Friend, profile, plans, progress, riskPredictions);

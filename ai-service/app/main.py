@@ -4,9 +4,11 @@ from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.adaptation import AdaptationError, CompletionRecord, adapt_tasks
+from app.chat_flow import ChatFlowError, advance
 from app.config import Settings
 from app.insights import DiaryEntry, analyze_diary
 from app.planning import PlanningError, generate_plan
+from app.risk_prediction import ChatSignal, DiarySignal, TaskSignal, predict_risk
 from app.scoring import Answer, ScoringError, score_answers
 
 
@@ -127,6 +129,78 @@ class AnalyzeDiaryRequest(BaseModel):
     entries: list[DiaryEntryRequest] = Field(default_factory=list)
 
 
+class PredictRiskDiaryEntryRequest(BaseModel):
+    """One diary entry's contribution to a risk forecast.
+
+    Deliberately thinner than ``DiaryEntryRequest``: mood, whether the day was
+    used, and what helped play no part in a prediction, so the backend is not
+    asked to forward them here. ``entryId``, the timestamps and anything else
+    a stored row carries are tolerated rather than rejected, on the same
+    principle as every other request in this file that reads a forwarded row.
+    """
+
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+    entry_date: date = Field(alias="entryDate")
+    craving: int
+    triggers: list[str] = Field(default_factory=list)
+
+
+class PredictRiskChatSignalRequest(BaseModel):
+    """One chat turn's emotion tag, as TASK-019 attaches it to a stored message."""
+
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+    entry_date: date = Field(alias="entryDate")
+    emotion_tag: str = Field(alias="emotionTag")
+
+
+class PredictRiskTaskSignalRequest(BaseModel):
+    """Whether one planned task was completed, on the day it was due."""
+
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+    entry_date: date = Field(alias="entryDate")
+    completed: bool
+
+
+class PredictRiskRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+    # All three default to empty: a bundle with none of one source is not a
+    # broken request, it is what a fresh account or a person who never opens
+    # chat looks like. predict_risk answers "not enough data" itself when the
+    # diary half in particular is too thin to forecast from.
+    diary: list[PredictRiskDiaryEntryRequest] = Field(default_factory=list)
+    chat: list[PredictRiskChatSignalRequest] = Field(default_factory=list)
+    tasks: list[PredictRiskTaskSignalRequest] = Field(default_factory=list)
+
+
+class ChatTurnRequest(BaseModel):
+    """One turn of the guided companion chat, as the C# backend sends it.
+
+    Wire fields are snake_case, unlike every other endpoint here — a
+    deliberate exception. This contract exists solely between this service
+    and AiServiceClient, so there is no established camelCase convention to
+    match, and a model used directly as a route's body parameter (rather
+    than nested inside another) triggers a spurious pydantic warning the
+    moment any of its own fields carries a JSON alias. Snake_case fields
+    with no alias avoid that entirely.
+
+    Exactly what the backend does with current_node_id is its own concern —
+    it is the value this service handed back as next_node_id on the
+    previous turn, round-tripped through Conversation storage — this
+    service only ever reads it back.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    persona: str
+    current_node_id: str | None = None
+    option_id: str | None = None
+    free_text: str | None = None
+
+
 def create_app() -> FastAPI:
     settings = Settings.from_env()
     settings.validate()
@@ -240,6 +314,69 @@ def create_app() -> FastAPI:
         )
 
         return analysis.as_dict()
+
+    # Stateless, like every other endpoint here: three trailing signal windows
+    # arrive in the request and the forecasts go back in the response. Nothing
+    # is read from or written to a database, and this service has no idea
+    # whose diary, chat or plan it just looked at — the C# backend gathers the
+    # rows on a nightly schedule, never inline with a live chat turn or a
+    # diary save, and stores whatever comes back.
+    #
+    # No failure path worth a 422 here, for the same reason as /analyze-diary:
+    # a bundle too thin to forecast from is answered with "not enough data
+    # yet", which is a result rather than an error, and the client shows it as
+    # one.
+    @app.post("/predict-risk")
+    def predict_risk_endpoint(request: PredictRiskRequest) -> dict[str, object]:
+        prediction = predict_risk(
+            diary=[
+                DiarySignal(
+                    entry_date=entry.entry_date,
+                    craving=entry.craving,
+                    triggers=tuple(entry.triggers),
+                )
+                for entry in request.diary
+            ],
+            chat=[
+                ChatSignal(entry_date=signal.entry_date, emotion_tag=signal.emotion_tag)
+                for signal in request.chat
+            ],
+            tasks=[
+                TaskSignal(entry_date=signal.entry_date, completed=signal.completed)
+                for signal in request.tasks
+            ],
+        )
+
+        return prediction.as_dict()
+
+    # Stateless, like every other endpoint here: the conversation's current
+    # node arrives in the request and the next turn goes back in the
+    # response. Nothing is read from or written to a database — the C#
+    # backend owns the Conversation/Message rows and round-trips
+    # current_node_id between turns.
+    #
+    # No external model is ever called here: the reply is a lookup into
+    # app/chat_flow's data-driven graph, which is the whole of what makes
+    # this endpoint safe for an anonymous mental-health app to run — nothing
+    # a user says leaves this process.
+    @app.post("/chat")
+    def chat_endpoint(request: ChatTurnRequest) -> dict[str, object]:
+        try:
+            turn = advance(
+                persona=request.persona,
+                current_node_id=request.current_node_id,
+                option_id=request.option_id,
+                free_text=request.free_text,
+            )
+        except ChatFlowError as error:
+            # 422 for a request this engine cannot honour — an unsupported
+            # persona, at present. Identical on every retry, so there is
+            # nothing for the backend to gain by trying again.
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)
+            ) from error
+
+        return turn.as_dict()
 
     return app
 

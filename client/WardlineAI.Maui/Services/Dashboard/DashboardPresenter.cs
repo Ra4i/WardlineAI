@@ -1,6 +1,9 @@
 namespace WardlineAI.Maui.Services.Dashboard;
 
+using WardlineAI.Maui.Services.Chat;
+using WardlineAI.Maui.Services.Progress;
 using ActionPlanModel = WardlineAI.Maui.Services.ActionPlan.ActionPlan;
+using RiskPredictionsModel = WardlineAI.Maui.Services.RiskPrediction.RiskPredictions;
 
 // What each mode's dashboard is made of, and what a load or a failure does to
 // it. The three dashboard pages differ only in the AppMode they hand this, so
@@ -22,6 +25,21 @@ public sealed class DashboardPresenter
     private readonly DashboardCard _nextStep =
         new("Следваща стъпка", "Отвори плана", AppRoutes.ActionPlan);
 
+    // Fed by GET /progress now that TASK-016 exists — see ShowStreak. Problem
+    // mode only, like NextStep: a streak is meaningless without the diary that
+    // measures it.
+    private readonly DashboardCard _streak =
+        new("Серия дни", "Виж напредъка", AppRoutes.Tab(AppMode.Problem, Screen.Progress));
+
+    // Fed by GET /risk-predictions now that TASK-021 exists. Problem mode
+    // only, like Streak: a forecast drawn from diary, chat and task history
+    // is meaningless for a mode with no diary of its own. Titled and routed
+    // to the diary tab deliberately — see ShowRiskPrediction — so what it
+    // shows reads as a pattern noticed in someone's own history, not as
+    // something a chat turn just said.
+    private readonly DashboardCard _riskPrediction =
+        new("Прогноза за риск", "Виж дневника", AppRoutes.Tab(AppMode.Problem, Screen.Diary));
+
     public DashboardPresenter(AppMode mode)
     {
         Mode = mode;
@@ -30,11 +48,13 @@ public sealed class DashboardPresenter
         // of it: it sits first on the parent and friend dashboards but eighth
         // on the problem one, so its position is the mode's decision like every
         // other card's.
-        Cards = CardsFor(mode, _profile, _nextStep);
+        Cards = CardsFor(mode, _profile, _nextStep, _streak, _riskPrediction);
 
         // Null on a dashboard that has no plan card, which is how the page
         // knows not to fetch a plan it has nowhere to put.
         NextStep = Cards.Contains(_nextStep) ? _nextStep : null;
+        Streak = Cards.Contains(_streak) ? _streak : null;
+        RiskPrediction = Cards.Contains(_riskPrediction) ? _riskPrediction : null;
     }
 
     public AppMode Mode { get; }
@@ -44,10 +64,18 @@ public sealed class DashboardPresenter
     // The plan card, or null where this mode has none.
     public DashboardCard? NextStep { get; }
 
+    // The streak card, or null where this mode has none.
+    public DashboardCard? Streak { get; }
+
+    // The risk-prediction card, or null where this mode has none.
+    public DashboardCard? RiskPrediction { get; }
+
     public void Loading()
     {
         _profile.Loading();
         NextStep?.Loading();
+        Streak?.Loading();
+        RiskPrediction?.Loading();
     }
 
     // The next thing the user has not ticked off, or nothing to show.
@@ -75,6 +103,57 @@ public sealed class DashboardPresenter
         NextStep.Show(next.Title);
     }
 
+    // The current substance-free streak, computed by the page from GET
+    // /progress — see ProgressCalculations.StreakDays, which this presenter
+    // does not depend on directly so it stays free of that feature's DTOs.
+    //
+    // Null means "no progress history yet", the same ordinary state a
+    // brand-new account's plan card reports, not an error of its own.
+    public void ShowStreak(int? days)
+    {
+        if (Streak is null)
+        {
+            return;
+        }
+
+        if (days is null)
+        {
+            Streak.Empty();
+
+            return;
+        }
+
+        Streak.Show(ProgressLabels.StreakValue(days.Value));
+    }
+
+    // The strongest pattern-based forecast, from GET /risk-predictions.
+    //
+    // Not enough diary and a diary with nothing correlated in it land in the
+    // same empty state — the same "no data" treatment ShowStreak gives a
+    // brand-new account, since to the person reading the card both mean
+    // "nothing to show yet". Distinguishing them in words is the diary
+    // screen's job, not a dashboard tile's.
+    public void ShowRiskPrediction(RiskPredictionsModel? predictions)
+    {
+        if (RiskPrediction is null)
+        {
+            return;
+        }
+
+        var strongest = predictions?.Status == RiskPredictionStatuses.Ok
+            ? predictions.Predictions.FirstOrDefault()
+            : null;
+
+        if (strongest is null)
+        {
+            RiskPrediction.Empty();
+
+            return;
+        }
+
+        RiskPrediction.Show(strongest.Statement);
+    }
+
     // Takes the mode the API returned rather than the one this page was built
     // for: if the two ever disagree, the card shows what is actually stored.
     public void Show(AppMode stored) => _profile.Show(ModeLabels.For(stored));
@@ -83,18 +162,24 @@ public sealed class DashboardPresenter
     // disabling them would take the problem dashboard's route to SOS down with
     // the network — see DashboardCard.Link.
     //
-    // The plan card is left reporting no data rather than an error of its own:
-    // one connection failure on a page should be stated once, next to the one
-    // retry that fixes it.
+    // The plan and streak cards are left reporting no data rather than an
+    // error of their own: one connection failure on a page should be stated
+    // once, next to the one retry that fixes it.
     public void Failed()
     {
         _profile.Failed();
         NextStep?.Empty();
+        Streak?.Empty();
+        RiskPrediction?.Empty();
     }
 
     // The order here is the order on screen, top to bottom.
     private static IReadOnlyList<DashboardCard> CardsFor(
-        AppMode mode, DashboardCard profile, DashboardCard nextStep) => mode switch
+        AppMode mode,
+        DashboardCard profile,
+        DashboardCard nextStep,
+        DashboardCard streak,
+        DashboardCard riskPrediction) => mode switch
     {
         // Opens with the two things someone in trouble is most likely to have
         // come for — someone to talk to, and whether they are keeping their
@@ -103,11 +188,15 @@ public sealed class DashboardPresenter
         [
             DashboardCard.Link(ScreenLabels.Chat, Open, AppRoutes.Tab(AppMode.Problem, Screen.Chat)),
 
-            // Fed by GET /progress once TASK-016 builds it. Until then the card
-            // reports no data — the task id belongs in this comment, not on a
-            // user's screen.
-            new DashboardCard("Серия дни", "Виж напредъка", AppRoutes.Tab(AppMode.Problem, Screen.Progress))
-                .Empty(),
+            // Real data: ShowStreak fills this from GET /progress.
+            streak,
+
+            // Real data: ShowRiskPrediction fills this from GET
+            // /risk-predictions — a pattern noticed in someone's own diary,
+            // chat and task history, not a live chat reply. Routed to the
+            // diary tab rather than anywhere in chat, which is the whole
+            // point of the distinction TASK-021 asks this card to keep.
+            riskPrediction,
 
             // The questionnaire's only way in. Without it the route exists but
             // nothing reaches it, and TASK-012's plan has nothing to build on.
@@ -142,7 +231,7 @@ public sealed class DashboardPresenter
             new DashboardCard("Безопасен режим", "Настрой", AppRoutes.SafeMode)
                 .Empty(),
 
-            DashboardCard.Link("Асистент за родители", Open, AppRoutes.Tab(AppMode.Parent, Screen.Chat)),
+            DashboardCard.Link(ChatLabels.ParentTitle, Open, AppRoutes.Tab(AppMode.Parent, Screen.Chat)),
             DashboardCard.Link(ScreenLabels.Guidance, Open, AppRoutes.Tab(AppMode.Parent, Screen.Guidance)),
         ],
 

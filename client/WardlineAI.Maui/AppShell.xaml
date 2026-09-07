@@ -3,6 +3,7 @@
        xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
        xmlns:pages="clr-namespace:WardlineAI.Maui.Pages"
        xmlns:services="clr-namespace:WardlineAI.Maui.Services"
+       xmlns:chat="clr-namespace:WardlineAI.Maui.Services.Chat"
        x:Class="WardlineAI.Maui.AppShell"
        FlyoutBehavior="Disabled">
 
@@ -23,8 +24,9 @@
 
          Placeholders come from a ContentTemplate rather than DI: a template
          builds a fresh instance per ShellContent, which is what lets
-         problem-chat and parent-chat be the same placeholder type today and
-         diverge in TASK-018 and TASK-020 without either becoming the other. -->
+         friend-chat stay a placeholder while problem-chat and parent-chat
+         are both real, mode-specific pages of the same ChatPage type
+         (TASK-018 and TASK-020) without becoming the same page instance. -->
 
     <!-- Person at risk: Dashboard, Chat, Diary, Progress, Education,
          Gamification — six screens, five bottom tabs. Android's
@@ -36,9 +38,16 @@
                       Route="problem-dashboard"
                       Title="{x:Static services:ScreenLabels.Dashboard}" />
 
-        <ShellContent Route="problem-chat"
-                      Title="{x:Static services:ScreenLabels.Chat}"
-                      ContentTemplate="{DataTemplate pages:ChatPage}" />
+        <!-- Assigned from DI in the code-behind rather than built by a
+             ContentTemplate: TASK-018's chat needs its own hub connection,
+             and a template activates a parameterless constructor — the same
+             reasoning ProblemDiaryContent below follows. Friend chat stays
+             on the placeholder ContentTemplate further below — it is the
+             same screen KIND as this one but has no persona or flow of its
+             own yet, built out by its own future task. -->
+        <ShellContent x:Name="ProblemChatContent"
+                      Route="problem-chat"
+                      Title="{x:Static services:ScreenLabels.Chat}" />
 
         <!-- Assigned from DI in the code-behind rather than built by a
              ContentTemplate: the diary needs its service and its draft store,
@@ -52,9 +61,14 @@
                       ContentTemplate="{DataTemplate pages:EducationPage}" />
 
         <Tab Route="problem-growth" Title="{x:Static services:ScreenLabels.Growth}">
-            <ShellContent Route="problem-progress"
-                          Title="{x:Static services:ScreenLabels.Progress}"
-                          ContentTemplate="{DataTemplate pages:ProgressPage}" />
+            <!-- Assigned from DI in the code-behind rather than built by a
+                 ContentTemplate: Progress needs its own service to call
+                 GET /progress, and a template activates a parameterless
+                 constructor — the same reasoning ProblemDiaryContent above
+                 follows. -->
+            <ShellContent x:Name="ProblemProgressContent"
+                          Route="problem-progress"
+                          Title="{x:Static services:ScreenLabels.Progress}" />
 
             <ShellContent Route="problem-gamification"
                           Title="{x:Static services:ScreenLabels.Gamification}"
@@ -68,9 +82,13 @@
                       Route="parent-dashboard"
                       Title="{x:Static services:ScreenLabels.Dashboard}" />
 
-        <ShellContent Route="parent-chat"
-                      Title="{x:Static services:ScreenLabels.Chat}"
-                      ContentTemplate="{DataTemplate pages:ChatPage}" />
+        <!-- Assigned from DI in the code-behind, like ProblemChatContent:
+             TASK-020's parent persona reuses ChatPage and ChatService, so
+             this needs the same DI-constructed instance a ContentTemplate's
+             parameterless constructor cannot build. -->
+        <ShellContent x:Name="ParentChatContent"
+                      Route="parent-chat"
+                      Title="{x:Static chat:ChatLabels.ParentTitle}" />
 
         <ShellContent Route="parent-guidance"
                       Title="{x:Static services:ScreenLabels.Guidance}"

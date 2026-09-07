@@ -1,3 +1,4 @@
+using WardlineAI.Maui.Pages.Chat;
 
 namespace WardlineAI.Maui;
 
@@ -27,6 +28,12 @@ public static class MauiProgram
         builder.Services.AddSingleton<PreferencesService>();
         builder.Services.AddSingleton<DiaryService>();
         builder.Services.AddSingleton<DiaryInsightsService>();
+        builder.Services.AddSingleton<ProgressService>();
+        builder.Services.AddSingleton<RiskPredictionService>();
+
+        // Singleton: one hub connection for the app's lifetime, not one per
+        // message — see ChatService.
+        builder.Services.AddSingleton<ChatService>();
 
         // Drafts live on disk in the app's private directory, behind the same
         // kind of seam ISessionStore puts over SecureStorage.
@@ -50,6 +57,18 @@ public static class MauiProgram
         // A tab screen like the dashboards, so it keeps its draft while the
         // user moves between tabs rather than rebuilding on every visit.
         builder.Services.AddSingleton<DiaryPage>();
+
+        // Same reasoning: the range someone picked stays picked when they
+        // switch tabs and come back, rather than resetting to the default.
+        builder.Services.AddSingleton<ProgressPage>();
+
+        // Same reasoning again: the conversation on screen is the one
+        // ChatService already has a connection open for. Two pages, not
+        // one, because each mode's tab needs its own instance — a MAUI view
+        // cannot be the Content of two ShellContent elements at once — but
+        // both share the one ChatService above.
+        builder.Services.AddSingleton<ProblemChatPage>();
+        builder.Services.AddSingleton<ParentChatPage>();
 
         // Pushed screens, resolved by Shell when their route is navigated to.
         // Transient, not singleton: a pushed page can legitimately appear twice

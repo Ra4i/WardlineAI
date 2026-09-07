@@ -6,17 +6,13 @@ namespace WardlineAI.Maui.Pages;
 // files would suggest fourteen places worth looking.
 //
 // The tab screens are instantiated per mode through a ContentTemplate in
-// AppShell.xaml, so problem-chat and parent-chat are separate instances of the
-// same placeholder — they diverge in TASK-018 and TASK-020.
+// AppShell.xaml. This ChatPage placeholder is friend-chat's own — problem-chat
+// and parent-chat moved to the real, DI-constructed WardlineAI.Maui.Pages.Chat
+// pages in TASK-018 and TASK-020.
 
 public sealed class ChatPage : PlaceholderPage
 {
     public ChatPage() : base(ScreenLabels.Chat, "TASK-018") { }
-}
-
-public sealed class ProgressPage : PlaceholderPage
-{
-    public ProgressPage() : base(ScreenLabels.Progress, "TASK-017") { }
 }
 
 public sealed class EducationPage : PlaceholderPage

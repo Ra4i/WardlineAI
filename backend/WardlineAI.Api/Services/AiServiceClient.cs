@@ -1,5 +1,7 @@
 using System.Net.Http.Json;
+using WardlineAI.Api.Services.Chat;
 using WardlineAI.Api.Services.Diary;
+using WardlineAI.Api.Services.RiskPrediction;
 
 namespace WardlineAI.Api.Services;
 
@@ -292,6 +294,127 @@ public sealed class AiServiceClient(HttpClient httpClient, ILogger<AiServiceClie
                 exception,
                 "The AI service could not be reached to generate a plan. "
                 + "Falling back to the built-in task set.");
+
+            return null;
+        }
+    }
+
+    // Forecasts risk from a bundle of diary, chat and task history, or
+    // returns null if it could not be asked.
+    //
+    // Null rather than an exception, as with AnalyzeDiaryAsync, and the
+    // consequence here is exactly as mild: the stored forecast stands and
+    // the screen shows what it showed at the last nightly run. There is
+    // deliberately no local fallback — a prediction this backend invented
+    // would be a claim about a person's own days made by code that has
+    // never looked at them, which is worse than showing nothing.
+    public async Task<RiskPredictionResult?> PredictRiskAsync(
+        IReadOnlyList<PredictRiskDiaryEntry> diary,
+        IReadOnlyList<PredictRiskChatSignal> chat,
+        IReadOnlyList<PredictRiskTaskSignal> tasks,
+        CancellationToken cancellationToken = default)
+    {
+        var request = new PredictRiskRequest(diary, chat, tasks);
+
+        try
+        {
+            using var response = await httpClient.PostAsJsonAsync(
+                "/predict-risk", request, cancellationToken);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogError(
+                    "The AI service refused to predict risk with {StatusCode}. "
+                    + "The stored forecast stands.",
+                    (int)response.StatusCode);
+
+                return null;
+            }
+
+            var result = await response.Content.ReadFromJsonAsync<RiskPredictionResult>(cancellationToken);
+
+            if (result is null || !RiskPredictionStatuses.IsKnown(result.Status))
+            {
+                // A status this backend does not recognise would otherwise be
+                // written into the row and read back by a screen that has no
+                // idea what to render for it.
+                logger.LogError(
+                    "The AI service returned an unusable risk prediction status '{Status}'. "
+                    + "The stored forecast stands.",
+                    result?.Status);
+
+                return null;
+            }
+
+            // An empty prediction list is NOT an error here, the same as an
+            // empty insight list is not one for diary analysis: a bundle with
+            // no correlation in it is the ordinary case.
+            return result;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+
+            logger.LogError(
+                exception,
+                "The AI service could not be reached to predict risk. The stored forecast stands.");
+
+            return null;
+        }
+    }
+
+    // One turn of the guided companion chat (TASK-018) — a lookup into the
+    // AI service's data-driven flow, never a call to an external model.
+    // Null rather than an exception, as with every other call this client
+    // makes: the caller's job is to show a calm, worded failure and the
+    // crisis-resources link rather than let a raw exception reach someone
+    // mid-conversation.
+    public async Task<ChatTurnResult?> AdvanceChatAsync(
+        string persona,
+        string? currentNodeId,
+        string? optionId,
+        string? freeText,
+        CancellationToken cancellationToken = default)
+    {
+        var request = new ChatTurnRequest(persona, currentNodeId, optionId, freeText);
+
+        try
+        {
+            using var response = await httpClient.PostAsJsonAsync("/chat", request, cancellationToken);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogError(
+                    "The AI service refused a chat turn with {StatusCode}.", (int)response.StatusCode);
+
+                return null;
+            }
+
+            var turn = await response.Content.ReadFromJsonAsync<ChatTurnResult>(cancellationToken);
+
+            if (turn is null || string.IsNullOrWhiteSpace(turn.ReplyText) || string.IsNullOrWhiteSpace(turn.NextNodeId))
+            {
+                // A reply with nothing to say or nowhere to resume from is
+                // the one answer this endpoint promises never to give — see
+                // app/chat_flow.py, which always resolves to a real node.
+                logger.LogError("The AI service returned an unusable chat turn.");
+
+                return null;
+            }
+
+            return turn;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+
+            logger.LogError(exception, "The AI service could not be reached to advance a chat turn.");
 
             return null;
         }
