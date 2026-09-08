@@ -24,4 +24,3 @@ global using WardlineAI.Maui.Services.RiskPrediction;
 global using WardlineAI.Maui.Services.Safety;
 global using WardlineAI.Maui.Services.Session;
 global using WardlineAI.Maui.Services;
-global using WardlineAI.Maui.Pages;

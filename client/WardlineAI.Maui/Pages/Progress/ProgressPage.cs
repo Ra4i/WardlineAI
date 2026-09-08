@@ -1,5 +1,4 @@
 using WardlineAI.Maui.Controls.Charts;
-using WardlineAI.Maui.Services.Progress;
 
 namespace WardlineAI.Maui.Pages.Progress;
 

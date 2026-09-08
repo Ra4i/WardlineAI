@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.SignalR.Client;
-using WardlineAI.Maui.Services.Session;
 
 namespace WardlineAI.Maui.Services.Chat;
 

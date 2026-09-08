@@ -1,6 +1,4 @@
 using WardlineAI.Maui.Controls;
-using WardlineAI.Maui.Services.Gamification;
-using WardlineAI.Maui.Services.Progress;
 
 namespace WardlineAI.Maui.Pages.Dashboard;
 

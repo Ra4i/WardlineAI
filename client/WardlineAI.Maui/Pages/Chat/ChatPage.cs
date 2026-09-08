@@ -1,5 +1,3 @@
-using WardlineAI.Maui.Services.Chat;
-
 namespace WardlineAI.Maui.Pages.Chat;
 
 // The 24/7 companion chat. The page is deliberately thin, the same way
