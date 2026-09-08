@@ -37,6 +37,7 @@ services:
       Database__ConnectionString: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       AiService__BaseUrl: http://ai-service:8001
       Jwt__SigningKey: ${JWT_SIGNING_KEY}
+      Encryption__Key: ${ENCRYPTION_KEY}
     ports:
       - "${API_PORT}:8080"
     depends_on:
