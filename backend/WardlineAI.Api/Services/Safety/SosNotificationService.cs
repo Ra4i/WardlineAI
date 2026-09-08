@@ -2,8 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using WardlineAI.Api.Configuration;
 using WardlineAI.Api.Data;
-using WardlineAI.Api.Services.Encryption;
-using WardlineAI.Api.Services.Notifications;
 
 namespace WardlineAI.Api.Services.Safety;
 

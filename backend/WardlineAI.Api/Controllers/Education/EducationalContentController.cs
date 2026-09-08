@@ -5,8 +5,6 @@ using Microsoft.EntityFrameworkCore;
 using WardlineAI.Api.Authentication;
 using WardlineAI.Api.Contracts.Education;
 using WardlineAI.Api.Data;
-using WardlineAI.Api.Entities.Education;
-using WardlineAI.Api.Entities.Profile;
 using WardlineAI.Api.Errors;
 
 namespace WardlineAI.Api.Controllers.Education;

@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using WardlineAI.Api.Data;
-using WardlineAI.Api.Entities.Chat;
 
 namespace WardlineAI.Api.Services.Chat;
 

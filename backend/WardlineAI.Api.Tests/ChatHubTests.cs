@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
 using WardlineAI.Api.Contracts.Chat;
-using WardlineAI.Api.Entities.Chat;
 
 namespace WardlineAI.Api.Tests;
 

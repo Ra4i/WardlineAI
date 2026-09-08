@@ -1,7 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.ChangeTracking;
 using WardlineAI.Api.Data;
-using WardlineAI.Api.Entities.Gamification;
 
 namespace WardlineAI.Api.Services.Gamification;
 

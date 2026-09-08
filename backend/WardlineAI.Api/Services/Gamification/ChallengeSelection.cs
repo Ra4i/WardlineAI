@@ -1,5 +1,3 @@
-using WardlineAI.Api.Entities.Gamification;
-
 namespace WardlineAI.Api.Services.Gamification;
 
 // Picks the day's challenges. Pure and database-free by design — see

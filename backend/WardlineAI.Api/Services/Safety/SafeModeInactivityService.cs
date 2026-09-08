@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using WardlineAI.Api.Data;
-using WardlineAI.Api.Services.Notifications;
 
 namespace WardlineAI.Api.Services.Safety;
 

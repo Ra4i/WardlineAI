@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using WardlineAI.Api.Authentication;
 using WardlineAI.Api.Data;
 using WardlineAI.Api.Errors;
-using WardlineAI.Api.Services.Gamification;
 using RiskAssessmentEntity = WardlineAI.Api.Entities.RiskAssessment.RiskAssessment;
 
 namespace WardlineAI.Api.Controllers.RiskAssessment;

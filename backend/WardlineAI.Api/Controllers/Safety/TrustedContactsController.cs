@@ -5,8 +5,6 @@ using Microsoft.EntityFrameworkCore;
 using WardlineAI.Api.Authentication;
 using WardlineAI.Api.Data;
 using WardlineAI.Api.Errors;
-using WardlineAI.Api.Services.Encryption;
-using WardlineAI.Api.Services.Gamification;
 
 namespace WardlineAI.Api.Controllers.Safety;
 

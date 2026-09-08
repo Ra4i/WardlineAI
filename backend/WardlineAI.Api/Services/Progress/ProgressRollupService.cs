@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using WardlineAI.Api.Configuration;
 using WardlineAI.Api.Data;
-using WardlineAI.Api.Entities.Progress;
 
 namespace WardlineAI.Api.Services.Progress;
 

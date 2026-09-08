@@ -4,8 +4,6 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using WardlineAI.Api.Authentication;
 using WardlineAI.Api.Data;
-using WardlineAI.Api.Services.Gamification;
-using WardlineAI.Api.Services.Safety;
 
 namespace WardlineAI.Api.Controllers.Safety;
 

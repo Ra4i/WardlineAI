@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WardlineAI.Api.Authentication;
 using WardlineAI.Api.Data;
-using WardlineAI.Api.Services.Gamification;
 
 namespace WardlineAI.Api.Controllers.Gamification;
 

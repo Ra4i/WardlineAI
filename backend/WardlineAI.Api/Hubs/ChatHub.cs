@@ -2,8 +2,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using WardlineAI.Api.Authentication;
 using WardlineAI.Api.Contracts.Chat;
-using WardlineAI.Api.Entities.Chat;
-using WardlineAI.Api.Services;
 using WardlineAI.Api.Services.Chat;
 
 namespace WardlineAI.Api.Hubs;
