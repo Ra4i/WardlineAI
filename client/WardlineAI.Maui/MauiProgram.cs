@@ -38,6 +38,12 @@ public static class MauiProgram
         builder.Services.AddSingleton<SosEventsService>();
         builder.Services.AddSingleton<GamificationService>();
         builder.Services.AddSingleton<ISeenBadgesStore, DevicePreferencesSeenBadgesStore>();
+        builder.Services.AddSingleton<EducationService>();
+
+        // One selection for the app's lifetime, not one per navigation: it
+        // only ever holds the single item most recently tapped, which is
+        // exactly the lifetime a singleton gives it — see EducationSelection.
+        builder.Services.AddSingleton<EducationSelection>();
 
         // One timer for the app's lifetime, not one per page visit — Safe
         // Mode keeps sending while the user is elsewhere in the app, the same
@@ -82,6 +88,13 @@ public static class MauiProgram
         // both share the one ChatService above.
         builder.Services.AddSingleton<ProblemChatPage>();
         builder.Services.AddSingleton<ParentChatPage>();
+
+        // One instance per mode, the same reasoning as the chat pages above:
+        // a MAUI view cannot be the Content of two ShellContent elements at
+        // once, even though all three read from the same EducationService.
+        builder.Services.AddSingleton<ProblemEducationPage>();
+        builder.Services.AddSingleton<ParentEducationPage>();
+        builder.Services.AddSingleton<FriendEducationPage>();
 
         // Pushed screens, resolved by Shell when their route is navigated to.
         // Transient, not singleton: a pushed page can legitimately appear twice

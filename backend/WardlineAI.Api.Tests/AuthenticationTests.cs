@@ -5,17 +5,24 @@ using System.Text.Json;
 
 namespace WardlineAI.Api.Tests;
 
-// The bearer pipeline in isolation: no database is involved, because rejecting
-// a token never needs one.
-public class AuthenticationTests
+// The bearer pipeline. Most of this needs no database — rejecting a
+// malformed, expired or forged token never touches one, since all three are
+// refused by JWT validation itself, before OnTokenValidated (see
+// AddWardlineAuthentication) ever runs. The two "a valid token authenticates"
+// cases are the exception: TASK-031 makes a token's validity depend on its
+// subject still being a live, non-deleted account, which is a real database
+// question — so those two now need a real signed-in user rather than a bare
+// Guid.NewGuid() with no row behind it.
+[Collection(nameof(PostgresCollection))]
+public class AuthenticationTests(PostgresFixture fixture)
 {
     [Fact]
     public async Task Protected_route_returns_the_users_guid_for_a_valid_token()
     {
-        using var factory = new WardlineApiFactory();
-        var userId = Guid.NewGuid();
+        using var factory = CreateFactory();
+        var (token, userId) = await SignedInAsync(factory);
 
-        var response = await Request(factory, "/test-protected/whoami", TestTokens.Issue(factory, userId));
+        var response = await Request(factory, "/test-protected/whoami", token);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<Dictionary<string, string>>();
@@ -25,11 +32,10 @@ public class AuthenticationTests
     [Fact]
     public async Task Named_session_policy_accepts_the_same_token()
     {
-        using var factory = new WardlineApiFactory();
-        var userId = Guid.NewGuid();
+        using var factory = CreateFactory();
+        var (token, userId) = await SignedInAsync(factory);
 
-        var response = await Request(
-            factory, "/test-protected/whoami-by-policy", TestTokens.Issue(factory, userId));
+        var response = await Request(factory, "/test-protected/whoami-by-policy", token);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<Dictionary<string, string>>();
@@ -39,7 +45,7 @@ public class AuthenticationTests
     [Fact]
     public async Task Missing_token_returns_401_in_the_standard_shape()
     {
-        using var factory = new WardlineApiFactory();
+        using var factory = CreateFactory();
 
         var response = await factory.CreateClient().GetAsync("/test-protected/whoami");
 
@@ -103,6 +109,18 @@ public class AuthenticationTests
         var response = await factory.CreateClient().GetAsync("/health");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    private WardlineApiFactory CreateFactory() => new(connectionString: fixture.ConnectionString);
+
+    private static async Task<(string Token, Guid UserId)> SignedInAsync(WardlineApiFactory factory)
+    {
+        var created = await factory.CreateClient().PostAsync("/session", null);
+        created.EnsureSuccessStatusCode();
+
+        var session = await created.Content.ReadFromJsonAsync<SessionResponse>();
+
+        return (session!.SessionToken, Guid.Parse(session.UserId));
     }
 
     private static async Task<HttpResponseMessage> Request(

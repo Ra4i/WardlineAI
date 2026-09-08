@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WardlineAI.Api.Authentication;
 using WardlineAI.Api.Data;
+using WardlineAI.Api.Entities.Gamification;
 using WardlineAI.Api.Errors;
 using WardlineAI.Api.Services.Diary;
 using WardlineAI.Api.Services.Gamification;
@@ -37,12 +38,19 @@ public class DiaryEntriesController(
     ICurrentUser currentUser,
     DiaryInsightsQueue insights,
     GamificationService gamification,
+    ChallengeCompletionService challengeCompletion,
     TimeProvider clock,
     ILogger<DiaryEntriesController> logger) : ControllerBase
 {
     // How many entries one page holds. A month of daily entries, so the common
     // case — opening the diary and scrolling back a little — is one request.
     private const int PageSize = 31;
+
+    // TASK-032: every other free-text field on this entry has a length
+    // ceiling (tags, the client entry id); Note was the one that did not.
+    // A page of writing is a few thousand characters at most — this is
+    // generous well beyond that while still refusing an unbounded body.
+    private const int MaxNoteLength = 10_000;
 
     [HttpPost]
     [ProducesResponseType<DiaryEntryResponse>(StatusCodes.Status201Created)]
@@ -138,12 +146,15 @@ public class DiaryEntriesController(
         // them a few hours of staleness and costs this request nothing.
         insights.Enqueue(userId);
 
-        // TASK-026, best-effort: a points/badges failure must never turn a
-        // diary entry the user just wrote into a failed save.
+        // TASK-026/TASK-027, best-effort: a points/badges/challenge failure
+        // must never turn a diary entry the user just wrote into a failed
+        // save.
         try
         {
             await gamification.AwardPointsAsync(userId, GamificationPointValues.DiaryEntrySaved, cancellationToken);
             await gamification.EvaluateBadgesAsync(userId, cancellationToken);
+            await challengeCompletion.NotifyEventAsync(
+                userId, ChallengeEventType.DiaryEntryLogged, cancellationToken);
         }
         catch (Exception exception)
         {
@@ -342,7 +353,14 @@ public class DiaryEntriesController(
     {
         var trimmed = note?.Trim();
 
-        return string.IsNullOrEmpty(trimmed) ? null : trimmed;
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return null;
+        }
+
+        return trimmed.Length <= MaxNoteLength
+            ? trimmed
+            : throw new ValidationException($"note must be {MaxNoteLength} characters or fewer.");
     }
 
     private static string? NormaliseClientEntryId(string? clientEntryId)

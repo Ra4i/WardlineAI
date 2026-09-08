@@ -98,6 +98,30 @@ public class GamificationTests(PostgresFixture fixture)
 
         Assert.Equal(0, points!.TotalPoints);
         Assert.Equal(1, points.Level);
+        Assert.Equal(30, points.PointsToNextLevel);
+    }
+
+    // ---- Levels (TASK-028): the endpoint reports what GamificationLevels
+    // computes, not a column that could drift from it ---------------------
+
+    [Fact]
+    public async Task Reaching_a_level_threshold_updates_the_reported_level()
+    {
+        var ai = Chain();
+        using var factory = new WardlineApiFactory(connectionString: fixture.ConnectionString, aiHandler: ai);
+        var client = await SignedInAsync(factory);
+
+        // The assessment PlanAsync submits already earns AssessmentCompleted
+        // (20); completing one task adds TaskCompleted (10) — 30 total,
+        // exactly GamificationLevels' second threshold.
+        var plan = await PlanAsync(client);
+        await CompleteAsync(client, plan.Tasks[0].TaskId);
+
+        var points = await client.GetFromJsonAsync<UserPointsResponse>("/gamification/points");
+
+        Assert.Equal(30, points!.TotalPoints);
+        Assert.Equal(2, points.Level);
+        Assert.Equal(45, points.PointsToNextLevel);
     }
 
     // ---- Badges: award conditions -----------------------------------------

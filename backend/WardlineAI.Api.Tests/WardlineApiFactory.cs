@@ -26,13 +26,20 @@ namespace WardlineAI.Api.Tests;
 //
 // smsSender/emailSender stand in for TASK-025's SOS delivery channels — see
 // ISmsSender/IEmailSender for why no real provider is registered by default.
+//
+// configurationOverrides is the general-purpose escape hatch beneath the
+// connectionString-specific one below: any other section a test needs a
+// non-default value for (a rate-limiting test wanting a small permit limit
+// it can actually exhaust in a few requests, say) without giving that
+// section its own named constructor parameter.
 public class WardlineApiFactory(
     string environmentName = "Test",
     string? connectionString = null,
     HttpMessageHandler? aiHandler = null,
     IAlertService? alertService = null,
     ISmsSender? smsSender = null,
-    IEmailSender? emailSender = null)
+    IEmailSender? emailSender = null,
+    IReadOnlyDictionary<string, string?>? configurationOverrides = null)
     : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -55,6 +62,12 @@ public class WardlineApiFactory(
                 {
                     ["Database:ConnectionString"] = connectionString,
                 }));
+        }
+
+        if (configurationOverrides is not null)
+        {
+            builder.ConfigureAppConfiguration((_, configuration) =>
+                configuration.AddInMemoryCollection(configurationOverrides));
         }
 
         builder.ConfigureTestServices(services =>

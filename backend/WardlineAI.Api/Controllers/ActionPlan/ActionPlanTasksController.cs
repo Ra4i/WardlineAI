@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WardlineAI.Api.Authentication;
 using WardlineAI.Api.Data;
+using WardlineAI.Api.Entities.Gamification;
 using WardlineAI.Api.Errors;
 using WardlineAI.Api.Services.Gamification;
 
@@ -22,6 +23,7 @@ public class ActionPlanTasksController(
     WardlineDbContext database,
     ICurrentUser currentUser,
     GamificationService gamification,
+    ChallengeCompletionService challengeCompletion,
     TimeProvider clock,
     ILogger<ActionPlanTasksController> logger) : ControllerBase
 {
@@ -49,8 +51,9 @@ public class ActionPlanTasksController(
 
             await database.SaveChangesAsync(cancellationToken);
 
-            // TASK-026, best-effort: a points/badges failure must never turn
-            // a completion the user just made into a failed request.
+            // TASK-026/TASK-027, best-effort: a points/badges/challenge
+            // failure must never turn a completion the user just made into a
+            // failed request.
             try
             {
                 var userId = currentUser.RequireUserId();
@@ -58,6 +61,8 @@ public class ActionPlanTasksController(
                 await gamification.AwardPointsAsync(
                     userId, GamificationPointValues.TaskCompleted, cancellationToken);
                 await gamification.EvaluateBadgesAsync(userId, cancellationToken);
+                await challengeCompletion.NotifyEventAsync(
+                    userId, ChallengeEventType.ActionPlanTaskCompleted, cancellationToken);
             }
             catch (Exception exception)
             {

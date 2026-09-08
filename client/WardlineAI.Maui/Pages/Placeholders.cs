@@ -15,11 +15,6 @@ public sealed class ChatPage : PlaceholderPage
     public ChatPage() : base(ScreenLabels.Chat, "TASK-018") { }
 }
 
-public sealed class EducationPage : PlaceholderPage
-{
-    public EducationPage() : base(ScreenLabels.Education, "TASK-029") { }
-}
-
 public sealed class GamificationPage : PlaceholderPage
 {
     public GamificationPage() : base(ScreenLabels.Gamification, "TASK-028") { }
@@ -35,7 +30,3 @@ public sealed class DiaryEntryPage : PlaceholderPage
     public DiaryEntryPage() : base("Запис в дневника", "TASK-014") { }
 }
 
-public sealed class EducationItemPage : PlaceholderPage
-{
-    public EducationItemPage() : base("Материал", "TASK-029") { }
-}

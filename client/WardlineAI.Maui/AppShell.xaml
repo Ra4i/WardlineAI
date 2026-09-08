@@ -56,9 +56,14 @@
                       Route="problem-diary"
                       Title="{x:Static services:ScreenLabels.Diary}" />
 
-        <ShellContent Route="problem-education"
-                      Title="{x:Static services:ScreenLabels.Education}"
-                      ContentTemplate="{DataTemplate pages:EducationPage}" />
+        <!-- Assigned from DI in the code-behind rather than built by a
+             ContentTemplate: the education screens need EducationService
+             and EducationSelection, and a template activates a parameterless
+             constructor — the same reasoning ProblemDiaryContent above
+             follows. -->
+        <ShellContent x:Name="ProblemEducationContent"
+                      Route="problem-education"
+                      Title="{x:Static services:ScreenLabels.Education}" />
 
         <Tab Route="problem-growth" Title="{x:Static services:ScreenLabels.Growth}">
             <!-- Assigned from DI in the code-behind rather than built by a
@@ -94,9 +99,11 @@
                       Title="{x:Static services:ScreenLabels.Guidance}"
                       ContentTemplate="{DataTemplate pages:GuidancePage}" />
 
-        <ShellContent Route="parent-education"
-                      Title="{x:Static services:ScreenLabels.Education}"
-                      ContentTemplate="{DataTemplate pages:EducationPage}" />
+        <!-- Assigned from DI, the same reasoning as ProblemEducationContent
+             above. -->
+        <ShellContent x:Name="ParentEducationContent"
+                      Route="parent-education"
+                      Title="{x:Static services:ScreenLabels.Education}" />
     </TabBar>
 
     <!-- Friend: Dashboard, Guidance, Education, Chat. Guidance leads, and chat
@@ -110,9 +117,11 @@
                       Title="{x:Static services:ScreenLabels.Guidance}"
                       ContentTemplate="{DataTemplate pages:GuidancePage}" />
 
-        <ShellContent Route="friend-education"
-                      Title="{x:Static services:ScreenLabels.Education}"
-                      ContentTemplate="{DataTemplate pages:EducationPage}" />
+        <!-- Assigned from DI, the same reasoning as ProblemEducationContent
+             above. -->
+        <ShellContent x:Name="FriendEducationContent"
+                      Route="friend-education"
+                      Title="{x:Static services:ScreenLabels.Education}" />
 
         <ShellContent Route="friend-chat"
                       Title="{x:Static services:ScreenLabels.Chat}"

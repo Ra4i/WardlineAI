@@ -1,6 +1,8 @@
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -61,6 +63,11 @@ public static class ServiceCollectionExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
+        services.AddOptions<ChallengeOptions>()
+            .Bind(configuration.GetSection(ChallengeOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
         services.AddOptions<RiskPredictionOptions>()
             .Bind(configuration.GetSection(RiskPredictionOptions.SectionName))
             .ValidateDataAnnotations()
@@ -78,6 +85,11 @@ public static class ServiceCollectionExtensions
 
         services.AddOptions<SosNotificationOptions>()
             .Bind(configuration.GetSection(SosNotificationOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddOptions<RateLimitingOptions>()
+            .Bind(configuration.GetSection(RateLimitingOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
@@ -176,6 +188,47 @@ public static class ServiceCollectionExtensions
                         }
 
                         return Task.CompletedTask;
+                    },
+
+                    // TASK-031: a token's signature, issuer and lifetime being
+                    // valid is not the same question as "does this account
+                    // still exist" — DELETE /profile soft-deletes a row this
+                    // self-contained token has no way to know about on its
+                    // own. This is the one place that check has to live: it
+                    // runs for every request on this scheme, controllers and
+                    // the /hubs/chat SignalR connection alike, so no future
+                    // endpoint can forget it the way a per-controller check
+                    // could be forgotten.
+                    //
+                    // A real database read on every authenticated request —
+                    // the one deliberate exception to this pipeline being
+                    // otherwise fully stateless (see AuthenticationTests'
+                    // own comment on that). The trade is direct: without it,
+                    // "delete my data" would be a promise the token itself
+                    // could keep ignoring until it expired on its own.
+                    OnTokenValidated = async context =>
+                    {
+                        var userId = context.Principal?.FindUserId();
+
+                        if (userId is null)
+                        {
+                            context.Fail("The token's subject is missing or malformed.");
+                            return;
+                        }
+
+                        var database = context.HttpContext.RequestServices
+                            .GetRequiredService<WardlineDbContext>();
+
+                        var isLive = await database.Users
+                            .AsNoTracking()
+                            .AnyAsync(
+                                user => user.Id == userId && user.DeletedAt == null,
+                                context.HttpContext.RequestAborted);
+
+                        if (!isLive)
+                        {
+                            context.Fail("This session no longer exists.");
+                        }
                     },
                 };
             });
@@ -319,8 +372,9 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    // TASK-030 stub: see IEncryptionService for why this registration, not the
-    // interface, is what TASK-030 is expected to replace.
+    // Field-level encryption (TASK-030): see IEncryptionService for what this
+    // registration is expected to grow into — a rotation-aware
+    // implementation, still behind the same interface — once that job exists.
     public static IServiceCollection AddWardlineEncryption(this IServiceCollection services)
     {
         services.AddSingleton<IEncryptionService, AesGcmEncryptionService>();
@@ -356,6 +410,23 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
+    // Missions and daily challenges (TASK-027): a scoped assignment service
+    // and completion service, and the nightly job that pre-assigns
+    // tomorrow's set — registered even when Enabled is off, since
+    // ChallengeAssignmentService.EnsureAssignedAsync assigns on demand from
+    // the read path regardless, the same "background job is an optimisation,
+    // not a dependency" arrangement task adaptation's on-demand trigger uses.
+    public static IServiceCollection AddWardlineChallenges(this IServiceCollection services)
+    {
+        services.AddScoped<ChallengeAssignmentService>();
+        services.AddScoped<ChallengeCompletionService>();
+
+        services.AddSingleton<DailyChallengeAssignmentJob>();
+        services.AddHostedService(provider => provider.GetRequiredService<DailyChallengeAssignmentJob>());
+
+        return services;
+    }
+
     // SOS notification delivery (TASK-025): the queue that keeps sending off
     // the SOS request path, the worker that drains it, and the senders it
     // sends through — see ISmsSender/IEmailSender for why the only
@@ -371,6 +442,110 @@ public static class ServiceCollectionExtensions
 
         return services;
     }
+
+    // Per-token rate limiting (TASK-032): a generous default applied to
+    // every request, and a separate, even more generous "sos" policy for
+    // POST /sos-events — see RateLimitingOptions for the tuning and why SOS
+    // gets its own. Chat's own per-message limiter (ChatRateLimiter) is
+    // registered here too, even though it never goes through
+    // AddRateLimiter/UseRateLimiter: SignalR hub method calls do not pass
+    // through the HTTP rate-limiting middleware the way a controller action
+    // does, so it is checked explicitly by ChatHub instead — see that
+    // class's own comment.
+    //
+    // Reads RateLimitingOptions through the request's own RequestServices
+    // inside each partition factory below, rather than capturing one value
+    // read from IConfiguration when this method runs. AddRateLimiter's
+    // configuration action executes during service registration, before the
+    // container is built — anything bound from IConfiguration directly here
+    // would freeze in whatever the configuration happened to be at that
+    // instant, which is a real difference in tests: WardlineApiFactory
+    // layers its configurationOverrides on afterwards. Resolving IOptions
+    // per-request is what makes those overrides actually take effect, the
+    // same way every other feature's options already do.
+    public static IServiceCollection AddWardlineRateLimiting(this IServiceCollection services)
+    {
+        services.AddSingleton<ChatRateLimiter>();
+
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+            // Never a bare 429 with no context, and never alarming — most of
+            // all on the surfaces named here. This is throttling of
+            // automated abuse, not a system failure, and the wording says so
+            // plainly rather than reading like an error the person did
+            // something wrong to cause.
+            options.OnRejected = async (context, cancellationToken) =>
+            {
+                var isSafetyCritical = context.HttpContext.Request.Path
+                    .StartsWithSegments("/sos-events", StringComparison.OrdinalIgnoreCase);
+
+                var message = isSafetyCritical
+                    ? "Получаваме много заявки от това устройство в момента. "
+                      + "Ако имаш нужда от спешна помощ, ресурсите за помощ по-долу остават достъпни."
+                    : "Твърде много заявки за кратко време. Изчакай малко и опитай отново.";
+
+                context.HttpContext.Response.ContentType = "application/json";
+
+                await context.HttpContext.Response.WriteAsJsonAsync(
+                    ApiError.Create(ErrorCodes.RateLimited, message), cancellationToken);
+            };
+
+            // Per token, never per IP — see AddWardlineAuthentication and
+            // FindUserId. Mobile IPs are unreliable and shared IPs would
+            // throttle unrelated users together; the token is what actually
+            // identifies one caller. The one route with no token yet —
+            // POST /session, which is how a token is first obtained — falls
+            // back to the connection's IP, since there is nothing else to
+            // key it on.
+            static string PartitionKey(HttpContext httpContext) =>
+                httpContext.User.FindUserId()?.ToString()
+                    ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                    ?? "unknown";
+
+            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+            {
+                var rateLimiting = RateLimitingOptionsFor(httpContext);
+
+                return RateLimitPartition.GetSlidingWindowLimiter(
+                    PartitionKey(httpContext),
+                    _ => new SlidingWindowRateLimiterOptions
+                    {
+                        PermitLimit = rateLimiting.DefaultPermitLimit,
+                        Window = TimeSpan.FromSeconds(rateLimiting.DefaultWindowSeconds),
+                        SegmentsPerWindow = 4,
+                        QueueLimit = rateLimiting.QueueLimit,
+                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    });
+            });
+
+            // Composes with, rather than replaces, the global limiter above —
+            // both must grant a lease. In practice this policy's own, much
+            // tighter window is what actually governs POST /sos-events; the
+            // global one is a distant backstop.
+            options.AddPolicy("sos", httpContext =>
+            {
+                var rateLimiting = RateLimitingOptionsFor(httpContext);
+
+                return RateLimitPartition.GetSlidingWindowLimiter(
+                    PartitionKey(httpContext),
+                    _ => new SlidingWindowRateLimiterOptions
+                    {
+                        PermitLimit = rateLimiting.SosPermitLimit,
+                        Window = TimeSpan.FromSeconds(rateLimiting.SosWindowSeconds),
+                        SegmentsPerWindow = 4,
+                        QueueLimit = 0,
+                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    });
+            });
+        });
+
+        return services;
+    }
+
+    private static RateLimitingOptions RateLimitingOptionsFor(HttpContext httpContext) =>
+        httpContext.RequestServices.GetRequiredService<IOptions<RateLimitingOptions>>().Value;
 
     public static IServiceCollection AddAiServiceClient(this IServiceCollection services)
     {

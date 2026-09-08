@@ -22,7 +22,10 @@ namespace WardlineAI.Api.Hubs;
 // this file having to check for it itself.
 [Authorize(AuthorizationPolicies.AnonymousSession)]
 public sealed class ChatHub(
-    ChatService chat, AiServiceClient aiService, ILogger<ChatHub> logger) : Hub
+    ChatService chat,
+    AiServiceClient aiService,
+    ChatRateLimiter rateLimiter,
+    ILogger<ChatHub> logger) : Hub
 {
     // The screen's load-on-open: everything the caller's own ongoing
     // conversation holds, oldest first. Never creates a conversation — a
@@ -83,6 +86,17 @@ public sealed class ChatHub(
         var userId = Context.User!.GetUserId();
 
         if (string.IsNullOrWhiteSpace(text))
+        {
+            return ChatTurnResponse.Error();
+        }
+
+        // TASK-032: message-level throttling — see ChatRateLimiter for why
+        // this cannot be the ASP.NET Core rate-limiting middleware, which
+        // only governs the hub's initial HTTP connection request. A
+        // throttled call reads to the client exactly like any other chat
+        // failure: IsError=true, with the client owning the calm wording —
+        // see ChatTurnResponse.
+        if (!rateLimiter.TryAcquire(userId))
         {
             return ChatTurnResponse.Error();
         }

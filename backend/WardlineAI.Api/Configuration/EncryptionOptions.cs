@@ -2,13 +2,12 @@ using System.ComponentModel.DataAnnotations;
 
 namespace WardlineAI.Api.Configuration;
 
-// TASK-030 STUB: this backs the working AES-256-GCM implementation
-// (AesGcmEncryptionService) that TASK-022 stores trusted-contact info through,
-// so a real key management story (rotation, a KMS-backed key, per-tenant keys)
-// never has to exist for TrustedContact rows to be genuinely encrypted rather
-// than plaintext-with-extra-steps. TASK-030 owns replacing this; until then a
-// single symmetric key from configuration is the whole story, the same way
-// JwtOptions.SigningKey is.
+// Backs AesGcmEncryptionService, the AES-256-GCM implementation TASK-022's
+// trusted-contact rows and every other encrypted field go through — see
+// IEncryptionService. A single symmetric key from configuration, the same
+// way JwtOptions.SigningKey is: no KMS, no per-tenant keys, and — see
+// KeyVersion below — no rotation job yet either. TASK-030 is this file's
+// whole scope; a real key-management story is still future work.
 public class EncryptionOptions
 {
     public const string SectionName = "Encryption";
@@ -18,4 +17,14 @@ public class EncryptionOptions
     // JwtOptions.SigningKey.
     [Required(AllowEmptyStrings = false)]
     public string Key { get; set; } = string.Empty;
+
+    // Stamped onto every ciphertext this service produces, and the only
+    // version it can currently decrypt — TASK-030's version-tagging
+    // groundwork, not a rotation job. Rotating the key later means picking a
+    // new value here alongside a new Key; until an actual rotation job
+    // exists to re-encrypt old rows under it, a ciphertext stamped with any
+    // other version fails to decrypt with a clear, catchable
+    // DecryptionException instead of silently using the wrong key.
+    [Range(1, 255)]
+    public int KeyVersion { get; set; } = 1;
 }

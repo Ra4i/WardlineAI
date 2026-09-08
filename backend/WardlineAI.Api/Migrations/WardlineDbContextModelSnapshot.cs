@@ -412,6 +412,12 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("category");
 
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("content_type");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -430,8 +436,11 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnName("slug");
 
                     b.Property<string>("TargetModes")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("jsonb")
-                        .HasColumnName("target_modes");
+                        .HasColumnName("target_modes")
+                        .HasDefaultValueSql("'[]'::jsonb");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -452,7 +461,77 @@ namespace WardlineAI.Api.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_educational_content_slug");
 
-                    b.ToTable("educational_content", (string)null);
+                    b.ToTable("educational_content", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_educational_content_content_type", "content_type IN ('video', 'story', 'simulation', 'quiz', 'testimonial')");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d01"),
+                            Body = "{\"url\":\"https://example.org/videos/triggers.mp4\",\"durationSeconds\":180}",
+                            Category = "Основи",
+                            ContentType = "video",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsPublished = true,
+                            Slug = "kakvo-e-triger",
+                            TargetModes = "[\"problem\"]",
+                            Title = "Какво е тригер?",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d02"),
+                            Body = "{\"paragraphs\":[\"Денят започна спокойно.\",\"После нещо го провокира.\",\"Той спря и потърси помощ, вместо да продължи по стария начин.\"]}",
+                            Category = "Възстановяване",
+                            ContentType = "story",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsPublished = true,
+                            Slug = "edin-truden-den",
+                            TargetModes = "[\"problem\"]",
+                            Title = "Един труден ден",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d03"),
+                            Body = "{\"steps\":[{\"prompt\":\"Забелязваш признаци на криза. Какво правиш първо?\",\"choices\":[\"Питаш спокойно как е\",\"Веднага звъниш на всички\"]},{\"prompt\":\"Той не иска да говори. Какво следва?\",\"choices\":[\"Оставяш пространство и оставаш наблизо\",\"Настояваш веднага\"]}]}",
+                            Category = "Практика",
+                            ContentType = "simulation",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsPublished = true,
+                            Slug = "kak-da-reagirash-v-kriza",
+                            TargetModes = "[\"problem\",\"parent\"]",
+                            Title = "Как да реагираш в криза",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d04"),
+                            Body = "{\"questions\":[{\"prompt\":\"Кое е първата стъпка при криза?\",\"options\":[\"Изслушване\",\"Игнориране\"],\"correctIndex\":0}]}",
+                            Category = "Основи",
+                            ContentType = "quiz",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsPublished = true,
+                            Slug = "proveri-znaniyata-si",
+                            TargetModes = "[]",
+                            Title = "Провери знанията си",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d05"),
+                            Body = "{\"quote\":\"Пътят не беше лесен, но не бях сам(а) в него.\",\"author\":\"Анонимен родител\"}",
+                            Category = "Истории",
+                            ContentType = "testimonial",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsPublished = true,
+                            Slug = "ne-sym-sam-v-tova",
+                            TargetModes = "[\"parent\",\"friend\"]",
+                            Title = "Не съм сам(а) в това",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        });
                 });
 
             modelBuilder.Entity("WardlineAI.Api.Entities.Gamification.Badge", b =>
@@ -560,6 +639,199 @@ namespace WardlineAI.Api.Migrations
                             Name = "Кръг на доверието",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         });
+                });
+
+            modelBuilder.Entity("WardlineAI.Api.Entities.Gamification.ChallengeTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("CompletionEvent")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("completion_event");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<int>("RequiredCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("required_count");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Id")
+                        .HasName("pk_challenge_templates");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_challenge_templates_code");
+
+                    b.ToTable("challenge_templates", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_challenge_templates_completion_event", "completion_event IN ('diary_entry_logged', 'action_plan_task_completed')");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("5a6b7c8d-2e3f-4a5b-9c8d-1e2f3a4b5c01"),
+                            Code = "log_mood_today",
+                            CompletionEvent = "diary_entry_logged",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Направи един запис в дневника днес.",
+                            IsActive = true,
+                            RequiredCount = 1,
+                            Title = "Отбележи настроението си днес",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("5a6b7c8d-2e3f-4a5b-9c8d-1e2f3a4b5c02"),
+                            Code = "complete_one_task_today",
+                            CompletionEvent = "action_plan_task_completed",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Отметни поне една задача от плана си днес.",
+                            IsActive = true,
+                            RequiredCount = 1,
+                            Title = "Направи една малка стъпка",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("5a6b7c8d-2e3f-4a5b-9c8d-1e2f3a4b5c03"),
+                            Code = "complete_two_tasks_today",
+                            CompletionEvent = "action_plan_task_completed",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Отметни две задачи от плана си днес.",
+                            IsActive = true,
+                            RequiredCount = 2,
+                            Title = "Завърши 2 стъпки от плана",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("5a6b7c8d-2e3f-4a5b-9c8d-1e2f3a4b5c04"),
+                            Code = "reflect_in_diary",
+                            CompletionEvent = "diary_entry_logged",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Запиши какво ти помогна днес в дневника.",
+                            IsActive = true,
+                            RequiredCount = 1,
+                            Title = "Отдели момент за размисъл",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("5a6b7c8d-2e3f-4a5b-9c8d-1e2f3a4b5c05"),
+                            Code = "check_in_twice",
+                            CompletionEvent = "diary_entry_logged",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Направи два записа в дневника днес.",
+                            IsActive = true,
+                            RequiredCount = 2,
+                            Title = "Провери се сутрин и вечер",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        });
+                });
+
+            modelBuilder.Entity("WardlineAI.Api.Entities.Gamification.DailyChallengeAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateOnly>("AssignedDate")
+                        .HasColumnType("date")
+                        .HasColumnName("assigned_date");
+
+                    b.Property<Guid>("ChallengeTemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("challenge_template_id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<bool>("IsCompleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_completed");
+
+                    b.Property<int>("Progress")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("progress");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_daily_challenge_assignments");
+
+                    b.HasIndex("ChallengeTemplateId")
+                        .HasDatabaseName("ix_daily_challenge_assignments_challenge_template_id");
+
+                    b.HasIndex("UserId", "AssignedDate")
+                        .HasDatabaseName("ix_daily_challenge_assignments_user_id_assigned_date");
+
+                    b.HasIndex("UserId", "AssignedDate", "ChallengeTemplateId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_daily_challenge_assignments_user_id_assigned_date_challenge");
+
+                    b.ToTable("daily_challenge_assignments", (string)null);
                 });
 
             modelBuilder.Entity("WardlineAI.Api.Entities.Gamification.UserBadge", b =>
@@ -1526,6 +1798,27 @@ namespace WardlineAI.Api.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("WardlineAI.Api.Entities.Gamification.DailyChallengeAssignment", b =>
+                {
+                    b.HasOne("WardlineAI.Api.Entities.Gamification.ChallengeTemplate", "ChallengeTemplate")
+                        .WithMany("Assignments")
+                        .HasForeignKey("ChallengeTemplateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_daily_challenge_assignments_challenge_templates_challenge_t");
+
+                    b.HasOne("WardlineAI.Api.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_daily_challenge_assignments_users_user_id");
+
+                    b.Navigation("ChallengeTemplate");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("WardlineAI.Api.Entities.Gamification.UserBadge", b =>
                 {
                     b.HasOne("WardlineAI.Api.Entities.Gamification.Badge", "Badge")
@@ -1677,6 +1970,11 @@ namespace WardlineAI.Api.Migrations
             modelBuilder.Entity("WardlineAI.Api.Entities.Gamification.Badge", b =>
                 {
                     b.Navigation("UserBadges");
+                });
+
+            modelBuilder.Entity("WardlineAI.Api.Entities.Gamification.ChallengeTemplate", b =>
+                {
+                    b.Navigation("Assignments");
                 });
 
             modelBuilder.Entity("WardlineAI.Api.Entities.RiskAssessment.RiskAssessment", b =>

@@ -1,5 +1,6 @@
 global using WardlineAI.Api.Contracts.ActionPlan;
 global using WardlineAI.Api.Contracts.Diary;
+global using WardlineAI.Api.Contracts.Education;
 global using WardlineAI.Api.Contracts.Gamification;
 global using WardlineAI.Api.Contracts.Preferences;
 global using WardlineAI.Api.Contracts.Profile;

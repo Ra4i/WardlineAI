@@ -51,6 +51,14 @@
                 <Switch x:Name="AppLockSwitch" Grid.Column="1" Toggled="OnAppLockToggled" />
             </Grid>
 
+            <!-- Not one of the five fields above, and deliberately placed
+                 after all of them: a link to its own screen (TASK-031)
+                 rather than a sixth field, so it cannot be mistaken for
+                 part of the ordering the spec pins. -->
+            <Button x:Name="PrivacyButton"
+                    Text="{x:Static services:SettingsLabels.Privacy}"
+                    Clicked="OnPrivacyClicked" />
+
             <!-- A failure says what did not happen and offers to do it again.
                  The button is the difference between a retryable error and a
                  dead label: without it the only way out of a failed save is to

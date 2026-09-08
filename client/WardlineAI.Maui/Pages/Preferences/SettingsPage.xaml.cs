@@ -275,6 +275,9 @@ public partial class SettingsPage : ContentPage
         }
     }
 
+    private async void OnPrivacyClicked(object? sender, EventArgs e) =>
+        await AppNavigator.GoAsync(AppRoutes.Privacy);
+
     private void OnRetryClicked(object? sender, EventArgs e)
     {
         if (_retry is not { } retry)

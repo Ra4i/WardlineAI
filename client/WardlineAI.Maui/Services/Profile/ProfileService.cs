@@ -35,4 +35,17 @@ public sealed class ProfileService(WardlineApiClient api)
 
         return AppRoutes.AbsoluteFor(stored);
     }
+
+    // Soft-deletes the account server-side — see ProfileController.Delete
+    // and docs/privacy-audit.md for what "deleted" means. Does not touch
+    // the local session itself: the caller's own token is rejected by the
+    // API from this point on, and SessionService already replaces a
+    // rejected token with a fresh one the next time anything asks it for
+    // one, the same self-healing path a signing-key rotation goes through.
+    public async Task DeleteAccountAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await api.Http.DeleteAsync("/profile", cancellationToken);
+
+        response.EnsureSuccessStatusCode();
+    }
 }

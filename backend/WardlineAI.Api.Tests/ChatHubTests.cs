@@ -348,6 +348,45 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.Empty(history);
     }
 
+    // ---- Rate limiting (TASK-032) ------------------------------------------------
+
+    // The unit-level cases for the limiter itself live in
+    // ChatRateLimiterTests; this is the one case that proves ChatHub
+    // actually calls it, end to end over a real connection.
+    [Fact]
+    public async Task Sending_messages_past_the_configured_limit_is_throttled()
+    {
+        var ai = FakeAiService
+            .ChattingTurn("Reply one", "node1")
+            .ThenChattingTurn("Reply two", "node2");
+
+        using var factory = new WardlineApiFactory(
+            connectionString: fixture.ConnectionString,
+            aiHandler: ai,
+            configurationOverrides: new Dictionary<string, string?>
+            {
+                ["RateLimiting:ChatPermitLimit"] = "2",
+                ["RateLimiting:ChatWindowSeconds"] = "60",
+            });
+        var (token, _) = await SignedInAsync(factory);
+
+        await using var connection = BuildConnection(factory, token);
+        await connection.StartAsync();
+
+        var first = await SendAsync(connection, "one", optionId: null);
+        var second = await SendAsync(connection, "two", optionId: null);
+
+        Assert.False(first.IsError);
+        Assert.False(second.IsError);
+
+        // The third call never reaches the AI service at all — only two
+        // turns were scripted above, and this would fail with an unscripted
+        // call if the throttle did not stop it first.
+        var third = await SendAsync(connection, "three", optionId: null);
+
+        Assert.True(third.IsError);
+    }
+
     // ---- Helpers ------------------------------------------------------------------
 
     private WardlineApiFactory CreateFactory(FakeAiService? ai = null) =>

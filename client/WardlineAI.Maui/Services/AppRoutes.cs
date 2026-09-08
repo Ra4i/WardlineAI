@@ -31,6 +31,7 @@ public static class AppRoutes
     public const string Sos = "sos";
 
     public const string Settings = "settings";
+    public const string Privacy = "privacy";
     public const string RiskAssessment = "risk-assessment";
     public const string ActionPlan = "action-plan";
     public const string DiaryEntry = "diary-entry";
@@ -73,6 +74,7 @@ public static class AppRoutes
     [
         Sos,
         Settings,
+        Privacy,
         RiskAssessment,
         ActionPlan,
         DiaryEntry,

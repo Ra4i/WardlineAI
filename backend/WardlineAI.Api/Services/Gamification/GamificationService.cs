@@ -27,6 +27,7 @@ public sealed class GamificationService(WardlineDbContext database, TimeProvider
         }
 
         record.TotalPoints += points;
+        record.Level = GamificationLevels.Calculate(record.TotalPoints).Level;
         record.UpdatedAt = clock.GetUtcNow();
 
         await database.SaveChangesAsync(cancellationToken);

@@ -13,7 +13,10 @@ public partial class AppShell : Shell
         DiaryPage diary,
         ProgressPage progress,
         ProblemChatPage problemChat,
-        ParentChatPage parentChat)
+        ParentChatPage parentChat,
+        ProblemEducationPage problemEducation,
+        ParentEducationPage parentEducation,
+        FriendEducationPage friendEducation)
     {
         InitializeComponent();
 
@@ -26,6 +29,9 @@ public partial class AppShell : Shell
         ProblemProgressContent.Content = progress;
         ProblemChatContent.Content = problemChat;
         ParentChatContent.Content = parentChat;
+        ProblemEducationContent.Content = problemEducation;
+        ParentEducationContent.Content = parentEducation;
+        FriendEducationContent.Content = friendEducation;
 
         // Both halves of the route catalog, checked before the first frame:
         // every detail route has a page, and every route the catalog says the

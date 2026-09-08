@@ -33,6 +33,12 @@ public partial class TrustedContactsController(
     private const int MaxNameLength = 255;
     private const int MaxRelationshipLength = 100;
 
+    // RFC 5321's own limit on a full email address, and the ceiling every
+    // other free-text field here already has — TASK-032: a format check
+    // alone does not stop an unbounded string, since the regex has no upper
+    // bound on repetition.
+    private const int MaxEmailLength = 254;
+
     [HttpPost]
     [ProducesResponseType<TrustedContactResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -214,6 +220,11 @@ public partial class TrustedContactsController(
         if (string.IsNullOrEmpty(trimmed))
         {
             return null;
+        }
+
+        if (trimmed.Length > MaxEmailLength)
+        {
+            throw new ValidationException($"email must be {MaxEmailLength} characters or fewer.");
         }
 
         return EmailPattern().IsMatch(trimmed)

@@ -35,6 +35,13 @@
     <Compile Include="..\WardlineAI.Maui\Services\Diary\DiaryLabels.cs" Link="Services\Diary\DiaryLabels.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Diary\DiaryService.cs" Link="Services\Diary\DiaryService.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Diary\IDiaryDraftStore.cs" Link="Services\Diary\IDiaryDraftStore.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Education\EducationContentTypes.cs" Link="Services\Education\EducationContentTypes.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Education\EducationItem.cs" Link="Services\Education\EducationItem.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Education\EducationLabels.cs" Link="Services\Education\EducationLabels.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Education\EducationQuizFlow.cs" Link="Services\Education\EducationQuizFlow.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Education\EducationQuizQuestion.cs" Link="Services\Education\EducationQuizQuestion.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Education\EducationSelection.cs" Link="Services\Education\EducationSelection.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Education\EducationService.cs" Link="Services\Education\EducationService.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Gamification\UserPoints.cs" Link="Services\Gamification\UserPoints.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Gamification\BadgeAward.cs" Link="Services\Gamification\BadgeAward.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Gamification\GamificationService.cs" Link="Services\Gamification\GamificationService.cs" />

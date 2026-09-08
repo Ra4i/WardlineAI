@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using WardlineAI.Api.Authentication;
 using WardlineAI.Api.Data;
@@ -17,9 +18,13 @@ namespace WardlineAI.Api.Controllers.Safety;
 // known. SosNotificationQueue is what makes that true: enqueueing costs a
 // channel write, and SosNotificationWorker does the actual sending — with
 // its bounded retries and provider calls — afterwards, in the background.
+// The "sos" rate-limit policy — see ServiceCollectionExtensions.AddWardlineRateLimiting
+// for its tuning — replaces the general per-token default here specifically
+// so it can be generous enough that a real crisis never trips it.
 [ApiController]
 [Route("sos-events")]
 [Authorize(AuthorizationPolicies.AnonymousSession)]
+[EnableRateLimiting("sos")]
 public class SosEventsController(
     WardlineDbContext database,
     ICurrentUser currentUser,

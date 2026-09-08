@@ -139,6 +139,22 @@ public class TrustedContactsEndpointTests(PostgresFixture fixture)
         await AssertBadRequestShapeAsync(response);
     }
 
+    // TASK-032: a format check alone does not bound length — a regex with no
+    // upper limit on repetition still matches a string of any size.
+    [Fact]
+    public async Task An_overly_long_email_is_rejected()
+    {
+        using var factory = CreateFactory();
+        var client = await CreateSignedInClientAsync(factory);
+
+        var overlong = new string('a', 250) + "@example.com";
+
+        var response = await client.PostAsJsonAsync(
+            "/trusted-contacts", new { name = "A", phoneNumber = "555-0100", email = overlong });
+
+        await AssertBadRequestShapeAsync(response);
+    }
+
     [Fact]
     public async Task A_partial_update_leaves_other_fields_alone()
     {

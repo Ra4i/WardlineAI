@@ -5,10 +5,11 @@ namespace WardlineAI.Api.Tests;
 
 public class AesGcmEncryptionServiceTests
 {
-    private static AesGcmEncryptionService CreateService(string? base64Key = null) =>
+    private static AesGcmEncryptionService CreateService(string? base64Key = null, int keyVersion = 1) =>
         new(Options.Create(new EncryptionOptions
         {
             Key = base64Key ?? Convert.ToBase64String("a-32-byte-test-key-for-aes-256!!"u8.ToArray()),
+            KeyVersion = keyVersion,
         }));
 
     [Fact]
@@ -57,8 +58,53 @@ public class AesGcmEncryptionServiceTests
 
         ciphertext[^1] ^= 0xFF;
 
-        Assert.Throws<System.Security.Cryptography.AuthenticationTagMismatchException>(
-            () => service.Decrypt(ciphertext));
+        // One catchable type regardless of which underlying reason caused
+        // it — see DecryptionException. GCM's own authentication is what
+        // actually detects the tamper here.
+        var exception = Assert.Throws<DecryptionException>(() => service.Decrypt(ciphertext));
+        Assert.IsType<System.Security.Cryptography.AuthenticationTagMismatchException>(exception.InnerException);
+    }
+
+    [Fact]
+    public void A_ciphertext_too_short_to_contain_a_header_fails_to_decrypt()
+    {
+        var service = CreateService();
+
+        Assert.Throws<DecryptionException>(() => service.Decrypt([1, 2, 3]));
+    }
+
+    // TASK-030's version-tagging groundwork: every ciphertext carries the key
+    // version that produced it, so a deployment that has moved on to a new
+    // key can tell a row from before rotation apart from one written after —
+    // and, until an actual rotation job exists to hold both keys, cannot
+    // accidentally decrypt one with the other's key.
+    [Fact]
+    public void Every_ciphertext_is_stamped_with_the_configured_key_version()
+    {
+        var service = CreateService(keyVersion: 3);
+
+        var ciphertext = service.Encrypt("some value");
+
+        Assert.Equal(3, ciphertext[0]);
+    }
+
+    [Fact]
+    public void A_ciphertext_stamped_with_a_different_key_version_fails_to_decrypt_with_a_specific_error()
+    {
+        var key = Convert.ToBase64String("a-32-byte-test-key-for-aes-256!!"u8.ToArray());
+        var writer = CreateService(key, keyVersion: 2);
+        var reader = CreateService(key, keyVersion: 1);
+
+        var ciphertext = writer.Encrypt("written under version 2");
+
+        var exception = Assert.Throws<DecryptionException>(() => reader.Decrypt(ciphertext));
+        Assert.Contains("2", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("1", exception.Message, StringComparison.Ordinal);
+
+        // Not the plaintext being decrypted by the wrong key and coming out
+        // as garbage — a version mismatch is caught before AES-GCM ever
+        // runs, so a rotation-groundwork bug cannot masquerade as tampering.
+        Assert.Null(exception.InnerException);
     }
 
     [Fact]

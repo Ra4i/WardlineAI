@@ -7,6 +7,8 @@ public static class ErrorCodes
     public const string NotFound = "not_found";
     public const string Unauthorized = "unauthorized";
     public const string Forbidden = "forbidden";
+    public const string PayloadTooLarge = "payload_too_large";
+    public const string RateLimited = "rate_limited";
     public const string Internal = "internal_error";
 
     public static string ForStatusCode(int statusCode) => statusCode switch
@@ -15,6 +17,8 @@ public static class ErrorCodes
         StatusCodes.Status401Unauthorized => Unauthorized,
         StatusCodes.Status403Forbidden => Forbidden,
         StatusCodes.Status404NotFound => NotFound,
+        StatusCodes.Status413PayloadTooLarge => PayloadTooLarge,
+        StatusCodes.Status429TooManyRequests => RateLimited,
         >= 500 => Internal,
         _ => "error",
     };

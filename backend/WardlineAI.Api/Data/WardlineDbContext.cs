@@ -19,6 +19,8 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
     public DbSet<Badge> Badges => Set<Badge>();
     public DbSet<UserBadge> UserBadges => Set<UserBadge>();
     public DbSet<UserPoints> UserPoints => Set<UserPoints>();
+    public DbSet<ChallengeTemplate> ChallengeTemplates => Set<ChallengeTemplate>();
+    public DbSet<DailyChallengeAssignment> DailyChallengeAssignments => Set<DailyChallengeAssignment>();
     public DbSet<SosEvent> SosEvents => Set<SosEvent>();
     public DbSet<TrustedContact> TrustedContacts => Set<TrustedContact>();
     public DbSet<SafeModeStatus> SafeModeStatuses => Set<SafeModeStatus>();
@@ -420,6 +422,58 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<ChallengeTemplate>(entity =>
+        {
+            entity.ToTable("challenge_templates", table => table.HasCheckConstraint(
+                "ck_challenge_templates_completion_event",
+                $"completion_event IN ('{string.Join("', '", ChallengeEventTypes.All)}')"));
+
+            entity.HasIndex(e => e.Code).IsUnique();
+            entity.Property(e => e.Code).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.Title).HasMaxLength(255).IsRequired();
+
+            entity.Property(e => e.CompletionEvent)
+                .HasColumnName("completion_event")
+                .HasMaxLength(32)
+                .HasConversion(
+                    eventType => ChallengeEventTypes.ToWire(eventType),
+                    value => ChallengeEventTypes.Parse(value));
+
+            entity.Property(e => e.RequiredCount).HasDefaultValue(1);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
+        });
+
+        modelBuilder.Entity<DailyChallengeAssignment>(entity =>
+        {
+            entity.ToTable("daily_challenge_assignments");
+            entity.Property(e => e.Progress).HasDefaultValue(0);
+            entity.Property(e => e.IsCompleted).HasDefaultValue(false);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
+
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.ChallengeTemplate)
+                .WithMany(t => t.Assignments)
+                .HasForeignKey(e => e.ChallengeTemplateId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // A template assigned to a user at most once per day — what makes
+            // both the nightly sweep and the on-demand fallback safe to run
+            // twice for the same day: the second attempt's insert is refused
+            // rather than doubling the card.
+            entity.HasIndex(e => new { e.UserId, e.AssignedDate, e.ChallengeTemplateId }).IsUnique();
+
+            // How the day's read finds a user's rows, and how assignment finds
+            // yesterday's to avoid repeating them.
+            entity.HasIndex(e => new { e.UserId, e.AssignedDate });
+        });
+
         modelBuilder.Entity<SosEvent>(entity =>
         {
             entity.ToTable("sos_events");
@@ -525,12 +579,42 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
 
         modelBuilder.Entity<EducationalContent>(entity =>
         {
-            entity.ToTable("educational_content");
+            entity.ToTable("educational_content", table => table.HasCheckConstraint(
+                "ck_educational_content_content_type",
+                $"content_type IN ('{string.Join("', '", EducationalContentTypes.All)}')"));
+
             entity.HasIndex(e => e.Slug).IsUnique();
             entity.Property(e => e.Title).HasMaxLength(255).IsRequired();
             entity.Property(e => e.Slug).HasMaxLength(255);
+
+            entity.Property(e => e.ContentType)
+                .HasColumnName("content_type")
+                .HasMaxLength(32)
+                .IsRequired()
+                .HasConversion(
+                    type => EducationalContentTypes.ToWire(type),
+                    value => EducationalContentTypes.Parse(value));
+
             entity.Property(e => e.Body).HasColumnType("jsonb").IsRequired();
-            entity.Property(e => e.TargetModes).HasColumnType("jsonb");
+
+            // The same jsonb-with-a-comparer arrangement as journal_entries'
+            // tags and risk_assessment_questions' options: without the
+            // comparer EF would compare the list by reference and never
+            // notice a change.
+            entity.Property(e => e.TargetModes)
+                .HasColumnType("jsonb")
+                .HasDefaultValueSql("'[]'::jsonb")
+                .HasConversion(
+                    modes => EducationalContentTargetModes.ToJson(modes),
+                    json => EducationalContentTargetModes.FromJson(json),
+                    new ValueComparer<IReadOnlyList<string>>(
+                        (left, right) =>
+                            EducationalContentTargetModes.ToJson(left!)
+                            == EducationalContentTargetModes.ToJson(right!),
+                        modes => EducationalContentTargetModes.ToJson(modes).GetHashCode(),
+                        modes => EducationalContentTargetModes.FromJson(
+                            EducationalContentTargetModes.ToJson(modes))));
+
             entity.Property(e => e.Category).HasMaxLength(100);
             entity.Property(e => e.IsPublished).HasDefaultValue(true);
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");

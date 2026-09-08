@@ -20,6 +20,11 @@ public static class SettingsLabels
     public const string SafeMode = "Стартирай в безопасен режим";
     public const string AppLock = "Заключване на приложението";
 
+    // Not one of the five fields above — a link to its own screen, placed
+    // after them rather than among them, so it does not disturb the field
+    // order the spec pins (see SettingsScreenTests).
+    public const string Privacy = "Поверителност и данни";
+
     // What a failure says, and the button that does something about it.
     //
     // Each names what did not happen rather than what went wrong: "could not

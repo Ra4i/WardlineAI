@@ -118,6 +118,146 @@ public static class SeedData
                 UpdatedAt = SeededAt,
             });
 
+        // The daily-challenge library — TASK-027. Five templates over two
+        // event types is enough that a day's pick of up to three can always
+        // avoid repeating at least some of yesterday's — see ChallengeSelection.
+        modelBuilder.Entity<ChallengeTemplate>().HasData(
+            new ChallengeTemplate
+            {
+                Id = Guid.Parse("5a6b7c8d-2e3f-4a5b-9c8d-1e2f3a4b5c01"),
+                Code = "log_mood_today",
+                Title = "Отбележи настроението си днес",
+                Description = "Направи един запис в дневника днес.",
+                CompletionEvent = ChallengeEventType.DiaryEntryLogged,
+                RequiredCount = 1,
+                IsActive = true,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            },
+            new ChallengeTemplate
+            {
+                Id = Guid.Parse("5a6b7c8d-2e3f-4a5b-9c8d-1e2f3a4b5c02"),
+                Code = "complete_one_task_today",
+                Title = "Направи една малка стъпка",
+                Description = "Отметни поне една задача от плана си днес.",
+                CompletionEvent = ChallengeEventType.ActionPlanTaskCompleted,
+                RequiredCount = 1,
+                IsActive = true,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            },
+            new ChallengeTemplate
+            {
+                Id = Guid.Parse("5a6b7c8d-2e3f-4a5b-9c8d-1e2f3a4b5c03"),
+                Code = "complete_two_tasks_today",
+                Title = "Завърши 2 стъпки от плана",
+                Description = "Отметни две задачи от плана си днес.",
+                CompletionEvent = ChallengeEventType.ActionPlanTaskCompleted,
+                RequiredCount = 2,
+                IsActive = true,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            },
+            new ChallengeTemplate
+            {
+                Id = Guid.Parse("5a6b7c8d-2e3f-4a5b-9c8d-1e2f3a4b5c04"),
+                Code = "reflect_in_diary",
+                Title = "Отдели момент за размисъл",
+                Description = "Запиши какво ти помогна днес в дневника.",
+                CompletionEvent = ChallengeEventType.DiaryEntryLogged,
+                RequiredCount = 1,
+                IsActive = true,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            },
+            new ChallengeTemplate
+            {
+                Id = Guid.Parse("5a6b7c8d-2e3f-4a5b-9c8d-1e2f3a4b5c05"),
+                Code = "check_in_twice",
+                Title = "Провери се сутрин и вечер",
+                Description = "Направи два записа в дневника днес.",
+                CompletionEvent = ChallengeEventType.DiaryEntryLogged,
+                RequiredCount = 2,
+                IsActive = true,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            });
+
+        // The starting content library — TASK-029. One row per content type,
+        // spread across modes so mode-filtering has something real to prove:
+        // some rows target one mode, one targets two, and the quiz targets
+        // none — an empty TargetModes list means unrestricted, so it must
+        // show up for every mode.
+        modelBuilder.Entity<EducationalContent>().HasData(
+            new EducationalContent
+            {
+                Id = Guid.Parse("6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d01"),
+                Title = "Какво е тригер?",
+                Slug = "kakvo-e-triger",
+                ContentType = EducationalContentType.Video,
+                Body = """{"url":"https://example.org/videos/triggers.mp4","durationSeconds":180}""",
+                TargetModes = ["problem"],
+                Category = "Основи",
+                IsPublished = true,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            },
+            new EducationalContent
+            {
+                Id = Guid.Parse("6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d02"),
+                Title = "Един труден ден",
+                Slug = "edin-truden-den",
+                ContentType = EducationalContentType.Story,
+                Body = """{"paragraphs":["Денят започна спокойно.","После нещо го провокира.","Той спря и потърси помощ, вместо да продължи по стария начин."]}""",
+                TargetModes = ["problem"],
+                Category = "Възстановяване",
+                IsPublished = true,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            },
+            new EducationalContent
+            {
+                Id = Guid.Parse("6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d03"),
+                Title = "Как да реагираш в криза",
+                Slug = "kak-da-reagirash-v-kriza",
+                ContentType = EducationalContentType.Simulation,
+                Body = """{"steps":[{"prompt":"Забелязваш признаци на криза. Какво правиш първо?","choices":["Питаш спокойно как е","Веднага звъниш на всички"]},{"prompt":"Той не иска да говори. Какво следва?","choices":["Оставяш пространство и оставаш наблизо","Настояваш веднага"]}]}""",
+                TargetModes = ["problem", "parent"],
+                Category = "Практика",
+                IsPublished = true,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            },
+            new EducationalContent
+            {
+                Id = Guid.Parse("6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d04"),
+                Title = "Провери знанията си",
+                Slug = "proveri-znaniyata-si",
+                ContentType = EducationalContentType.Quiz,
+                Body = """{"questions":[{"prompt":"Кое е първата стъпка при криза?","options":["Изслушване","Игнориране"],"correctIndex":0}]}""",
+
+                // Unrestricted: a basics quiz applies regardless of which
+                // mode is asking.
+                TargetModes = [],
+                Category = "Основи",
+                IsPublished = true,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            },
+            new EducationalContent
+            {
+                Id = Guid.Parse("6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d05"),
+                Title = "Не съм сам(а) в това",
+                Slug = "ne-sym-sam-v-tova",
+                ContentType = EducationalContentType.Testimonial,
+                Body = """{"quote":"Пътят не беше лесен, но не бях сам(а) в него.","author":"Анонимен родител"}""",
+                TargetModes = ["parent", "friend"],
+                Category = "Истории",
+                IsPublished = true,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            });
+
         // The risk questionnaire's starting bank: two questions for each of the
         // six dimensions the product spec names. Seeded through the migration so
         // a fresh database has a working questionnaire, and editable afterwards

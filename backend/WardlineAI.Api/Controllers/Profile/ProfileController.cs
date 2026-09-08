@@ -41,6 +41,40 @@ public class ProfileController(WardlineDbContext database, ICurrentUser currentU
         return Ok(Describe(user));
     }
 
+    // What "deleted" means here, stated once: retained, not purged. The row
+    // stays — every child table is FK-restricted against hard deletes, see
+    // WardlineDbContext's recurring "soft-deleted, never hard-deleted"
+    // comment — but nothing about the account is reachable again. This sets
+    // the one column that makes that true; AddWardlineAuthentication's
+    // OnTokenValidated is what actually enforces it, on every request,
+    // including whatever token this very request used to get here.
+    //
+    // Idempotent: a second call — a retry after a dropped connection, or a
+    // race between two requests racing to delete the same still-valid
+    // token — finds DeletedAt already set and simply confirms rather than
+    // erroring. An invalid or expired token never reaches this action at
+    // all; the [Authorize] above already answered that with 401.
+    [HttpDelete]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> Delete(CancellationToken cancellationToken)
+    {
+        var user = await LoadAsync(cancellationToken);
+
+        if (user.DeletedAt is null)
+        {
+            var now = DateTimeOffset.UtcNow;
+
+            user.DeletedAt = now;
+            user.IsActive = false;
+            user.UpdatedAt = now;
+
+            await database.SaveChangesAsync(cancellationToken);
+        }
+
+        return NoContent();
+    }
+
     private async Task<User> LoadAsync(CancellationToken cancellationToken)
     {
         var userId = currentUser.RequireUserId();

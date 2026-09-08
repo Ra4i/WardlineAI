@@ -116,6 +116,21 @@ public class DiaryEntriesEndpointTests(PostgresFixture fixture)
         Assert.Equal(craving, (await CreateAsync(client, Plain(craving: craving))).Craving);
     }
 
+    // TASK-032: every other free-text field here has a length ceiling
+    // (tags, the client entry id); Note was the one that did not.
+    [Fact]
+    public async Task An_overly_long_note_is_refused()
+    {
+        var client = await SignedInAsync();
+
+        var response = await client.PostAsJsonAsync(
+            "/diary-entries",
+            new { mood = 3, craving = 3, usedToday = false, note = new string('a', 10_001) });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Empty((await ListAsync(client)).Entries);
+    }
+
     [Fact]
     public async Task An_unknown_field_is_rejected_rather_than_silently_dropped()
     {
