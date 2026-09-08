@@ -58,6 +58,26 @@ public static class SeedData
                 IsActive = true,
                 CreatedAt = SeededAt,
                 UpdatedAt = SeededAt,
+            },
+            // 112 is the verified pan-European emergency number and Bulgaria's
+            // own national one — it is also what the chat flow's own crisis
+            // nodes already tell a user to call (see
+            // ai-service/app/data/psychologist_flow.json and parent_flow.json),
+            // so this entry makes the crisis-resources screen actually carry
+            // the number this app's own copy promises. TODO: a Bulgaria-specific
+            // addiction/mental-health helpline (name and number) belongs here
+            // too, but none is sourced from an authoritative reference in this
+            // codebase or its docs — do not fill this in with a guessed number.
+            new CrisisResource
+            {
+                Id = Guid.Parse("2f1a6b1e-0d1f-4c9a-9a3e-1b1f0c5d7a05"),
+                Name = "112 — Единен европейски номер за спешни повиквания",
+                Description = "Безплатен, денонощен номер за спешна помощ в България и навсякъде в ЕС.",
+                PhoneNumber = "112",
+                Region = "BG",
+                IsActive = true,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
             });
 
         // Names and descriptions are in Bulgarian like the rest of the app's

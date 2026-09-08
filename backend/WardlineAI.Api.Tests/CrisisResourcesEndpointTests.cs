@@ -26,6 +26,28 @@ public class CrisisResourcesEndpointTests(PostgresFixture fixture)
         Assert.NotEmpty(resources!);
     }
 
+    // Crisis resources are not mode-scoped — CrisisResourcesController applies
+    // no mode filter, only IsActive — so every signed-in caller sees the same
+    // list regardless of Problem/Parent/Friend mode. The chat flow's own
+    // crisis nodes (ai-service/app/data/psychologist_flow.json,
+    // parent_flow.json) tell a user in immediate danger to call 112; this is
+    // the test that the structured resource list this screen actually renders
+    // carries that same number, not just US/UK/GLOBAL ones a Bulgarian user
+    // cannot use.
+    [Fact]
+    public async Task A_bulgarian_112_entry_is_present_for_every_caller()
+    {
+        using var factory = CreateFactory();
+        var client = await CreateSignedInClientAsync(factory);
+
+        var resources = await client.GetFromJsonAsync<List<CrisisResourceResponse>>("/crisis-resources");
+
+        Assert.NotNull(resources);
+        var bulgaria = Assert.Single(resources, resource => resource.Region == "BG");
+
+        Assert.Equal("112", bulgaria.PhoneNumber);
+    }
+
     [Fact]
     public async Task Only_active_resources_are_returned()
     {

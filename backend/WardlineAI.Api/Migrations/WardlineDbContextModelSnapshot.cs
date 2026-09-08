@@ -1426,6 +1426,17 @@ namespace WardlineAI.Api.Migrations
                             Region = "GLOBAL",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Url = "https://www.iasp.info/resources/Crisis_Centres/"
+                        },
+                        new
+                        {
+                            Id = new Guid("2f1a6b1e-0d1f-4c9a-9a3e-1b1f0c5d7a05"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Безплатен, денонощен номер за спешна помощ в България и навсякъде в ЕС.",
+                            IsActive = true,
+                            Name = "112 — Единен европейски номер за спешни повиквания",
+                            PhoneNumber = "112",
+                            Region = "BG",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         });
                 });
 

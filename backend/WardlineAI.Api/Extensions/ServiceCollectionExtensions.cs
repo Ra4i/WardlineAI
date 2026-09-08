@@ -2,7 +2,6 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -15,12 +14,8 @@ using WardlineAI.Api.Data;
 using WardlineAI.Api.Errors;
 using WardlineAI.Api.Services.Chat;
 using WardlineAI.Api.Services.Diary;
-using WardlineAI.Api.Services.Encryption;
-using WardlineAI.Api.Services.Gamification;
-using WardlineAI.Api.Services.Notifications;
 using WardlineAI.Api.Services.Progress;
 using WardlineAI.Api.Services.RiskPrediction;
-using WardlineAI.Api.Services.Safety;
 
 namespace WardlineAI.Api.Extensions;
 
@@ -382,15 +377,18 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    // Safe Mode (TASK-023): the sweep that watches for inactivity, and the
-    // TASK-025 stub it alerts through. Same arrangement as the other nightly
-    // jobs — a scoped service holding the DbContext, a singleton
-    // BackgroundService opening its own scope per sweep — except this one
-    // polls every few minutes rather than once a night, since an inactivity
-    // breach is time sensitive in a way a plan adaptation is not.
+    // Safe Mode (TASK-023): the sweep that watches for inactivity, and
+    // SafeModeAlertService, which delivers through the same tracked SMS/email
+    // path AddWardlineSosNotifications registers below (order between the two
+    // calls does not matter — both are registered before the host builds).
+    // Same arrangement as the other nightly jobs otherwise — a scoped service
+    // holding the DbContext, a singleton BackgroundService opening its own
+    // scope per sweep — except this one polls every few minutes rather than
+    // once a night, since an inactivity breach is time sensitive in a way a
+    // plan adaptation is not.
     public static IServiceCollection AddWardlineSafety(this IServiceCollection services)
     {
-        services.AddSingleton<IAlertService, LoggingAlertService>();
+        services.AddScoped<IAlertService, SafeModeAlertService>();
 
         services.AddScoped<SafeModeInactivityService>();
         services.AddSingleton<SafeModeInactivityCheckJob>();

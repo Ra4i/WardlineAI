@@ -1,11 +1,10 @@
 namespace WardlineAI.Api.Services.Notifications;
 
-// TASK-025 STUB: push delivery — device tokens, providers, retry policy — is
-// entirely TASK-025's to build. This interface is the seam TASK-023's
-// inactivity sweep calls into so that work never has to exist for the sweep
-// itself to be finished, tested and correct: SafeModeInactivityService decides
-// *when* an alert is due and calls this exactly once per breach; what happens
-// after that call is somebody else's feature.
+// The seam TASK-023's inactivity sweep calls into, so SafeModeInactivityService
+// never has to know how an alert actually gets delivered — only *when* one is
+// due. It calls this exactly once per breach; what happens after that call is
+// SafeModeAlertService's job (see that class), which routes it through the
+// same tracked SMS/email path SOS notifications use.
 public interface IAlertService
 {
     // The one alert TASK-023 needs: a user's Safe Mode session has gone quiet
