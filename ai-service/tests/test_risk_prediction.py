@@ -68,9 +68,7 @@ def test_rich_chat_and_tasks_do_not_offset_a_thin_diary():
 # carry a "конфликт" (conflict) trigger must yield both a weekday prediction
 # and a trigger-correlation prediction, end to end through the pure function.
 def test_a_known_cross_signal_pattern_yields_matching_predictions():
-    diary = [
-        _diary(day, 8, "конфликт") if _is_friday(day) else _diary(day, 2) for day in range(21)
-    ]
+    diary = [_diary(day, 8, "конфликт") if _is_friday(day) else _diary(day, 2) for day in range(21)]
 
     result = predict_risk(diary=diary)
 
@@ -170,13 +168,10 @@ def test_predictions_are_ranked_strongest_first_and_capped():
         for day in range(28)
     ]
     chat = [
-        _chat(day, "умора")
-        for day in range(28)
-        if (START + timedelta(days=day)).weekday() == 1
+        _chat(day, "умора") for day in range(28) if (START + timedelta(days=day)).weekday() == 1
     ]
     tasks = [
-        _task(day, completed=(START + timedelta(days=day)).weekday() != 2)
-        for day in range(28)
+        _task(day, completed=(START + timedelta(days=day)).weekday() != 2) for day in range(28)
     ]
 
     result = predict_risk(diary=diary, chat=chat, tasks=tasks)
@@ -192,9 +187,7 @@ def test_predictions_are_ranked_strongest_first_and_capped():
 
 
 def test_every_prediction_has_the_shape_the_backend_stores():
-    diary = [
-        _diary(day, 8, "конфликт") if _is_friday(day) else _diary(day, 2) for day in range(21)
-    ]
+    diary = [_diary(day, 8, "конфликт") if _is_friday(day) else _diary(day, 2) for day in range(21)]
 
     for prediction in predict_risk(diary=diary).predictions:
         as_dict = prediction.as_dict()
@@ -207,9 +200,7 @@ def test_every_prediction_has_the_shape_the_backend_stores():
 
 # Stateless: two calls with the same three windows get the same answer.
 def test_the_function_is_deterministic():
-    diary = [
-        _diary(day, 8, "конфликт") if _is_friday(day) else _diary(day, 2) for day in range(21)
-    ]
+    diary = [_diary(day, 8, "конфликт") if _is_friday(day) else _diary(day, 2) for day in range(21)]
 
     first = predict_risk(diary=diary).as_dict()
     second = predict_risk(diary=diary).as_dict()

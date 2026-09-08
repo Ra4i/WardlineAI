@@ -51,4 +51,10 @@ public class User
     public ICollection<SosEvent> SosEvents { get; set; } = [];
     public ICollection<TrustedContact> TrustedContacts { get; set; } = [];
     public UserPoints? UserPoints { get; set; }
+
+    // Safe Mode (TASK-023). One status row and one cached location per user —
+    // both are current state, not history, the same reasoning as
+    // DiaryInsights and RiskPredictions above.
+    public SafeModeStatus? SafeModeStatus { get; set; }
+    public SafeModeLocation? SafeModeLocation { get; set; }
 }

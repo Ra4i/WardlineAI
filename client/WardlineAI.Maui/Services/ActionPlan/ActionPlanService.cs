@@ -51,4 +51,21 @@ public sealed class ActionPlanService(WardlineApiClient api)
             // and the caller turns this into a retry rather than a blank list.
             : throw new InvalidOperationException("The API returned a plan with no tasks.");
     }
+
+    // Ticks a task off, and takes it back. Idempotent on the server, so a
+    // double tap or a retry after a dropped connection is harmless here too.
+    public async Task<ActionPlanTask> CompleteAsync(string taskId, CancellationToken cancellationToken = default) =>
+        await PatchAsync($"/action-plan-tasks/{taskId}/complete", cancellationToken);
+
+    public async Task<ActionPlanTask> UncompleteAsync(string taskId, CancellationToken cancellationToken = default) =>
+        await PatchAsync($"/action-plan-tasks/{taskId}/uncomplete", cancellationToken);
+
+    private async Task<ActionPlanTask> PatchAsync(string route, CancellationToken cancellationToken)
+    {
+        using var response = await api.Http.PatchAsync(route, content: null, cancellationToken);
+
+        response.EnsureSuccessStatusCode();
+
+        return (await response.Content.ReadFromJsonAsync<ActionPlanTask>(cancellationToken))!;
+    }
 }

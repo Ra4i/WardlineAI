@@ -5,4 +5,12 @@
          an HTTPS endpoint - see ApiOptions.DefaultBaseAddress. -->
     <application android:allowBackup="true" android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round" android:supportsRtl="true" android:usesCleartextTraffic="true"></application>
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Safe Mode (TASK-023): without these, Permissions.CheckStatusAsync
+         for LocationWhenInUse throws PermissionException instead of
+         returning Denied, which crashes the app the instant Safe Mode is
+         turned on rather than showing the "needs permission" explanation
+         the feature is supposed to give. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 </manifest>

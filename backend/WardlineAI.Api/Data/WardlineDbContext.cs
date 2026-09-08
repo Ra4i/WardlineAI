@@ -21,6 +21,9 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
     public DbSet<UserPoints> UserPoints => Set<UserPoints>();
     public DbSet<SosEvent> SosEvents => Set<SosEvent>();
     public DbSet<TrustedContact> TrustedContacts => Set<TrustedContact>();
+    public DbSet<SafeModeStatus> SafeModeStatuses => Set<SafeModeStatus>();
+    public DbSet<SafeModeContact> SafeModeContacts => Set<SafeModeContact>();
+    public DbSet<SafeModeLocation> SafeModeLocations => Set<SafeModeLocation>();
     public DbSet<CrisisResource> CrisisResources => Set<CrisisResource>();
     public DbSet<EducationalContent> EducationalContent => Set<EducationalContent>();
 
@@ -422,6 +425,8 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
             entity.ToTable("sos_events");
             entity.Property(e => e.Status).HasMaxLength(20).IsRequired();
             entity.Property(e => e.TriggeredAt).HasDefaultValueSql("now()");
+            entity.Property(e => e.NotificationStatus).HasMaxLength(20);
+            entity.Property(e => e.NotificationAttempts).HasDefaultValue(0);
 
             entity.HasOne(e => e.User)
                 .WithMany(u => u.SosEvents)
@@ -444,6 +449,64 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
                 .WithMany(u => u.TrustedContacts)
                 .HasForeignKey(e => e.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<SafeModeStatus>(entity =>
+        {
+            entity.ToTable("safe_mode_statuses");
+            entity.Property(e => e.IsActive).HasDefaultValue(false);
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
+
+            entity.HasOne(e => e.User)
+                .WithOne(u => u.SafeModeStatus)
+                .HasForeignKey<SafeModeStatus>(e => e.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // One row per user, the same arrangement as diary_insights and
+            // risk_predictions.
+            entity.HasIndex(e => e.UserId).IsUnique();
+
+            // How the inactivity sweep finds a breach without scanning every
+            // row: only active statuses, ordered by how overdue they are.
+            entity.HasIndex(e => new { e.IsActive, e.LastActivityAt });
+        });
+
+        modelBuilder.Entity<SafeModeContact>(entity =>
+        {
+            entity.ToTable("safe_mode_contacts");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+
+            entity.HasOne(e => e.SafeModeStatus)
+                .WithMany(s => s.DesignatedContacts)
+                .HasForeignKey(e => e.SafeModeStatusId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // The half of TASK-022's "cascade or null explicitly" rule that
+            // lives here: removing a trusted contact removes its Safe Mode
+            // designation with it, rather than leaving a row that names a
+            // contact which no longer exists.
+            entity.HasOne(e => e.TrustedContact)
+                .WithMany()
+                .HasForeignKey(e => e.TrustedContactId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // A contact can be designated for a Safe Mode status at most once.
+            entity.HasIndex(e => new { e.SafeModeStatusId, e.TrustedContactId }).IsUnique();
+        });
+
+        modelBuilder.Entity<SafeModeLocation>(entity =>
+        {
+            entity.ToTable("safe_mode_locations");
+            entity.Property(e => e.RecordedAt).HasDefaultValueSql("now()");
+
+            entity.HasOne(e => e.User)
+                .WithOne(u => u.SafeModeLocation)
+                .HasForeignKey<SafeModeLocation>(e => e.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // One cached point per user — see SafeModeLocation for why there is
+            // never a second row to index for a history query.
+            entity.HasIndex(e => e.UserId).IsUnique();
         });
 
         // Standalone reference tables: no foreign keys.

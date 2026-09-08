@@ -1,6 +1,7 @@
 namespace WardlineAI.Maui.Services.Dashboard;
 
 using WardlineAI.Maui.Services.Chat;
+using WardlineAI.Maui.Services.Gamification;
 using WardlineAI.Maui.Services.Progress;
 using ActionPlanModel = WardlineAI.Maui.Services.ActionPlan.ActionPlan;
 using RiskPredictionsModel = WardlineAI.Maui.Services.RiskPrediction.RiskPredictions;
@@ -40,6 +41,12 @@ public sealed class DashboardPresenter
     private readonly DashboardCard _riskPrediction =
         new("Прогноза за риск", "Виж дневника", AppRoutes.Tab(AppMode.Problem, Screen.Diary));
 
+    // Fed by GET /gamification/badges now that TASK-026 exists. Problem mode
+    // only, like the others above: points and badges are earned through the
+    // diary, tasks and questionnaire that only this mode's dashboard offers.
+    private readonly DashboardCard _latestBadge =
+        new("Последна значка", "Виж постиженията", AppRoutes.Tab(AppMode.Problem, Screen.Gamification));
+
     public DashboardPresenter(AppMode mode)
     {
         Mode = mode;
@@ -48,13 +55,14 @@ public sealed class DashboardPresenter
         // of it: it sits first on the parent and friend dashboards but eighth
         // on the problem one, so its position is the mode's decision like every
         // other card's.
-        Cards = CardsFor(mode, _profile, _nextStep, _streak, _riskPrediction);
+        Cards = CardsFor(mode, _profile, _nextStep, _streak, _riskPrediction, _latestBadge);
 
         // Null on a dashboard that has no plan card, which is how the page
         // knows not to fetch a plan it has nowhere to put.
         NextStep = Cards.Contains(_nextStep) ? _nextStep : null;
         Streak = Cards.Contains(_streak) ? _streak : null;
         RiskPrediction = Cards.Contains(_riskPrediction) ? _riskPrediction : null;
+        LatestBadge = Cards.Contains(_latestBadge) ? _latestBadge : null;
     }
 
     public AppMode Mode { get; }
@@ -70,12 +78,16 @@ public sealed class DashboardPresenter
     // The risk-prediction card, or null where this mode has none.
     public DashboardCard? RiskPrediction { get; }
 
+    // The badge card, or null where this mode has none.
+    public DashboardCard? LatestBadge { get; }
+
     public void Loading()
     {
         _profile.Loading();
         NextStep?.Loading();
         Streak?.Loading();
         RiskPrediction?.Loading();
+        LatestBadge?.Loading();
     }
 
     // The next thing the user has not ticked off, or nothing to show.
@@ -158,6 +170,30 @@ public sealed class DashboardPresenter
     // for: if the two ever disagree, the card shows what is actually stored.
     public void Show(AppMode stored) => _profile.Show(ModeLabels.For(stored));
 
+    // The most recently awarded badge, from GET /gamification/badges — that
+    // endpoint's own ordering, so the first element is always the newest.
+    //
+    // No badges yet is an ordinary state for any account that has not
+    // completed a task, a diary entry or the questionnaire — the same
+    // "nothing to show yet" every other card on this dashboard reports for a
+    // fresh account, not a feature that is missing.
+    public void ShowLatestBadge(IReadOnlyList<BadgeAward> badges)
+    {
+        if (LatestBadge is null)
+        {
+            return;
+        }
+
+        if (badges.Count == 0)
+        {
+            LatestBadge.Empty();
+
+            return;
+        }
+
+        LatestBadge.Show(badges[0].Name);
+    }
+
     // Only the profile card fails. The quick links need no backend, and
     // disabling them would take the problem dashboard's route to SOS down with
     // the network — see DashboardCard.Link.
@@ -171,6 +207,7 @@ public sealed class DashboardPresenter
         NextStep?.Empty();
         Streak?.Empty();
         RiskPrediction?.Empty();
+        LatestBadge?.Empty();
     }
 
     // The order here is the order on screen, top to bottom.
@@ -179,7 +216,8 @@ public sealed class DashboardPresenter
         DashboardCard profile,
         DashboardCard nextStep,
         DashboardCard streak,
-        DashboardCard riskPrediction) => mode switch
+        DashboardCard riskPrediction,
+        DashboardCard latestBadge) => mode switch
     {
         // Opens with the two things someone in trouble is most likely to have
         // come for — someone to talk to, and whether they are keeping their
@@ -205,9 +243,8 @@ public sealed class DashboardPresenter
             // Real data: ShowNextStep fills this from GET /action-plans/current.
             nextStep,
 
-            // Fed by GET /gamification/badges once TASK-026 builds it.
-            new DashboardCard("Последна значка", "Виж постиженията", AppRoutes.Tab(AppMode.Problem, Screen.Gamification))
-                .Empty(),
+            // Real data: ShowLatestBadge fills this from GET /gamification/badges.
+            latestBadge,
 
             DashboardCard.Link(ScreenLabels.Education, Open, AppRoutes.Tab(AppMode.Problem, Screen.Education)),
             DashboardCard.Link(ScreenLabels.Diary, Open, AppRoutes.Tab(AppMode.Problem, Screen.Diary)),

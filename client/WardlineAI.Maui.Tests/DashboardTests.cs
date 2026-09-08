@@ -558,6 +558,79 @@ public class DashboardTests
         Assert.Same(presenter.RiskPrediction, RiskPredictionCard(presenter));
     }
 
+    // ---- The latest badge, from GET /gamification/badges --------------------
+
+    // TASK-026's own dashboard hook: the newest badge's name, shown plainly —
+    // this card never invents wording of its own.
+    [Fact]
+    public void The_latest_badge_card_shows_the_newest_badges_name()
+    {
+        var presenter = new DashboardPresenter(AppMode.Problem);
+
+        presenter.ShowLatestBadge(
+        [
+            new BadgeAward("seven_day_streak", "Week of Reflection", null, null, DateTimeOffset.UtcNow),
+            new BadgeAward("first_journal_entry", "First Steps", null, null, DateTimeOffset.UtcNow.AddDays(-1)),
+        ]);
+
+        var card = BadgeCard(presenter);
+
+        Assert.Equal(CardState.Loaded, card.State);
+        Assert.Equal("Week of Reflection", card.Value);
+    }
+
+    // No badges yet is an ordinary state for a fresh account, not a failure.
+    [Fact]
+    public void No_badges_yet_leaves_the_badge_card_empty()
+    {
+        var presenter = new DashboardPresenter(AppMode.Problem);
+
+        presenter.ShowLatestBadge([]);
+
+        Assert.Equal(CardState.Empty, BadgeCard(presenter).State);
+        Assert.Equal(DashboardCard.NoDataYet, BadgeCard(presenter).Value);
+    }
+
+    // What the page does when the badges call throws: the same empty state,
+    // never a stale badge name left on screen.
+    [Fact]
+    public void A_failed_load_leaves_the_badge_card_empty_rather_than_stale()
+    {
+        var presenter = new DashboardPresenter(AppMode.Problem);
+
+        presenter.ShowLatestBadge([new BadgeAward("reached_out", "Reached Out", null, null, DateTimeOffset.UtcNow)]);
+        Assert.Equal(CardState.Loaded, BadgeCard(presenter).State);
+
+        presenter.Failed();
+
+        Assert.Equal(DashboardCard.NoDataYet, BadgeCard(presenter).Value);
+    }
+
+    // Only the problem dashboard earns points and badges — parent and friend
+    // have no diary, tasks or questionnaire of their own to earn them from.
+    [Theory]
+    [InlineData(AppMode.Parent)]
+    [InlineData(AppMode.Friend)]
+    public void A_dashboard_without_a_badge_card_ignores_being_shown_one(AppMode mode)
+    {
+        var presenter = new DashboardPresenter(mode);
+
+        Assert.Null(presenter.LatestBadge);
+
+        presenter.ShowLatestBadge([new BadgeAward("reached_out", "Reached Out", null, null, DateTimeOffset.UtcNow)]);
+
+        Assert.DoesNotContain(presenter.Cards, card => card.Title == "Последна значка");
+    }
+
+    [Fact]
+    public void The_problem_dashboard_has_exactly_one_badge_card()
+    {
+        var presenter = new DashboardPresenter(AppMode.Problem);
+
+        Assert.NotNull(presenter.LatestBadge);
+        Assert.Same(presenter.LatestBadge, BadgeCard(presenter));
+    }
+
     // ---- Helpers ------------------------------------------------------------
 
     // The one card with a load state, wherever its mode places it.
@@ -572,6 +645,9 @@ public class DashboardTests
 
     private static DashboardCard RiskPredictionCard(DashboardPresenter presenter) =>
         presenter.Cards.Single(card => card.Title == "Прогноза за риск");
+
+    private static DashboardCard BadgeCard(DashboardPresenter presenter) =>
+        presenter.Cards.Single(card => card.Title == "Последна значка");
 
     private static ActionPlan PlanOf(params (string Title, bool Done)[] tasks) =>
         new(

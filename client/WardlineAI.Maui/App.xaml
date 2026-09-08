@@ -2,12 +2,14 @@
 <Application xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:services="clr-namespace:WardlineAI.Maui.Services"
+             xmlns:safety="clr-namespace:WardlineAI.Maui.Services.Safety"
              x:Class="WardlineAI.Maui.App">
     <Application.Resources>
         <ResourceDictionary>
             <Color x:Key="Primary">#512BD4</Color>
             <Color x:Key="White">White</Color>
             <Color x:Key="Sos">#C62828</Color>
+            <Color x:Key="SafeModeBanner">#2E7D32</Color>
 
             <!-- The SOS entry point.
 
@@ -24,6 +26,25 @@
             <ControlTemplate x:Key="SosOverlayTemplate">
                 <Grid>
                     <ContentPresenter />
+
+                    <!-- Safe Mode's status indicator (TASK-023): "clearly
+                         visible whenever on" from any screen, the same
+                         reasoning that puts the SOS button here rather than
+                         on each page. Bound to the one shared instance in
+                         SafeModeIndicator rather than to this page's own
+                         BindingContext, which the ControlTemplate does not
+                         otherwise touch. -->
+                    <Border BackgroundColor="{StaticResource SafeModeBanner}"
+                            IsVisible="{Binding Source={x:Static safety:SafeModeIndicator.Instance}, Path=IsActive}"
+                            HorizontalOptions="Fill"
+                            VerticalOptions="Start"
+                            Padding="16,10"
+                            InputTransparent="True">
+                        <Label Text="{x:Static services:ScreenLabels.SafeModeActive}"
+                               TextColor="{StaticResource White}"
+                               FontAttributes="Bold"
+                               HorizontalTextAlignment="Center" />
+                    </Border>
 
                     <Button Text="{x:Static services:ScreenLabels.Sos}"
                             Clicked="OnSosClicked"

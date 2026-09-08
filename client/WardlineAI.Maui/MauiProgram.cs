@@ -30,6 +30,19 @@ public static class MauiProgram
         builder.Services.AddSingleton<DiaryInsightsService>();
         builder.Services.AddSingleton<ProgressService>();
         builder.Services.AddSingleton<RiskPredictionService>();
+        builder.Services.AddSingleton<TrustedContactsService>();
+        builder.Services.AddSingleton<SafeModeService>();
+        builder.Services.AddSingleton<IConsentStore, DevicePreferencesConsentStore>();
+        builder.Services.AddSingleton<IGeolocationProvider, DeviceGeolocationProvider>();
+        builder.Services.AddSingleton<CrisisResourcesService>();
+        builder.Services.AddSingleton<SosEventsService>();
+        builder.Services.AddSingleton<GamificationService>();
+        builder.Services.AddSingleton<ISeenBadgesStore, DevicePreferencesSeenBadgesStore>();
+
+        // One timer for the app's lifetime, not one per page visit — Safe
+        // Mode keeps sending while the user is elsewhere in the app, the same
+        // reasoning ChatService's single hub connection follows.
+        builder.Services.AddSingleton<SafeModeLocationTimer>();
 
         // Singleton: one hub connection for the app's lifetime, not one per
         // message — see ChatService.

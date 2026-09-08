@@ -16,6 +16,11 @@ public static class ScreenLabels
     // Not a screen kind: SOS is the one entry point every screen carries.
     public const string Sos = "SOS";
 
+    // Not a screen kind either: Safe Mode's status banner is the other piece
+    // of chrome every screen carries, on the same terms as SOS — see
+    // App.xaml's SosOverlayTemplate and SafeModeIndicator.
+    public const string SafeModeActive = "Безопасен режим е включен";
+
     // The bottom tab that holds Progress and Gamification together in problem
     // mode. See AppShell.xaml for why those two share a tab.
     public const string Growth = "Напредък";

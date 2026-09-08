@@ -13,8 +13,12 @@ using WardlineAI.Api.Data;
 using WardlineAI.Api.Errors;
 using WardlineAI.Api.Services.Chat;
 using WardlineAI.Api.Services.Diary;
+using WardlineAI.Api.Services.Encryption;
+using WardlineAI.Api.Services.Gamification;
+using WardlineAI.Api.Services.Notifications;
 using WardlineAI.Api.Services.Progress;
 using WardlineAI.Api.Services.RiskPrediction;
+using WardlineAI.Api.Services.Safety;
 
 namespace WardlineAI.Api.Extensions;
 
@@ -59,6 +63,21 @@ public static class ServiceCollectionExtensions
 
         services.AddOptions<RiskPredictionOptions>()
             .Bind(configuration.GetSection(RiskPredictionOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddOptions<EncryptionOptions>()
+            .Bind(configuration.GetSection(EncryptionOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddOptions<SafeModeOptions>()
+            .Bind(configuration.GetSection(SafeModeOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddOptions<SosNotificationOptions>()
+            .Bind(configuration.GetSection(SosNotificationOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
@@ -296,6 +315,59 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddWardlineChat(this IServiceCollection services)
     {
         services.AddScoped<ChatService>();
+
+        return services;
+    }
+
+    // TASK-030 stub: see IEncryptionService for why this registration, not the
+    // interface, is what TASK-030 is expected to replace.
+    public static IServiceCollection AddWardlineEncryption(this IServiceCollection services)
+    {
+        services.AddSingleton<IEncryptionService, AesGcmEncryptionService>();
+
+        return services;
+    }
+
+    // Safe Mode (TASK-023): the sweep that watches for inactivity, and the
+    // TASK-025 stub it alerts through. Same arrangement as the other nightly
+    // jobs — a scoped service holding the DbContext, a singleton
+    // BackgroundService opening its own scope per sweep — except this one
+    // polls every few minutes rather than once a night, since an inactivity
+    // breach is time sensitive in a way a plan adaptation is not.
+    public static IServiceCollection AddWardlineSafety(this IServiceCollection services)
+    {
+        services.AddSingleton<IAlertService, LoggingAlertService>();
+
+        services.AddScoped<SafeModeInactivityService>();
+        services.AddSingleton<SafeModeInactivityCheckJob>();
+        services.AddHostedService(provider => provider.GetRequiredService<SafeModeInactivityCheckJob>());
+
+        return services;
+    }
+
+    // Points and badges (TASK-026): a scoped service with no background job of
+    // its own, since evaluating a count against a jsonb condition is a local
+    // query, not a network call — unlike diary insights or SOS notification,
+    // there is nothing here worth taking off the request path.
+    public static IServiceCollection AddWardlineGamification(this IServiceCollection services)
+    {
+        services.AddScoped<GamificationService>();
+
+        return services;
+    }
+
+    // SOS notification delivery (TASK-025): the queue that keeps sending off
+    // the SOS request path, the worker that drains it, and the senders it
+    // sends through — see ISmsSender/IEmailSender for why the only
+    // registered implementations today log rather than deliver.
+    public static IServiceCollection AddWardlineSosNotifications(this IServiceCollection services)
+    {
+        services.AddSingleton<ISmsSender, LoggingSmsSender>();
+        services.AddSingleton<IEmailSender, LoggingEmailSender>();
+
+        services.AddScoped<SosNotificationService>();
+        services.AddSingleton<SosNotificationQueue>();
+        services.AddHostedService<SosNotificationWorker>();
 
         return services;
     }

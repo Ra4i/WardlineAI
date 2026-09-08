@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using WardlineAI.Api.Authentication;
 using WardlineAI.Api.Data;
 using WardlineAI.Api.Errors;
+using WardlineAI.Api.Services.Gamification;
 
 namespace WardlineAI.Api.Controllers.ActionPlan;
 
@@ -20,13 +21,16 @@ namespace WardlineAI.Api.Controllers.ActionPlan;
 public class ActionPlanTasksController(
     WardlineDbContext database,
     ICurrentUser currentUser,
-    TimeProvider clock) : ControllerBase
+    GamificationService gamification,
+    TimeProvider clock,
+    ILogger<ActionPlanTasksController> logger) : ControllerBase
 {
     // Marks a task done, and records when.
     //
     // Idempotent: completing an already-completed task returns it untouched,
     // original timestamp and all. A double tap, or a retry after a dropped
-    // connection, must not rewrite when someone actually did the thing.
+    // connection, must not rewrite when someone actually did the thing —
+    // and must not award a second batch of points for one completion.
     [HttpPatch("{id:guid}/complete")]
     [ProducesResponseType<ActionPlanTaskResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -44,6 +48,21 @@ public class ActionPlanTasksController(
             task.UpdatedAt = now;
 
             await database.SaveChangesAsync(cancellationToken);
+
+            // TASK-026, best-effort: a points/badges failure must never turn
+            // a completion the user just made into a failed request.
+            try
+            {
+                var userId = currentUser.RequireUserId();
+
+                await gamification.AwardPointsAsync(
+                    userId, GamificationPointValues.TaskCompleted, cancellationToken);
+                await gamification.EvaluateBadgesAsync(userId, cancellationToken);
+            }
+            catch (Exception exception)
+            {
+                logger.LogError(exception, "Gamification update failed after completing task {TaskId}.", id);
+            }
         }
 
         return Ok(Describe(task));

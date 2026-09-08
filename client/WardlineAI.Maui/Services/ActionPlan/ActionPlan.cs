@@ -26,7 +26,5 @@ public sealed record ActionPlanTask(
     // among the later tasks rather than pretending it is due today.
     [property: JsonPropertyName("dueDate")] DateOnly? DueDate)
 {
-    // Ticking tasks off is TASK-013; until then IsCompleted is displayed but
-    // never changed from here.
     public bool IsForToday(DateOnly today) => DueDate is { } due && due <= today;
 }

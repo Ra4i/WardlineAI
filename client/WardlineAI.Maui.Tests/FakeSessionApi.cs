@@ -111,6 +111,52 @@ public sealed class FakeSessionApi : HttpMessageHandler
     // rather than a fresh one each time.
     private readonly Dictionary<string, ActionPlan> _plans = [];
 
+    // Trusted contacts and Safe Mode state, per user — see TrustedContactsService
+    // and SafeModeService. Mirrors the backend's own validation loosely: enough
+    // to exercise the client, not a second copy of TrustedContactsEndpointTests.
+    private readonly Dictionary<string, List<FakeContact>> _contacts = [];
+    private readonly Dictionary<string, FakeSafeMode> _safeMode = [];
+    private int _nextContactId;
+
+    private sealed record FakeContact(
+        string Id, string Name, string PhoneNumber, string? Email, string? Relationship, int Priority);
+
+    private sealed class FakeSafeMode
+    {
+        public bool IsActive;
+        public int ThresholdMinutes = 60;
+        public List<string> ContactIds = [];
+    }
+
+    // The bodies of every POST /safe-mode/location, so a test can assert the
+    // client actually stopped sending them once Safe Mode turned off.
+    public List<string> ObservedLocationUpdates { get; } = [];
+
+    // Crisis resources, gamification and SOS-event state — TASK-024/025/026.
+    // Settable per test rather than tracked per user: these fakes exist to
+    // exercise the client's own logic (a fallback, a celebration), which the
+    // real endpoints' full behaviour is already covered by backend tests for.
+    public List<CrisisResource> CrisisResources { get; set; } =
+    [
+        new CrisisResource("server-1", "Server Hotline", "From the network.", "000", null, "GLOBAL"),
+    ];
+
+    // Simulates GET /crisis-resources failing outright — the network-failure
+    // scenario CrisisResourcesService's local fallback exists for.
+    public bool FailCrisisResources { get; set; }
+
+    // Simulates POST /sos-events failing — a network error, a 500. The
+    // caller (SosEventsService) must swallow this rather than throw.
+    public bool FailNextSosTrigger { get; set; }
+
+    public int SosTriggers { get; private set; }
+
+    public UserPoints Points { get; set; } = new(0, 1);
+
+    // What GET /gamification/badges returns, newest first — settable so a
+    // test can simulate a badge just having been earned.
+    public List<BadgeAward> Badges { get; set; } = [];
+
     public int PlansGenerated { get; private set; }
 
     // Simulates the API failing to generate a plan. The backend substitutes its
@@ -189,6 +235,55 @@ public sealed class FakeSessionApi : HttpMessageHandler
 
             case "/risk-assessment/submit" when request.Method == HttpMethod.Post:
                 return await SubmitAssessmentAsync(request, cancellationToken);
+
+            case "/trusted-contacts" when request.Method == HttpMethod.Post:
+                return await CreateContactAsync(userId, request, cancellationToken);
+
+            case "/trusted-contacts" when request.Method == HttpMethod.Get:
+                return Json(HttpStatusCode.OK, _contacts[userId].OrderBy(c => c.Priority).ToList());
+
+            case "/safe-mode" when request.Method == HttpMethod.Get:
+                return Json(HttpStatusCode.OK, Describe(_safeMode[userId]));
+
+            case "/safe-mode/activate" when request.Method == HttpMethod.Post:
+                return await ActivateSafeModeAsync(userId, request, cancellationToken);
+
+            case "/safe-mode/deactivate" when request.Method == HttpMethod.Post:
+                _safeMode[userId].IsActive = false;
+                return Json(HttpStatusCode.OK, Describe(_safeMode[userId]));
+
+            case "/safe-mode/settings" when request.Method == HttpMethod.Patch:
+                return await UpdateSafeModeSettingsAsync(userId, request, cancellationToken);
+
+            case "/safe-mode/location" when request.Method == HttpMethod.Post:
+                return await PostLocationAsync(userId, request, cancellationToken);
+
+            case "/crisis-resources" when request.Method == HttpMethod.Get:
+                return FailCrisisResources
+                    ? new HttpResponseMessage(HttpStatusCode.InternalServerError)
+                    : Json(HttpStatusCode.OK, CrisisResources);
+
+            case "/sos-events" when request.Method == HttpMethod.Post:
+                return TriggerSos();
+
+            case "/gamification/points" when request.Method == HttpMethod.Get:
+                return Json(HttpStatusCode.OK, Points);
+
+            case "/gamification/badges" when request.Method == HttpMethod.Get:
+                return Json(HttpStatusCode.OK, Badges);
+        }
+
+        if (path.StartsWith("/trusted-contacts/", StringComparison.Ordinal))
+        {
+            var contactId = path["/trusted-contacts/".Length..];
+
+            return request.Method.Method switch
+            {
+                "GET" => GetContact(userId, contactId),
+                "PATCH" => await UpdateContactAsync(userId, contactId, request, cancellationToken),
+                "DELETE" => DeleteContact(userId, contactId),
+                _ => new HttpResponseMessage(HttpStatusCode.MethodNotAllowed),
+            };
         }
 
         if (path.StartsWith("/risk-assessment/", StringComparison.Ordinal)
@@ -406,9 +501,163 @@ public sealed class FakeSessionApi : HttpMessageHandler
         var userId = Guid.NewGuid().ToString();
         _modes[userId] = null;
         _preferences[userId] = new UserPreferences();
+        _contacts[userId] = [];
+        _safeMode[userId] = new FakeSafeMode();
 
         return userId;
     }
+
+    private async Task<HttpResponseMessage> CreateContactAsync(
+        string userId, HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var input = (await request.Content!.ReadFromJsonAsync<TrustedContactInput>(cancellationToken))!;
+
+        if (string.IsNullOrWhiteSpace(input.Name) || string.IsNullOrWhiteSpace(input.PhoneNumber))
+        {
+            return new HttpResponseMessage(HttpStatusCode.BadRequest);
+        }
+
+        var contact = new FakeContact(
+            $"contact-{++_nextContactId}", input.Name, input.PhoneNumber, input.Email,
+            input.Relationship, input.Priority ?? 0);
+
+        _contacts[userId].Add(contact);
+
+        return Json(HttpStatusCode.Created, Describe(contact));
+    }
+
+    private HttpResponseMessage GetContact(string userId, string contactId)
+    {
+        var contact = _contacts[userId].FirstOrDefault(c => c.Id == contactId);
+
+        return contact is null
+            ? new HttpResponseMessage(HttpStatusCode.NotFound)
+            : Json(HttpStatusCode.OK, Describe(contact));
+    }
+
+    private async Task<HttpResponseMessage> UpdateContactAsync(
+        string userId, string contactId, HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var index = _contacts[userId].FindIndex(c => c.Id == contactId);
+
+        if (index < 0)
+        {
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        }
+
+        var input = (await request.Content!.ReadFromJsonAsync<TrustedContactInput>(cancellationToken))!;
+        var current = _contacts[userId][index];
+
+        var updated = current with
+        {
+            Name = input.Name ?? current.Name,
+            PhoneNumber = input.PhoneNumber ?? current.PhoneNumber,
+            Email = input.Email is null ? current.Email : (input.Email.Length == 0 ? null : input.Email),
+            Relationship = input.Relationship ?? current.Relationship,
+            Priority = input.Priority ?? current.Priority,
+        };
+
+        _contacts[userId][index] = updated;
+
+        return Json(HttpStatusCode.OK, Describe(updated));
+    }
+
+    private HttpResponseMessage DeleteContact(string userId, string contactId)
+    {
+        var removed = _contacts[userId].RemoveAll(c => c.Id == contactId) > 0;
+
+        if (!removed)
+        {
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        }
+
+        // Mirrors the backend cascade: removing a contact removes any Safe
+        // Mode designation naming it.
+        _safeMode[userId].ContactIds.Remove(contactId);
+
+        return new HttpResponseMessage(HttpStatusCode.NoContent);
+    }
+
+    private async Task<HttpResponseMessage> ActivateSafeModeAsync(
+        string userId, HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var body = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken);
+        var contactIds = body.TryGetProperty("trustedContactIds", out var ids)
+            ? ids.EnumerateArray().Select(id => id.GetString()!).ToList()
+            : [];
+
+        if (contactIds.Count == 0)
+        {
+            return new HttpResponseMessage(HttpStatusCode.BadRequest);
+        }
+
+        var state = _safeMode[userId];
+        state.IsActive = true;
+        state.ContactIds = contactIds;
+
+        if (body.TryGetProperty("inactivityThresholdMinutes", out var threshold)
+            && threshold.ValueKind == JsonValueKind.Number)
+        {
+            state.ThresholdMinutes = threshold.GetInt32();
+        }
+
+        return Json(HttpStatusCode.OK, Describe(state));
+    }
+
+    private async Task<HttpResponseMessage> UpdateSafeModeSettingsAsync(
+        string userId, HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var body = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken);
+        var state = _safeMode[userId];
+
+        if (body.TryGetProperty("inactivityThresholdMinutes", out var threshold)
+            && threshold.ValueKind == JsonValueKind.Number)
+        {
+            state.ThresholdMinutes = threshold.GetInt32();
+        }
+
+        if (body.TryGetProperty("trustedContactIds", out var ids) && ids.ValueKind == JsonValueKind.Array)
+        {
+            state.ContactIds = ids.EnumerateArray().Select(id => id.GetString()!).ToList();
+        }
+
+        return Json(HttpStatusCode.OK, Describe(state));
+    }
+
+    private async Task<HttpResponseMessage> PostLocationAsync(
+        string userId, HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var body = await request.Content!.ReadAsStringAsync(cancellationToken);
+        ObservedLocationUpdates.Add(body);
+
+        if (!_safeMode[userId].IsActive)
+        {
+            return new HttpResponseMessage(HttpStatusCode.BadRequest);
+        }
+
+        return new HttpResponseMessage(HttpStatusCode.NoContent);
+    }
+
+    private static object Describe(FakeContact contact) => new
+    {
+        id = contact.Id,
+        name = contact.Name,
+        phoneNumber = contact.PhoneNumber,
+        email = contact.Email,
+        relationship = contact.Relationship,
+        priority = contact.Priority,
+        createdAt = DateTimeOffset.UtcNow,
+        updatedAt = DateTimeOffset.UtcNow,
+    };
+
+    private static object Describe(FakeSafeMode state) => new
+    {
+        isActive = state.IsActive,
+        activatedAt = state.IsActive ? DateTimeOffset.UtcNow : (DateTimeOffset?)null,
+        inactivityThresholdMinutes = state.ThresholdMinutes,
+        lastActivityAt = state.IsActive ? DateTimeOffset.UtcNow : (DateTimeOffset?)null,
+        trustedContactIds = state.ContactIds,
+    };
 
     // Tokens are "userId#sequence" so a test can tell a reissued token from the
     // one it replaced while still recovering the user behind it.
@@ -473,6 +722,23 @@ public sealed class FakeSessionApi : HttpMessageHandler
         _diary.Add((userId, body.ClientEntryId, entry));
 
         return Json(HttpStatusCode.Created, entry);
+    }
+
+    private HttpResponseMessage TriggerSos()
+    {
+        SosTriggers++;
+
+        if (FailNextSosTrigger)
+        {
+            FailNextSosTrigger = false;
+
+            return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+        }
+
+        return Json(
+            HttpStatusCode.Created,
+            new SosEventResult(
+                $"sos-{SosTriggers}", DateTimeOffset.UtcNow, ContactNotified: false, NotificationStatus: "pending"));
     }
 
     private static HttpResponseMessage Json<T>(HttpStatusCode status, T body) =>

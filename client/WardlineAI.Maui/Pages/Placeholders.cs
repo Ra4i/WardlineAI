@@ -30,21 +30,6 @@ public sealed class GuidancePage : PlaceholderPage
     public GuidancePage() : base(ScreenLabels.Guidance, "TASK-029") { }
 }
 
-// The one screen without the floating SOS button: it is that button's
-// destination, so drawing it over this page's own content helps nobody.
-//
-// Clearing the template is a local value and so outranks the implicit style in
-// App.xaml that puts the button on every other page. The failure mode if that
-// precedence ever changed is a redundant button here, never a missing one
-// elsewhere — which is the right way round for a safety control.
-public sealed class SosPage : PlaceholderPage
-{
-    public SosPage() : base(ScreenLabels.Sos, "TASK-024")
-    {
-        ControlTemplate = null;
-    }
-}
-
 public sealed class DiaryEntryPage : PlaceholderPage
 {
     public DiaryEntryPage() : base("Запис в дневника", "TASK-014") { }
@@ -53,19 +38,4 @@ public sealed class DiaryEntryPage : PlaceholderPage
 public sealed class EducationItemPage : PlaceholderPage
 {
     public EducationItemPage() : base("Материал", "TASK-029") { }
-}
-
-public sealed class TrustedContactsPage : PlaceholderPage
-{
-    public TrustedContactsPage() : base("Доверени контакти", "TASK-022") { }
-}
-
-public sealed class TrustedContactConsentPage : PlaceholderPage
-{
-    public TrustedContactConsentPage() : base("Съгласие", "TASK-022") { }
-}
-
-public sealed class SafeModePage : PlaceholderPage
-{
-    public SafeModePage() : base("Безопасен режим", "TASK-023") { }
 }

@@ -60,13 +60,19 @@ public static class SeedData
                 UpdatedAt = SeededAt,
             });
 
+        // Names and descriptions are in Bulgarian like the rest of the app's
+        // wording — see ScreenLabels, ModeLabels, SettingsLabels and every
+        // other user-facing string. These five were originally seeded in
+        // English; the badges themselves have not changed, only their wire
+        // text — see MigrateBadgeTextToBulgarian for the migration that
+        // corrects rows already seeded under the earlier English strings.
         modelBuilder.Entity<Badge>().HasData(
             new Badge
             {
                 Id = Guid.Parse("8c4d5e6f-1a2b-4c3d-8e9f-0a1b2c3d4e01"),
                 Code = "first_journal_entry",
-                Name = "First Steps",
-                Description = "Wrote your first journal entry.",
+                Name = "Първи стъпки",
+                Description = "Написа първия си запис в дневника.",
                 Conditions = """{"journal_entries_count":1}""",
                 CreatedAt = SeededAt,
                 UpdatedAt = SeededAt,
@@ -75,8 +81,8 @@ public static class SeedData
             {
                 Id = Guid.Parse("8c4d5e6f-1a2b-4c3d-8e9f-0a1b2c3d4e02"),
                 Code = "seven_day_streak",
-                Name = "Week of Reflection",
-                Description = "Journaled seven days in a row.",
+                Name = "Седмица на размисъл",
+                Description = "Води дневник седем дни подред.",
                 Conditions = """{"streak_days":7}""",
                 CreatedAt = SeededAt,
                 UpdatedAt = SeededAt,
@@ -85,8 +91,8 @@ public static class SeedData
             {
                 Id = Guid.Parse("8c4d5e6f-1a2b-4c3d-8e9f-0a1b2c3d4e03"),
                 Code = "first_action_plan_completed",
-                Name = "Plan in Motion",
-                Description = "Completed your first action plan.",
+                Name = "План в действие",
+                Description = "Завърши първия си план за действие.",
                 Conditions = """{"action_plans_completed":1}""",
                 CreatedAt = SeededAt,
                 UpdatedAt = SeededAt,
@@ -95,8 +101,8 @@ public static class SeedData
             {
                 Id = Guid.Parse("8c4d5e6f-1a2b-4c3d-8e9f-0a1b2c3d4e04"),
                 Code = "reached_out",
-                Name = "Reached Out",
-                Description = "Used the SOS feature to get help when it mattered.",
+                Name = "Потърси помощ",
+                Description = "Използва SOS функцията, за да потърсиш помощ, когато имаше нужда.",
                 Conditions = """{"sos_events_count":1}""",
                 CreatedAt = SeededAt,
                 UpdatedAt = SeededAt,
@@ -105,8 +111,8 @@ public static class SeedData
             {
                 Id = Guid.Parse("8c4d5e6f-1a2b-4c3d-8e9f-0a1b2c3d4e05"),
                 Code = "trusted_circle",
-                Name = "Trusted Circle",
-                Description = "Added a trusted contact.",
+                Name = "Кръг на доверието",
+                Description = "Добави доверен контакт.",
                 Conditions = """{"trusted_contacts_count":1}""",
                 CreatedAt = SeededAt,
                 UpdatedAt = SeededAt,

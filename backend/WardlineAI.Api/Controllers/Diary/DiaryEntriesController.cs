@@ -5,6 +5,7 @@ using WardlineAI.Api.Authentication;
 using WardlineAI.Api.Data;
 using WardlineAI.Api.Errors;
 using WardlineAI.Api.Services.Diary;
+using WardlineAI.Api.Services.Gamification;
 
 namespace WardlineAI.Api.Controllers.Diary;
 
@@ -35,7 +36,9 @@ public class DiaryEntriesController(
     WardlineDbContext database,
     ICurrentUser currentUser,
     DiaryInsightsQueue insights,
-    TimeProvider clock) : ControllerBase
+    GamificationService gamification,
+    TimeProvider clock,
+    ILogger<DiaryEntriesController> logger) : ControllerBase
 {
     // How many entries one page holds. A month of daily entries, so the common
     // case — opening the diary and scrolling back a little — is one request.
@@ -134,6 +137,18 @@ public class DiaryEntriesController(
         // full and the nightly sweep picks the person up instead, which costs
         // them a few hours of staleness and costs this request nothing.
         insights.Enqueue(userId);
+
+        // TASK-026, best-effort: a points/badges failure must never turn a
+        // diary entry the user just wrote into a failed save.
+        try
+        {
+            await gamification.AwardPointsAsync(userId, GamificationPointValues.DiaryEntrySaved, cancellationToken);
+            await gamification.EvaluateBadgesAsync(userId, cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Gamification update failed after a diary entry for user {UserId}.", userId);
+        }
 
         return CreatedAtAction(
             nameof(GetById),

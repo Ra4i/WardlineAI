@@ -19,10 +19,20 @@ namespace WardlineAI.Api.Tests;
 // unreachable base URL in appsettings.Test.json stands, so a test that scores by
 // accident lands in the "AI service is down" path rather than reaching a real
 // service — which is also how the pending-score behaviour is exercised.
+//
+// alertService stands in for TASK-023's Safe Mode inactivity alert. Left
+// null, the real LoggingAlertService stands — a test that needs to know an
+// alert was actually raised, rather than merely logged, supplies a spy here.
+//
+// smsSender/emailSender stand in for TASK-025's SOS delivery channels — see
+// ISmsSender/IEmailSender for why no real provider is registered by default.
 public class WardlineApiFactory(
     string environmentName = "Test",
     string? connectionString = null,
-    HttpMessageHandler? aiHandler = null)
+    HttpMessageHandler? aiHandler = null,
+    IAlertService? alertService = null,
+    ISmsSender? smsSender = null,
+    IEmailSender? emailSender = null)
     : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -58,6 +68,21 @@ public class WardlineApiFactory(
                 // configures, so what is under test is the real client.
                 services.AddHttpClient<AiServiceClient>()
                     .ConfigurePrimaryHttpMessageHandler(() => aiHandler);
+            }
+
+            if (alertService is not null)
+            {
+                services.AddSingleton(alertService);
+            }
+
+            if (smsSender is not null)
+            {
+                services.AddSingleton(smsSender);
+            }
+
+            if (emailSender is not null)
+            {
+                services.AddSingleton(emailSender);
             }
         });
     }

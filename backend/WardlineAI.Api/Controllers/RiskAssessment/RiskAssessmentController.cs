@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using WardlineAI.Api.Authentication;
 using WardlineAI.Api.Data;
 using WardlineAI.Api.Errors;
+using WardlineAI.Api.Services.Gamification;
 using RiskAssessmentEntity = WardlineAI.Api.Entities.RiskAssessment.RiskAssessment;
 
 namespace WardlineAI.Api.Controllers.RiskAssessment;
@@ -20,7 +21,9 @@ namespace WardlineAI.Api.Controllers.RiskAssessment;
 public class RiskAssessmentController(
     WardlineDbContext database,
     ICurrentUser currentUser,
-    AiServiceClient aiService) : ControllerBase
+    AiServiceClient aiService,
+    GamificationService gamification,
+    ILogger<RiskAssessmentController> logger) : ControllerBase
 {
     [HttpGet("questions")]
     [ProducesResponseType<RiskAssessmentQuestionsResponse>(StatusCodes.Status200OK)]
@@ -79,6 +82,21 @@ public class RiskAssessmentController(
         await database.SaveChangesAsync(cancellationToken);
 
         await TryScoreAsync(assessment, answers, cancellationToken);
+
+        // TASK-026, best-effort: completing the questionnaire is what earns
+        // the points, regardless of whether the AI service could score it —
+        // a scoring outage must never cost someone the points for the ten
+        // minutes they just spent.
+        try
+        {
+            await gamification.AwardPointsAsync(
+                userId, GamificationPointValues.AssessmentCompleted, cancellationToken);
+            await gamification.EvaluateBadgesAsync(userId, cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Gamification update failed after a submission for user {UserId}.", userId);
+        }
 
         return StatusCode(StatusCodes.Status201Created, Describe(assessment));
     }

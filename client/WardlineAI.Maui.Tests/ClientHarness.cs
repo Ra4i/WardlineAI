@@ -43,7 +43,12 @@ public sealed class ClientHarness(FakeSessionApi api, FakeSessionStore store)
             // The draft store survives a relaunch, like the keystore does: it
             // is the phone's disk, not something a new process starts empty.
             new DiaryDraftSync(diary, Drafts),
-            new StartupRouter(session, profile));
+            new StartupRouter(session, profile),
+            new TrustedContactsService(api),
+            new SafeModeService(api),
+            new CrisisResourcesService(api),
+            new SosEventsService(api),
+            new GamificationService(api));
     }
 
     private HttpClient Client() =>
@@ -60,5 +65,10 @@ public sealed class ClientHarness(FakeSessionApi api, FakeSessionStore store)
         DiaryService Diary,
         DiaryInsightsService Insights,
         DiaryDraftSync Drafts,
-        StartupRouter Router);
+        StartupRouter Router,
+        TrustedContactsService TrustedContacts,
+        SafeModeService SafeMode,
+        CrisisResourcesService CrisisResources,
+        SosEventsService SosEvents,
+        GamificationService Gamification);
 }

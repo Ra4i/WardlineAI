@@ -95,9 +95,7 @@ def test_a_known_cross_signal_pattern_yields_matching_predictions():
 # of this feature, exercised through the wire rather than the pure function.
 def test_chat_and_task_signals_are_read_from_the_request():
     high_days = range(0, 21, 3)
-    entries = [
-        diary_entry(day, craving=8 if day in high_days else 2) for day in range(21)
-    ]
+    entries = [diary_entry(day, craving=8 if day in high_days else 2) for day in range(21)]
     chat = [chat_signal(day, "тревожност") for day in high_days]
 
     body = predict(entries, chat=chat)

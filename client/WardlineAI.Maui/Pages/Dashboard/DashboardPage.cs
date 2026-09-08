@@ -1,4 +1,5 @@
 using WardlineAI.Maui.Controls;
+using WardlineAI.Maui.Services.Gamification;
 using WardlineAI.Maui.Services.Progress;
 
 namespace WardlineAI.Maui.Pages.Dashboard;
@@ -13,6 +14,8 @@ public abstract class DashboardPage : ContentPage
     private readonly ActionPlanService _plans;
     private readonly ProgressService _progress;
     private readonly RiskPredictionService _riskPredictions;
+    private readonly GamificationService? _gamification;
+    private readonly ISeenBadgesStore? _seenBadges;
     private readonly DashboardPresenter _presenter;
     private readonly VerticalStackLayout _cards = new() { Spacing = 12 };
 
@@ -27,12 +30,16 @@ public abstract class DashboardPage : ContentPage
         ProfileService profile,
         ActionPlanService plans,
         ProgressService progress,
-        RiskPredictionService riskPredictions)
+        RiskPredictionService riskPredictions,
+        GamificationService? gamification = null,
+        ISeenBadgesStore? seenBadges = null)
     {
         _profile = profile;
         _plans = plans;
         _progress = progress;
         _riskPredictions = riskPredictions;
+        _gamification = gamification;
+        _seenBadges = seenBadges;
         _presenter = new DashboardPresenter(mode);
 
         // The nav bar names the mode, so the three are distinguishable at a
@@ -148,9 +155,71 @@ public abstract class DashboardPage : ContentPage
             }
         }
 
+        // A fifth, independent answer: points and badges TASK-026 built.
+        // Whichever dashboard is missing these services simply has no card
+        // for ShowLatestBadge to touch — see DashboardPresenter.LatestBadge.
+        //
+        // Fetching and celebrating are two separate failure domains,
+        // deliberately not sharing one try/catch: a badge that was
+        // genuinely fetched and shown must never be erased from the card
+        // because the celebration dialog that followed it failed to show
+        // (a page-lifecycle timing issue, a storage read, anything) — that
+        // would turn a display bug in a one-time toast into a wrong answer
+        // on a card the fetch already answered correctly.
+        if (_presenter.LatestBadge is not null && _gamification is not null)
+        {
+            List<BadgeAward> badges = [];
+
+            try
+            {
+                badges = [.. await _gamification.GetBadgesAsync()];
+            }
+            catch (Exception)
+            {
+                // Falls through with the empty list already assigned above.
+            }
+
+            _presenter.ShowLatestBadge(badges);
+
+            try
+            {
+                await CelebrateNewBadgesAsync(badges);
+            }
+            catch (Exception)
+            {
+                // A failed celebration is not a failed fetch — the card
+                // above already shows what the server actually holds.
+            }
+        }
+
         _loading = false;
 
         Render();
+    }
+
+    // A small, one-time moment the first time a badge is seen on this
+    // device — not a blocking dialog on every dashboard load, and not shown
+    // again for a badge already celebrated once.
+    private async Task CelebrateNewBadgesAsync(IReadOnlyList<BadgeAward> badges)
+    {
+        if (_seenBadges is null)
+        {
+            return;
+        }
+
+        var newlyEarned = GamificationCelebration.NewlyEarned(_seenBadges.SeenCodes, badges);
+
+        if (newlyEarned.Count == 0)
+        {
+            return;
+        }
+
+        _seenBadges.MarkSeen(newlyEarned.Select(badge => badge.Code));
+
+        foreach (var badge in newlyEarned)
+        {
+            await DisplayAlertAsync("Нова значка!", badge.Name, "Супер");
+        }
     }
 
     private void Render()
@@ -168,8 +237,13 @@ public abstract class DashboardPage : ContentPage
 }
 
 public sealed class ProblemDashboardPage(
-    ProfileService profile, ActionPlanService plans, ProgressService progress, RiskPredictionService riskPredictions)
-    : DashboardPage(AppMode.Problem, profile, plans, progress, riskPredictions);
+    ProfileService profile,
+    ActionPlanService plans,
+    ProgressService progress,
+    RiskPredictionService riskPredictions,
+    GamificationService gamification,
+    ISeenBadgesStore seenBadges)
+    : DashboardPage(AppMode.Problem, profile, plans, progress, riskPredictions, gamification, seenBadges);
 
 public sealed class ParentDashboardPage(
     ProfileService profile, ActionPlanService plans, ProgressService progress, RiskPredictionService riskPredictions)

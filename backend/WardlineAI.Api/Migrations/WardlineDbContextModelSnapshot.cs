@@ -516,8 +516,8 @@ namespace WardlineAI.Api.Migrations
                             Code = "first_journal_entry",
                             Conditions = "{\"journal_entries_count\":1}",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Wrote your first journal entry.",
-                            Name = "First Steps",
+                            Description = "Написа първия си запис в дневника.",
+                            Name = "Първи стъпки",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
@@ -526,8 +526,8 @@ namespace WardlineAI.Api.Migrations
                             Code = "seven_day_streak",
                             Conditions = "{\"streak_days\":7}",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Journaled seven days in a row.",
-                            Name = "Week of Reflection",
+                            Description = "Води дневник седем дни подред.",
+                            Name = "Седмица на размисъл",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
@@ -536,8 +536,8 @@ namespace WardlineAI.Api.Migrations
                             Code = "first_action_plan_completed",
                             Conditions = "{\"action_plans_completed\":1}",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Completed your first action plan.",
-                            Name = "Plan in Motion",
+                            Description = "Завърши първия си план за действие.",
+                            Name = "План в действие",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
@@ -546,8 +546,8 @@ namespace WardlineAI.Api.Migrations
                             Code = "reached_out",
                             Conditions = "{\"sos_events_count\":1}",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Used the SOS feature to get help when it mattered.",
-                            Name = "Reached Out",
+                            Description = "Използва SOS функцията, за да потърсиш помощ, когато имаше нужда.",
+                            Name = "Потърси помощ",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
@@ -556,8 +556,8 @@ namespace WardlineAI.Api.Migrations
                             Code = "trusted_circle",
                             Conditions = "{\"trusted_contacts_count\":1}",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Added a trusted contact.",
-                            Name = "Trusted Circle",
+                            Description = "Добави доверен контакт.",
+                            Name = "Кръг на доверието",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         });
                 });
@@ -1157,6 +1157,130 @@ namespace WardlineAI.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("WardlineAI.Api.Entities.Safety.SafeModeContact", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("SafeModeStatusId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("safe_mode_status_id");
+
+                    b.Property<Guid>("TrustedContactId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trusted_contact_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_safe_mode_contacts");
+
+                    b.HasIndex("TrustedContactId")
+                        .HasDatabaseName("ix_safe_mode_contacts_trusted_contact_id");
+
+                    b.HasIndex("SafeModeStatusId", "TrustedContactId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_safe_mode_contacts_safe_mode_status_id_trusted_contact_id");
+
+                    b.ToTable("safe_mode_contacts", (string)null);
+                });
+
+            modelBuilder.Entity("WardlineAI.Api.Entities.Safety.SafeModeLocation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<double>("Latitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("latitude");
+
+                    b.Property<double>("Longitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("longitude");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_safe_mode_locations");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_safe_mode_locations_user_id");
+
+                    b.ToTable("safe_mode_locations", (string)null);
+                });
+
+            modelBuilder.Entity("WardlineAI.Api.Entities.Safety.SafeModeStatus", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTimeOffset?>("ActivatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("activated_at");
+
+                    b.Property<int>("InactivityThresholdMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("inactivity_threshold_minutes");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_active");
+
+                    b.Property<DateTimeOffset?>("LastActivityAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_activity_at");
+
+                    b.Property<DateTimeOffset?>("LastAlertSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_alert_sent_at");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_safe_mode_statuses");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_safe_mode_statuses_user_id");
+
+                    b.HasIndex("IsActive", "LastActivityAt")
+                        .HasDatabaseName("ix_safe_mode_statuses_is_active_last_activity_at");
+
+                    b.ToTable("safe_mode_statuses", (string)null);
+                });
+
             modelBuilder.Entity("WardlineAI.Api.Entities.Safety.SosEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1168,6 +1292,17 @@ namespace WardlineAI.Api.Migrations
                     b.Property<string>("Details")
                         .HasColumnType("text")
                         .HasColumnName("details");
+
+                    b.Property<int>("NotificationAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("notification_attempts");
+
+                    b.Property<string>("NotificationStatus")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("notification_status");
 
                     b.Property<DateTimeOffset?>("ResolvedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1460,6 +1595,51 @@ namespace WardlineAI.Api.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("WardlineAI.Api.Entities.Safety.SafeModeContact", b =>
+                {
+                    b.HasOne("WardlineAI.Api.Entities.Safety.SafeModeStatus", "SafeModeStatus")
+                        .WithMany("DesignatedContacts")
+                        .HasForeignKey("SafeModeStatusId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_safe_mode_contacts_safe_mode_statuses_safe_mode_status_id");
+
+                    b.HasOne("WardlineAI.Api.Entities.Safety.TrustedContact", "TrustedContact")
+                        .WithMany()
+                        .HasForeignKey("TrustedContactId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_safe_mode_contacts_trusted_contacts_trusted_contact_id");
+
+                    b.Navigation("SafeModeStatus");
+
+                    b.Navigation("TrustedContact");
+                });
+
+            modelBuilder.Entity("WardlineAI.Api.Entities.Safety.SafeModeLocation", b =>
+                {
+                    b.HasOne("WardlineAI.Api.Entities.User", "User")
+                        .WithOne("SafeModeLocation")
+                        .HasForeignKey("WardlineAI.Api.Entities.Safety.SafeModeLocation", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_safe_mode_locations_users_user_id");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("WardlineAI.Api.Entities.Safety.SafeModeStatus", b =>
+                {
+                    b.HasOne("WardlineAI.Api.Entities.User", "User")
+                        .WithOne("SafeModeStatus")
+                        .HasForeignKey("WardlineAI.Api.Entities.Safety.SafeModeStatus", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_safe_mode_statuses_users_user_id");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("WardlineAI.Api.Entities.Safety.SosEvent", b =>
                 {
                     b.HasOne("WardlineAI.Api.Entities.User", "User")
@@ -1504,6 +1684,11 @@ namespace WardlineAI.Api.Migrations
                     b.Navigation("ActionPlans");
                 });
 
+            modelBuilder.Entity("WardlineAI.Api.Entities.Safety.SafeModeStatus", b =>
+                {
+                    b.Navigation("DesignatedContacts");
+                });
+
             modelBuilder.Entity("WardlineAI.Api.Entities.User", b =>
                 {
                     b.Navigation("ActionPlans");
@@ -1519,6 +1704,10 @@ namespace WardlineAI.Api.Migrations
                     b.Navigation("RiskAssessments");
 
                     b.Navigation("RiskPredictions");
+
+                    b.Navigation("SafeModeLocation");
+
+                    b.Navigation("SafeModeStatus");
 
                     b.Navigation("SosEvents");
 

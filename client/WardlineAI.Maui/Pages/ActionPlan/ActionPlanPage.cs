@@ -19,6 +19,12 @@ public sealed class ActionPlanPage : ContentPage
     private readonly ActionPlanService _plans;
     private readonly VerticalStackLayout _body = new() { Spacing = 16 };
 
+    // The set of tasks currently being toggled, so a second tap on the same
+    // row while its request is in flight is ignored rather than firing a
+    // second, conflicting PATCH.
+    private readonly HashSet<string> _togglingTaskIds = [];
+
+    private ActionPlanModel? _plan;
     private bool _busy;
 
     public ActionPlanPage(ActionPlanService plans)
@@ -125,6 +131,8 @@ public sealed class ActionPlanPage : ContentPage
 
     private void ShowPlan(ActionPlanModel plan)
     {
+        _plan = plan;
+
         var today = DateOnly.FromDateTime(DateTime.Now);
 
         var content = new List<IView>
@@ -168,9 +176,9 @@ public sealed class ActionPlanPage : ContentPage
             Margin = new Thickness(0, 8, 0, 0),
         };
 
-    // One task, as a card. Ticking it off is TASK-013 — until then the state is
-    // shown and not editable, rather than offering a checkbox that does nothing.
-    private static View TaskCard(ActionPlanTask task)
+    // One task, as a card. Tapping it toggles completion — a checkbox would
+    // say the same thing with an extra element to place and tap.
+    private View TaskCard(ActionPlanTask task)
     {
         var lines = new VerticalStackLayout
         {
@@ -198,7 +206,7 @@ public sealed class ActionPlanPage : ContentPage
             lines.Add(new Label { Text = task.Description, FontSize = 14, Opacity = 0.85 });
         }
 
-        return new Border
+        var card = new Border
         {
             Padding = new Thickness(16),
             Opacity = task.IsCompleted ? 0.6 : 1,
@@ -206,6 +214,45 @@ public sealed class ActionPlanPage : ContentPage
             Stroke = Color.FromArgb("#40808080"),
             Content = lines,
         };
+
+        var tap = new TapGestureRecognizer();
+        tap.Tapped += async (_, _) => await ToggleAsync(task);
+        card.GestureRecognizers.Add(tap);
+
+        return card;
+    }
+
+    // Completes or un-completes the tapped task, then re-renders from the
+    // server's answer rather than flipping the flag locally — the response
+    // carries whatever the server actually recorded (its own completion
+    // time, its own idempotency), which is what the strikethrough must
+    // reflect.
+    private async Task ToggleAsync(ActionPlanTask task)
+    {
+        if (_plan is null || !_togglingTaskIds.Add(task.TaskId))
+        {
+            return;
+        }
+
+        try
+        {
+            var updated = task.IsCompleted
+                ? await _plans.UncompleteAsync(task.TaskId)
+                : await _plans.CompleteAsync(task.TaskId);
+
+            ShowPlan(_plan with
+            {
+                Tasks = [.. _plan.Tasks.Select(existing => existing.TaskId == updated.TaskId ? updated : existing)],
+            });
+        }
+        catch (Exception)
+        {
+            await DisplayAlertAsync("Първата крачка", "Няма връзка със сървъра.", "Добре");
+        }
+        finally
+        {
+            _togglingTaskIds.Remove(task.TaskId);
+        }
     }
 
     private Button RetryButton(string automationId) =>

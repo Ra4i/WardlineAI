@@ -667,16 +667,16 @@ public sealed class DiaryPage : ContentPage
             presetRow.Add(button);
         }
 
-        var add = new Button { Text = DiaryLabels.AddTag };
+        var add = new Button { Text = DiaryLabels.AddTag, HorizontalOptions = LayoutOptions.Start };
         add.Clicked += (_, _) => AddTag(tags(), input, render);
 
-        var entryRow = new Grid { ColumnSpacing = 8 };
-
-        entryRow.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-        entryRow.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
-
-        entryRow.Add(input, 0);
-        entryRow.Add(add, 1);
+        // Stacked rather than side-by-side: a Grid with the button in the Auto
+        // column pins it flush against the screen's right edge, which is
+        // exactly where the floating SOS button sits on every page, leaving
+        // the two fighting for the same touch target. Putting the button on
+        // its own row below the entry, left-aligned, keeps it clear of the
+        // SOS button regardless of screen width.
+        var entryRow = new VerticalStackLayout { Spacing = 8, Children = { input, add } };
 
         return Section(
             title,
