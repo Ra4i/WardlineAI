@@ -14,15 +14,11 @@ namespace WardlineAI.Api.Contracts.Preferences;
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class UpdatePreferencesRequest
 {
-    [JsonPropertyName("notificationsEnabled")]
     public bool? NotificationsEnabled { get; set; }
 
-    [JsonPropertyName("safeModeDefault")]
     public bool? SafeModeDefault { get; set; }
 
-    [JsonPropertyName("appLockEnabled")]
     public bool? AppLockEnabled { get; set; }
 
-    [JsonPropertyName("language")]
     public string? Language { get; set; }
 }

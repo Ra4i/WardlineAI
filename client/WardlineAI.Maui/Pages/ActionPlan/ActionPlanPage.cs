@@ -240,10 +240,13 @@ public sealed class ActionPlanPage : ContentPage
                 ? await _plans.UncompleteAsync(task.TaskId)
                 : await _plans.CompleteAsync(task.TaskId);
 
-            ShowPlan(_plan with
-            {
-                Tasks = [.. _plan.Tasks.Select(existing => existing.TaskId == updated.TaskId ? updated : existing)],
-            });
+            ShowPlan(new ActionPlanModel(
+                _plan.PlanId,
+                _plan.Title,
+                _plan.Status,
+                _plan.RiskAssessmentId,
+                _plan.CreatedAt,
+                [.. _plan.Tasks.Select(existing => existing.TaskId == updated.TaskId ? updated : existing)]));
         }
         catch (Exception)
         {

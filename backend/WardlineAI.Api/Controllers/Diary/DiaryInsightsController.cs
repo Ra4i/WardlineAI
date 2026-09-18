@@ -56,14 +56,14 @@ public class DiaryInsightsController(
             ? new DiaryInsightsResponse(
                 DiaryInsightStatuses.NotEnoughData,
                 [],
-                EntryCount: 0,
+                entryCount: 0,
 
                 // Zero rather than a guess at the AI service's threshold. Nobody
                 // has asked it yet, and this backend does not own that number —
                 // inventing one here would be a promise about how much more
                 // diary is needed that nothing has actually made.
-                MinimumEntries: 0,
-                GeneratedAt: null)
+                minimumEntries: 0,
+                generatedAt: null)
             : new DiaryInsightsResponse(
                 current.Status,
                 [

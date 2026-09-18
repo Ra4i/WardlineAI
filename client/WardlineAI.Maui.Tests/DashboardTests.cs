@@ -470,9 +470,9 @@ public class DashboardTests
             [
                 new RiskPredictionItem("weekday_spike", "В петък желанието е по-силно.", "Планирай предварително."),
             ],
-            EntryCount: 21,
-            MinimumEntries: 14,
-            GeneratedAt: DateTimeOffset.UtcNow));
+            entryCount: 21,
+            minimumEntries: 14,
+            generatedAt: DateTimeOffset.UtcNow));
 
         var card = RiskPredictionCard(presenter);
 
@@ -489,7 +489,7 @@ public class DashboardTests
         var presenter = new DashboardPresenter(AppMode.Problem);
 
         presenter.ShowRiskPrediction(new RiskPredictions(
-            RiskPredictionStatuses.NotEnoughData, [], EntryCount: 3, MinimumEntries: 14, GeneratedAt: null));
+            RiskPredictionStatuses.NotEnoughData, [], entryCount: 3, minimumEntries: 14, generatedAt: null));
 
         Assert.Equal(DashboardCard.NoDataYet, RiskPredictionCard(presenter).Value);
     }
@@ -517,9 +517,9 @@ public class DashboardTests
         presenter.ShowRiskPrediction(new RiskPredictions(
             RiskPredictionStatuses.Ok,
             [new RiskPredictionItem("weekday_spike", "В петък е по-тежко.", "Планирай предварително.")],
-            EntryCount: 21,
-            MinimumEntries: 14,
-            GeneratedAt: DateTimeOffset.UtcNow));
+            entryCount: 21,
+            minimumEntries: 14,
+            generatedAt: DateTimeOffset.UtcNow));
 
         Assert.Equal(CardState.Loaded, RiskPredictionCard(presenter).State);
 
@@ -542,9 +542,9 @@ public class DashboardTests
         presenter.ShowRiskPrediction(new RiskPredictions(
             RiskPredictionStatuses.Ok,
             [new RiskPredictionItem("weekday_spike", "В петък е по-тежко.", "Планирай предварително.")],
-            EntryCount: 21,
-            MinimumEntries: 14,
-            GeneratedAt: DateTimeOffset.UtcNow));
+            entryCount: 21,
+            minimumEntries: 14,
+            generatedAt: DateTimeOffset.UtcNow));
 
         Assert.DoesNotContain(presenter.Cards, card => card.Title == "Прогноза за риск");
     }

@@ -9,6 +9,12 @@ namespace WardlineAI.Maui.Tests;
 // held per user, which is what makes a simulated restart meaningful.
 public sealed class FakeSessionApi : HttpMessageHandler
 {
+    // Matches what the client actually sends: PostAsJsonAsync serializes with
+    // web defaults (camelCase) whether or not the DTO carries a
+    // [JsonPropertyName] attribute, so this fake must read it back the same
+    // way rather than with JsonSerializer's plain, case-sensitive default.
+    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
+
     private readonly HashSet<string> _validTokens = [];
     private readonly Dictionary<string, string?> _modes = [];
     private readonly Dictionary<string, UserPreferences> _preferences = [];
@@ -360,7 +366,7 @@ public sealed class FakeSessionApi : HttpMessageHandler
             }
         }
 
-        _preferences[userId] = current with
+        _preferences[userId] = new UserPreferences
         {
             NotificationsEnabled = Bool(update, "notificationsEnabled") ?? current.NotificationsEnabled,
             SafeModeDefault = Bool(update, "safeModeDefault") ?? current.SafeModeDefault,
@@ -385,7 +391,7 @@ public sealed class FakeSessionApi : HttpMessageHandler
             return new HttpResponseMessage(HttpStatusCode.BadRequest);
         }
 
-        var submission = JsonSerializer.Deserialize<SubmitAssessmentRequest>(body);
+        var submission = JsonSerializer.Deserialize<SubmitAssessmentRequest>(body, SerializerOptions);
         var answers = submission?.Answers ?? [];
 
         var answered = answers
@@ -738,7 +744,7 @@ public sealed class FakeSessionApi : HttpMessageHandler
         return Json(
             HttpStatusCode.Created,
             new SosEventResult(
-                $"sos-{SosTriggers}", DateTimeOffset.UtcNow, ContactNotified: false, NotificationStatus: "pending"));
+                $"sos-{SosTriggers}", DateTimeOffset.UtcNow, contactNotified: false, notificationStatus: "pending"));
     }
 
     private static HttpResponseMessage Json<T>(HttpStatusCode status, T body) =>

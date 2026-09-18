@@ -1,23 +1,36 @@
-using System.Text.Json.Serialization;
-
 namespace WardlineAI.Maui.Services;
 
 // Mirrors WardlineAI.Api.Entities.UserPreferences. The API always returns the
 // complete set, so every property is non-nullable and the defaults here match
 // the server's — they are only ever seen before the first GET lands.
-public sealed record UserPreferences
+public sealed class UserPreferences : IEquatable<UserPreferences>
 {
-    [JsonPropertyName("notificationsEnabled")]
     public bool NotificationsEnabled { get; init; } = true;
 
-    [JsonPropertyName("safeModeDefault")]
     public bool SafeModeDefault { get; init; }
 
-    [JsonPropertyName("appLockEnabled")]
     public bool AppLockEnabled { get; init; }
 
-    [JsonPropertyName("language")]
     public string Language { get; init; } = Languages.Bulgarian;
+
+    public bool Equals(UserPreferences? other) =>
+        other is not null
+        && EqualityComparer<bool>.Default.Equals(NotificationsEnabled, other.NotificationsEnabled)
+        && EqualityComparer<bool>.Default.Equals(SafeModeDefault, other.SafeModeDefault)
+        && EqualityComparer<bool>.Default.Equals(AppLockEnabled, other.AppLockEnabled)
+        && EqualityComparer<string>.Default.Equals(Language, other.Language);
+
+    public override bool Equals(object? obj) => Equals(obj as UserPreferences);
+
+    public override int GetHashCode() => HashCode.Combine(NotificationsEnabled, SafeModeDefault, AppLockEnabled, Language);
+
+    public override string ToString() =>
+        $"UserPreferences {{ NotificationsEnabled = {NotificationsEnabled}, SafeModeDefault = {SafeModeDefault}, AppLockEnabled = {AppLockEnabled}, Language = {Language} }}";
+
+    public static bool operator ==(UserPreferences? left, UserPreferences? right) =>
+        ReferenceEquals(left, right) || (left is not null && left.Equals(right));
+
+    public static bool operator !=(UserPreferences? left, UserPreferences? right) => !(left == right);
 }
 
 public static class Languages

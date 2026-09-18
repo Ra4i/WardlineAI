@@ -7,19 +7,15 @@ namespace WardlineAI.Maui.Services.Preferences;
 // changed elsewhere.
 public sealed class PreferencesUpdate
 {
-    [JsonPropertyName("notificationsEnabled")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? NotificationsEnabled { get; set; }
 
-    [JsonPropertyName("safeModeDefault")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? SafeModeDefault { get; set; }
 
-    [JsonPropertyName("appLockEnabled")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? AppLockEnabled { get; set; }
 
-    [JsonPropertyName("language")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Language { get; set; }
 }

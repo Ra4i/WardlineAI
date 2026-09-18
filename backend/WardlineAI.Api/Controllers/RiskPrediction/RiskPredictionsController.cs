@@ -37,13 +37,13 @@ public class RiskPredictionsController(RiskPredictionService predictions, ICurre
             ? new RiskPredictionsResponse(
                 RiskPredictionStatuses.NotEnoughData,
                 [],
-                EntryCount: 0,
+                entryCount: 0,
 
                 // Zero rather than a guess at the AI service's threshold —
                 // nobody has been forecast for yet, and this backend does not
                 // own that number.
-                MinimumEntries: 0,
-                GeneratedAt: null)
+                minimumEntries: 0,
+                generatedAt: null)
             : new RiskPredictionsResponse(
                 current.Status,
                 [

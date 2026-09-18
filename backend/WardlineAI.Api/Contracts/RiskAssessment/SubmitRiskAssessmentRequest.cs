@@ -9,7 +9,6 @@ namespace WardlineAI.Api.Contracts.RiskAssessment;
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class SubmitRiskAssessmentRequest
 {
-    [JsonPropertyName("answers")]
     public List<SubmittedAnswer>? Answers { get; set; }
 }
 
@@ -20,9 +19,7 @@ public sealed class SubmitRiskAssessmentRequest
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class SubmittedAnswer
 {
-    [JsonPropertyName("questionId")]
     public string? QuestionId { get; set; }
 
-    [JsonPropertyName("value")]
     public int? Value { get; set; }
 }

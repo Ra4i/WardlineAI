@@ -4,8 +4,19 @@ namespace WardlineAI.Maui.Services.Education;
 
 // One question from a quiz item's body — the backend's
 // {"questions":[{"prompt":...,"options":[...],"correctIndex":...}]} shape.
-public sealed record EducationQuizQuestion(string Prompt, IReadOnlyList<string> Options, int CorrectIndex)
+public sealed class EducationQuizQuestion : IEquatable<EducationQuizQuestion>
 {
+    public string Prompt { get; init; }
+    public IReadOnlyList<string> Options { get; init; }
+    public int CorrectIndex { get; init; }
+
+    public EducationQuizQuestion(string prompt, IReadOnlyList<string> options, int correctIndex)
+    {
+        Prompt = prompt;
+        Options = options;
+        CorrectIndex = correctIndex;
+    }
+
     // Reads every question straight out of the raw body a quiz item carries —
     // the one place that shape is parsed, so a viewer never touches
     // JsonElement itself. A question missing a field it needs is skipped
@@ -41,4 +52,22 @@ public sealed record EducationQuizQuestion(string Prompt, IReadOnlyList<string> 
 
         return result;
     }
+
+    public bool Equals(EducationQuizQuestion? other) =>
+        other is not null
+        && EqualityComparer<string>.Default.Equals(Prompt, other.Prompt)
+        && EqualityComparer<IReadOnlyList<string>>.Default.Equals(Options, other.Options)
+        && EqualityComparer<int>.Default.Equals(CorrectIndex, other.CorrectIndex);
+
+    public override bool Equals(object? obj) => Equals(obj as EducationQuizQuestion);
+
+    public override int GetHashCode() => HashCode.Combine(Prompt, Options, CorrectIndex);
+
+    public override string ToString() =>
+        $"EducationQuizQuestion {{ Prompt = {Prompt}, Options = {Options}, CorrectIndex = {CorrectIndex} }}";
+
+    public static bool operator ==(EducationQuizQuestion? left, EducationQuizQuestion? right) =>
+        ReferenceEquals(left, right) || (left is not null && left.Equals(right));
+
+    public static bool operator !=(EducationQuizQuestion? left, EducationQuizQuestion? right) => !(left == right);
 }

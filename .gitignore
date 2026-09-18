@@ -1,6 +1,55 @@
+# Local environment and secrets
 .env
-docs
+.env.*
+!.env.example
+!**/.env.test
 
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# .NET and MAUI build output
+**/bin/
+**/obj/
+TestResults/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.csproj.user
+*.Backup.tmp
+
+# Visual Studio and VS Code
+.vs/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# Mobile signing and packaged artifacts
+*.apk
+*.aab
+*.apks
+*.idsig
+*.ipa
+*.keystore
+*.jks
+*.p12
+*.pfx
+
+# OS and local tooling
 .DS_Store
 Thumbs.db
-screenshots
+.claude/
+/screenshots/

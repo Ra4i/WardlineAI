@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Scalar.AspNetCore;
 using WardlineAI.Api.Configuration;
 using WardlineAI.Api.Extensions;
@@ -32,7 +33,24 @@ builder.Services.AddWardlineGamification();
 builder.Services.AddWardlineChallenges();
 builder.Services.AddWardlineSosNotifications();
 builder.Services.AddWardlineRateLimiting();
-builder.Services.AddSignalR();
+
+// Both minimal-API and SignalR JSON default to camel case already, but
+// pinning it explicitly here is what every DTO's now-absent
+// [JsonPropertyName] attribute used to guarantee individually — see the
+// removal pass this line covers. MVC's own JsonOptions (used by every
+// [ApiController] response) already defaults to camel case out of the box
+// and needs no equivalent call here.
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+});
+
+builder.Services.AddSignalR()
+    .AddJsonProtocol(options =>
+    {
+        options.PayloadSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+    });
+
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
