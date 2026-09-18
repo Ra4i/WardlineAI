@@ -25,6 +25,11 @@ public static class SettingsLabels
     // order the spec pins (see SettingsScreenTests).
     public const string Privacy = "Поверителност и данни";
 
+    // Same reasoning, same placement rule, for the section that repeats the
+    // disclaimer's two statements read-only — see DisclaimerLabels for the
+    // wording itself and TASK-006a for why there are two, not one.
+    public const string About = "За приложението";
+
     // What a failure says, and the button that does something about it.
     //
     // Each names what did not happen rather than what went wrong: "could not

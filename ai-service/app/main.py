@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.adaptation import AdaptationError, CompletionRecord, adapt_tasks
 from app.chat_flow import ChatFlowError, advance
 from app.config import Settings
+from app.emotion_classifier import EmotionClassifier
 from app.insights import DiaryEntry, analyze_diary
 from app.planning import PlanningError, generate_plan
 from app.risk_prediction import ChatSignal, DiarySignal, TaskSignal, predict_risk
@@ -176,6 +177,14 @@ class PredictRiskRequest(BaseModel):
     tasks: list[PredictRiskTaskSignalRequest] = Field(default_factory=list)
 
 
+class ClassifyEmotionRequest(BaseModel):
+    """The one message POST /classify-emotion tags."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    message: str
+
+
 class ChatTurnRequest(BaseModel):
     """One turn of the guided companion chat, as the C# backend sends it.
 
@@ -207,6 +216,12 @@ def create_app() -> FastAPI:
 
     app = FastAPI(title="WardlineAI AI Service")
     app.state.settings = settings
+
+    # Loaded once, here, rather than on first request: an untrained or
+    # missing artifact must crash app startup immediately — see
+    # EmotionClassifier and training/train_emotion_classifier.py — not fail
+    # invisibly on whichever request happens to arrive first.
+    app.state.emotion_classifier = EmotionClassifier(model_path=settings.emotion_model_path)
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -377,6 +392,22 @@ def create_app() -> FastAPI:
             ) from error
 
         return turn.as_dict()
+
+    # Pure ML inference, the same statelessness as every endpoint above:
+    # nothing is read from or written to a database, and no external model is
+    # ever called — the tag comes from the artifact loaded once at startup.
+    # See app/emotion_classifier.py and training/train_emotion_classifier.py.
+    @app.post("/classify-emotion")
+    def classify_emotion_endpoint(request: ClassifyEmotionRequest) -> dict[str, object]:
+        if not request.message.strip():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="message must not be empty.",
+            )
+
+        result = app.state.emotion_classifier.classify(request.message)
+
+        return result.as_dict()
 
     return app
 

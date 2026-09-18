@@ -21,9 +21,12 @@ namespace WardlineAI.Maui.Services;
 //                    notification will be able to deep-link straight to one.
 public static class AppRoutes
 {
-    // Pre-mode screens. Neither belongs to a mode: they are what runs before
-    // one is known.
+    // Pre-mode screens. None belongs to a mode: they are what runs before one
+    // is known. Disclaimer sits between the other two, matching the order
+    // StartupRouter actually checks them in: session first, then acceptance,
+    // then mode.
     public const string Startup = "startup";
+    public const string Disclaimer = "disclaimer";
     public const string ModeSelection = "mode-selection";
 
     // The safety-critical one. Pushed, never a tab, so it is reachable from
@@ -88,6 +91,7 @@ public static class AppRoutes
     public static IReadOnlyList<string> Declared { get; } =
     [
         Startup,
+        Disclaimer,
         ModeSelection,
         .. AppModes.All.SelectMany(mode => TabsFor(mode).Select(screen => Tab(mode, screen))),
     ];

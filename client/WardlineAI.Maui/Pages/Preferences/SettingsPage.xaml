@@ -2,6 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:services="clr-namespace:WardlineAI.Maui.Services"
+             xmlns:disclaimer="clr-namespace:WardlineAI.Maui.Services.Disclaimer"
              x:Class="WardlineAI.Maui.Pages.Preferences.SettingsPage"
              Shell.NavBarIsVisible="True"
              Title="{x:Static services:SettingsLabels.Title}">
@@ -58,6 +59,20 @@
             <Button x:Name="PrivacyButton"
                     Text="{x:Static services:SettingsLabels.Privacy}"
                     Clicked="OnPrivacyClicked" />
+
+            <!-- Read-only: the same two statements DisclaimerPage shows once
+                 on first launch (TASK-006a), repeated here so a returning
+                 user can find them again without a second acceptance. -->
+            <VerticalStackLayout Spacing="8">
+                <Label Text="{x:Static services:SettingsLabels.About}"
+                       FontAttributes="Bold" />
+                <Label Text="{x:Static disclaimer:DisclaimerLabels.NotLicensedProvider}"
+                       FontSize="13"
+                       Opacity="0.9" />
+                <Label Text="{x:Static disclaimer:DisclaimerLabels.StudentProject}"
+                       FontSize="13"
+                       Opacity="0.9" />
+            </VerticalStackLayout>
 
             <!-- A failure says what did not happen and offers to do it again.
                  The button is the difference between a retryable error and a

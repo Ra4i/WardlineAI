@@ -15,6 +15,7 @@
          Content is assigned in the code-behind rather than through
          ContentTemplate so these are built by the DI container. -->
     <ShellContent x:Name="StartupContent" Route="startup" />
+    <ShellContent x:Name="DisclaimerContent" Route="disclaimer" />
     <ShellContent x:Name="ModeSelectionContent" Route="mode-selection" />
 
     <!-- One TabBar per mode. A TabBar, not a Flyout: the tab set is the mode's

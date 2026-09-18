@@ -126,6 +126,26 @@ public class SettingsScreenTests
         Assert.Contains("SettingsLabels.Retry}", xaml, StringComparison.Ordinal);
     }
 
+    // TASK-006a: the same two disclaimer statements DisclaimerPage shows once
+    // are also readable here, read-only, so a returning user is not the only
+    // one who never sees them again.
+    [Fact]
+    public void The_screen_repeats_both_disclaimer_statements_read_only()
+    {
+        var xaml = Xaml();
+
+        Assert.Contains("SettingsLabels.About}", xaml, StringComparison.Ordinal);
+        Assert.Contains("DisclaimerLabels.NotLicensedProvider}", xaml, StringComparison.Ordinal);
+        Assert.Contains("DisclaimerLabels.StudentProject}", xaml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_about_heading_is_bulgarian_and_distinct_from_the_other_fields()
+    {
+        Assert.Contains(SettingsLabels.About, c => c is >= 'Ѐ' and <= 'ӿ');
+        Assert.DoesNotContain(SettingsLabels.About, All, StringComparer.Ordinal);
+    }
+
     private static string[] All =>
     [
         SettingsLabels.Title,

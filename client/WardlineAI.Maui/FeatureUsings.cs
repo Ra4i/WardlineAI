@@ -1,6 +1,7 @@
 global using WardlineAI.Maui.Pages.ActionPlan;
 global using WardlineAI.Maui.Pages.Dashboard;
 global using WardlineAI.Maui.Pages.Diary;
+global using WardlineAI.Maui.Pages.Disclaimer;
 global using WardlineAI.Maui.Pages.Education;
 global using WardlineAI.Maui.Pages.Preferences;
 global using WardlineAI.Maui.Pages.Privacy;
@@ -14,6 +15,7 @@ global using WardlineAI.Maui.Services.Chat;
 global using WardlineAI.Maui.Services.Dashboard;
 global using WardlineAI.Maui.Services.Gamification;
 global using WardlineAI.Maui.Services.Diary;
+global using WardlineAI.Maui.Services.Disclaimer;
 global using WardlineAI.Maui.Services.Education;
 global using WardlineAI.Maui.Services.Preferences;
 global using WardlineAI.Maui.Services.Privacy;

@@ -33,6 +33,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<TrustedContactsService>();
         builder.Services.AddSingleton<SafeModeService>();
         builder.Services.AddSingleton<IConsentStore, DevicePreferencesConsentStore>();
+        builder.Services.AddSingleton<IDisclaimerConsentStore, DevicePreferencesDisclaimerConsentStore>();
         builder.Services.AddSingleton<IGeolocationProvider, DeviceGeolocationProvider>();
         builder.Services.AddSingleton<CrisisResourcesService>();
         builder.Services.AddSingleton<SosEventsService>();
@@ -68,6 +69,7 @@ public static class MauiProgram
 
         // The shell's own screens: one instance each, assigned as ShellContent.
         builder.Services.AddSingleton<StartupPage>();
+        builder.Services.AddSingleton<DisclaimerPage>();
         builder.Services.AddSingleton<ModeSelectionPage>();
         builder.Services.AddSingleton<ProblemDashboardPage>();
         builder.Services.AddSingleton<ParentDashboardPage>();

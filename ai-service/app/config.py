@@ -1,5 +1,8 @@
 import os
 from dataclasses import dataclass
+from pathlib import Path
+
+from app.emotion_labels import DEFAULT_MODEL_PATH
 
 
 @dataclass(frozen=True)
@@ -12,11 +15,20 @@ class Settings:
     # deployment that hands us a connection string fails loudly at startup.
     database_url: str | None
 
+    # Overridable so a test can point this at a missing or malformed file
+    # and assert that app startup fails loudly rather than silently serving
+    # garbage predictions — see EmotionClassifier. Every real deployment
+    # leaves this at its default, DEFAULT_MODEL_PATH.
+    emotion_model_path: Path
+
     @classmethod
     def from_env(cls) -> "Settings":
         return cls(
             environment=os.getenv("WARDLINE_ENV", "development"),
             database_url=os.getenv("DATABASE_URL") or None,
+            emotion_model_path=Path(os.environ["EMOTION_MODEL_PATH"])
+            if os.getenv("EMOTION_MODEL_PATH")
+            else DEFAULT_MODEL_PATH,
         )
 
     def validate(self) -> None:

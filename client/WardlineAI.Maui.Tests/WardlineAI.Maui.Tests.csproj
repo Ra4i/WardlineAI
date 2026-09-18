@@ -35,6 +35,8 @@
     <Compile Include="..\WardlineAI.Maui\Services\Diary\DiaryLabels.cs" Link="Services\Diary\DiaryLabels.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Diary\DiaryService.cs" Link="Services\Diary\DiaryService.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Diary\IDiaryDraftStore.cs" Link="Services\Diary\IDiaryDraftStore.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Disclaimer\DisclaimerLabels.cs" Link="Services\Disclaimer\DisclaimerLabels.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Disclaimer\IDisclaimerConsentStore.cs" Link="Services\Disclaimer\IDisclaimerConsentStore.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Education\EducationContentTypes.cs" Link="Services\Education\EducationContentTypes.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Education\EducationItem.cs" Link="Services\Education\EducationItem.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Education\EducationLabels.cs" Link="Services\Education\EducationLabels.cs" />

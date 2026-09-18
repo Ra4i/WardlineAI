@@ -6,6 +6,7 @@ public partial class AppShell : Shell
 {
     public AppShell(
         StartupPage startup,
+        DisclaimerPage disclaimer,
         ModeSelectionPage modeSelection,
         ProblemDashboardPage problem,
         ParentDashboardPage parent,
@@ -21,6 +22,7 @@ public partial class AppShell : Shell
         InitializeComponent();
 
         StartupContent.Content = startup;
+        DisclaimerContent.Content = disclaimer;
         ModeSelectionContent.Content = modeSelection;
         ProblemContent.Content = problem;
         ParentContent.Content = parent;

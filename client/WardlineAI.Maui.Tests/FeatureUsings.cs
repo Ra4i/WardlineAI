@@ -1,6 +1,7 @@
 global using WardlineAI.Maui.Services.ActionPlan;
 global using WardlineAI.Maui.Services.Dashboard;
 global using WardlineAI.Maui.Services.Diary;
+global using WardlineAI.Maui.Services.Disclaimer;
 global using WardlineAI.Maui.Services.Education;
 global using WardlineAI.Maui.Services.Gamification;
 global using WardlineAI.Maui.Services.Preferences;
