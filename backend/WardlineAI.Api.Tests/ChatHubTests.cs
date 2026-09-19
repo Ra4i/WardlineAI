@@ -1,31 +1,32 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
-using System.Text.Json;
 using System.Threading.Channels;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using WardlineAI.Api.Contracts.Chat;
 using WardlineAI.Api.Services.Chat;
 
 namespace WardlineAI.Api.Tests;
 
 // TASK-018's backend half: the hub, and everything this backend owns around
-// it, now that the companion chat calls an LLM provider directly (see
-// LlmChatService, ChatTurnOrchestrator) instead of relaying to ai-service's
-// retired POST /chat.
+// it, now that the companion chat is driven by an in-house dialogue engine
+// (see DialogueEngineService, ChatTurnOrchestrator) instead of relaying to
+// ai-service's retired POST /chat or calling an LLM provider directly (the
+// retired LlmChatService).
 //
-// What the LLM actually says is never asserted here — FakeLlmService hands
-// back whatever a test scripts, the same way the retired ai-service pytest
-// suite was never re-proved by this file either. What is tested here is
-// everything the C# side is responsible for: that a connection without a
-// session is refused before it ever reaches a hub method, that a reply
-// streams back chunk by chunk, that a turn is persisted on both sides of
-// the exchange, that the right system prompt and the right message history
-// reach the provider, and that TASK-019's crisis-resources pointer always
-// surfaces regardless of what the LLM said or whether it could be reached
-// at all.
+// Exact reply wording is asserted only through DI-resolved ResponseBankRepository
+// membership checks, never hardcoded here — see DialogueEngineServiceTests for
+// the content-level checks (persona wording, no-immediate-repeat) that do not
+// need a live hub connection at all. What is tested here is everything the
+// C# side is responsible for: that a connection without a session is refused
+// before it ever reaches a hub method, that a reply streams back chunk by
+// chunk, that a turn is persisted on both sides of the exchange, that the
+// right persona bank is used, and that TASK-019's crisis-resources pointer
+// always surfaces regardless of what the classifier said or whether it
+// could be reached at all.
 [Collection(nameof(PostgresCollection))]
 public class ChatHubTests(PostgresFixture fixture)
 {
@@ -60,8 +61,7 @@ public class ChatHubTests(PostgresFixture fixture)
     [Fact]
     public async Task Sending_a_message_streams_the_reply_chunk_by_chunk()
     {
-        var llm = FakeLlmService.Replying("Разбирам те. ", "Искаш ли да поговорим повече?");
-        using var factory = CreateFactory(llm: llm);
+        using var factory = CreateFactory();
         var (token, _) = await SignedInAsync(factory);
 
         await using var connection = BuildConnection(factory, token);
@@ -70,21 +70,21 @@ public class ChatHubTests(PostgresFixture fixture)
         var turn = await SendAsync(connection, "Тежко ми е днес");
 
         Assert.False(turn.IsError);
-        Assert.Equal("Разбирам те. Искаш ли да поговорим повече?", turn.ReplyText);
+        Assert.False(string.IsNullOrWhiteSpace(turn.ReplyText));
 
-        // More than one chunk reached the client — a reply assembled from a
-        // single round trip would not prove streaming actually happened.
+        // More than one chunk reached the client — every bank reply is
+        // longer than DialogueEngineService's own chunk size, so a reply
+        // assembled from a single round trip would not prove chunking
+        // actually happened.
         Assert.True(turn.ChunkCount > 1);
     }
 
     [Fact]
     public async Task Both_sides_of_the_exchange_are_persisted()
     {
-        var ai = FakeAiService.Scoring(45, RiskLevels.Moderate)
-            .ThenClassifyingEmotion(FakeAiService.ClassifyingEmotion("sad"));
-        var llm = FakeLlmService.Replying("Разбирам те.");
-        using var factory = CreateFactory(ai, llm);
+        using var factory = CreateFactory(ai: FakeAiService.ClassifyingEmotion("sad"));
         var (token, userId) = await SignedInAsync(factory);
+        var banks = factory.Services.GetRequiredService<ResponseBankRepository>();
 
         await using var connection = BuildConnection(factory, token);
         await connection.StartAsync();
@@ -98,21 +98,21 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.Equal("Тежко ми е", messages[0].Content);
         Assert.Equal("sad", messages[0].EmotionTag);
         Assert.Equal(MessageRoles.Assistant, messages[1].Role);
-        Assert.Equal("Разбирам те.", messages[1].Content);
+        Assert.Contains(messages[1].Content, banks.ForMode(UserMode.Problem)[EmotionTags.Sad]);
         Assert.Null(messages[1].EmotionTag);
     }
 
-    // Emotion classification failing must never fail, or even delay, the
-    // reply — the message is still tagged, just with the honest "no reading
-    // available" answer.
+    // ---- Fallback (classify-emotion unreachable) -------------------------------
+
+    // Emotion classification failing must never fail, or even prevent, the
+    // reply — the message is still tagged, and answered, with the honest
+    // "no reading was available" answer: neutral.
     [Fact]
-    public async Task An_unreachable_emotion_classifier_falls_back_to_a_neutral_tag()
+    public async Task An_unreachable_emotion_classifier_falls_back_to_the_neutral_bank()
     {
-        var ai = FakeAiService.Scoring(45, RiskLevels.Moderate)
-            .ThenClassifyingEmotion(FakeAiService.Unreachable());
-        var llm = FakeLlmService.Replying("Здравей.");
-        using var factory = CreateFactory(ai, llm);
+        using var factory = CreateFactory(ai: FakeAiService.Unreachable());
         var (token, userId) = await SignedInAsync(factory);
+        var banks = factory.Services.GetRequiredService<ResponseBankRepository>();
 
         await using var connection = BuildConnection(factory, token);
         await connection.StartAsync();
@@ -124,66 +124,7 @@ public class ChatHubTests(PostgresFixture fixture)
         var messages = await MessagesForAsync(userId);
 
         Assert.Equal("neutral", messages[0].EmotionTag);
-    }
-
-    [Fact]
-    public async Task An_unreachable_llm_provider_is_reported_as_an_error()
-    {
-        using var factory = CreateFactory(llm: FakeLlmService.Unreachable());
-        var (token, _) = await SignedInAsync(factory);
-
-        await using var connection = BuildConnection(factory, token);
-        await connection.StartAsync();
-
-        var turn = await SendAsync(connection, "Здрасти");
-
-        Assert.True(turn.IsError);
-    }
-
-    // Nothing is persisted for a turn that failed outright — a plan that did
-    // not grow tonight is invisible to its owner, and the same is true here:
-    // there is nothing for the next turn's history to be confused by.
-    [Fact]
-    public async Task An_unreachable_llm_provider_persists_nothing()
-    {
-        using var factory = CreateFactory(llm: FakeLlmService.Unreachable());
-        var (token, userId) = await SignedInAsync(factory);
-
-        await using var connection = BuildConnection(factory, token);
-        await connection.StartAsync();
-
-        await SendAsync(connection, "Здрасти");
-
-        Assert.Empty(await MessagesForAsync(userId));
-    }
-
-    // ---- What the LLM provider is told ----------------------------------------
-
-    [Fact]
-    public async Task The_conversations_history_is_sent_on_the_next_turn()
-    {
-        var llm = FakeLlmService
-            .Replying("Какво те притеснява?")
-            .ThenReplying("Разбирам.");
-        using var factory = CreateFactory(llm: llm);
-        var (token, _) = await SignedInAsync(factory);
-
-        await using var connection = BuildConnection(factory, token);
-        await connection.StartAsync();
-
-        await SendAsync(connection, "Тежко ми е");
-        await SendAsync(connection, "Стресът от училище");
-
-        var sent = JsonSerializer.Deserialize<JsonElement>(llm.ObservedRequests[^1]);
-        var messages = sent.GetProperty("messages").EnumerateArray().ToList();
-
-        Assert.Equal(3, messages.Count);
-        Assert.Equal("user", messages[0].GetProperty("role").GetString());
-        Assert.Equal("Тежко ми е", messages[0].GetProperty("content").GetString());
-        Assert.Equal("assistant", messages[1].GetProperty("role").GetString());
-        Assert.Equal("Какво те притеснява?", messages[1].GetProperty("content").GetString());
-        Assert.Equal("user", messages[2].GetProperty("role").GetString());
-        Assert.Equal("Стресът от училище", messages[2].GetProperty("content").GetString());
+        Assert.Contains(messages[1].Content, banks.ForMode(UserMode.Problem)[EmotionTags.Neutral]);
     }
 
     // ---- Load-on-open and resuming across a reconnect ---------------------------
@@ -203,14 +144,13 @@ public class ChatHubTests(PostgresFixture fixture)
     }
 
     // The verification case: a scripted multi-turn conversation persists
-    // across a simulated reconnect.
+    // across a simulated reconnect. Assistant wording is not asserted here
+    // (it is chosen from a bank, not scripted) — only that a reply exists
+    // for each turn, in order, alongside the user's own known text.
     [Fact]
     public async Task A_multi_turn_conversation_persists_across_a_reconnect()
     {
-        var llm = FakeLlmService
-            .Replying("Какво те притеснява?")
-            .ThenReplying("Разбирам.");
-        using var factory = CreateFactory(llm: llm);
+        using var factory = CreateFactory();
         var (token, _) = await SignedInAsync(factory);
 
         await using (var first = BuildConnection(factory, token))
@@ -228,7 +168,7 @@ public class ChatHubTests(PostgresFixture fixture)
 
         Assert.Equal(2, history.Count);
         Assert.Equal("Тежко ми е", history[0].Content);
-        Assert.Equal("Какво те притеснява?", history[1].Content);
+        Assert.False(string.IsNullOrWhiteSpace(history[1].Content));
 
         // And the conversation continues rather than starting over — a
         // second turn on the resumed connection reads its history from
@@ -239,76 +179,86 @@ public class ChatHubTests(PostgresFixture fixture)
 
         Assert.Equal(4, after.Count);
         Assert.Equal("Стресът от училище", after[2].Content);
-        Assert.Equal("Разбирам.", after[3].Content);
+        Assert.False(string.IsNullOrWhiteSpace(after[3].Content));
     }
 
-    // ---- Persona / system prompt (TASK-018, TASK-020) ---------------------------
+    // ---- Persona (TASK-018, TASK-020) --------------------------------------------
 
+    // Every parent.json variant deliberately names the child or the parent's
+    // own role — see that file's own header comment — so this is a genuine
+    // check that the parent bank, not the psychologist one, answered.
     [Fact]
-    public async Task A_parent_mode_account_is_sent_the_parent_system_prompt()
+    public async Task A_parent_mode_account_is_answered_from_the_parent_bank()
     {
-        var llm = FakeLlmService.Replying("Как мога да помогна?");
-        using var factory = CreateFactory(llm: llm);
+        using var factory = CreateFactory();
         var (token, _) = await SignedInAsync(factory);
         await SetModeAsync(factory, token, "parent");
 
         await using var connection = BuildConnection(factory, token);
         await connection.StartAsync();
 
-        await SendAsync(connection, "Синът ми се прибира много късно");
+        var turn = await SendAsync(connection, "Синът ми се прибира много късно");
 
-        var sent = JsonSerializer.Deserialize<JsonElement>(llm.ObservedRequests[^1]);
-
-        Assert.Equal(ChatSystemPrompts.Parent, sent.GetProperty("system").GetString());
+        Assert.True(MentionsTheChildOrParentRole(turn.ReplyText));
     }
 
     [Fact]
-    public async Task A_problem_mode_account_is_sent_the_psychologist_system_prompt()
+    public async Task A_problem_mode_account_is_answered_from_the_psychologist_bank()
     {
-        var llm = FakeLlmService.Replying("Какво те притеснява?");
-        using var factory = CreateFactory(llm: llm);
+        using var factory = CreateFactory();
         var (token, _) = await SignedInAsync(factory);
         await SetModeAsync(factory, token, "problem");
 
         await using var connection = BuildConnection(factory, token);
         await connection.StartAsync();
 
-        await SendAsync(connection, "Добре съм");
+        var turn = await SendAsync(connection, "Добре съм");
 
-        var sent = JsonSerializer.Deserialize<JsonElement>(llm.ObservedRequests[^1]);
+        Assert.False(MentionsTheChildOrParentRole(turn.ReplyText));
+    }
 
-        Assert.Equal(ChatSystemPrompts.Psychologist, sent.GetProperty("system").GetString());
+    // TASK-020 only ever added a parent persona — friend mode reuses the
+    // psychologist bank, documented on ResponseBankRepository.ForMode.
+    [Fact]
+    public async Task A_friend_mode_account_falls_back_to_the_psychologist_bank()
+    {
+        using var factory = CreateFactory();
+        var (token, _) = await SignedInAsync(factory);
+        await SetModeAsync(factory, token, "friend");
+
+        await using var connection = BuildConnection(factory, token);
+        await connection.StartAsync();
+
+        var turn = await SendAsync(connection, "Добре съм");
+
+        Assert.False(MentionsTheChildOrParentRole(turn.ReplyText));
     }
 
     [Fact]
-    public async Task An_account_with_no_mode_set_yet_defaults_to_the_psychologist_system_prompt()
+    public async Task An_account_with_no_mode_set_yet_defaults_to_the_psychologist_bank()
     {
-        var llm = FakeLlmService.Replying("Какво те притеснява?");
-        using var factory = CreateFactory(llm: llm);
+        using var factory = CreateFactory();
         var (token, _) = await SignedInAsync(factory);
 
         await using var connection = BuildConnection(factory, token);
         await connection.StartAsync();
 
-        await SendAsync(connection, "Добре съм");
+        var turn = await SendAsync(connection, "Добре съм");
 
-        var sent = JsonSerializer.Deserialize<JsonElement>(llm.ObservedRequests[^1]);
-
-        Assert.Equal(ChatSystemPrompts.Psychologist, sent.GetProperty("system").GetString());
+        Assert.False(MentionsTheChildOrParentRole(turn.ReplyText));
     }
 
     // ---- Crisis resources (TASK-019) --------------------------------------------
 
-    // The hard rule, proved end to end through the hub: a crisis-risk
-    // message always yields a reply pointing to 112, whatever the LLM itself
-    // produced.
+    // The hard rule, proved end to end through the hub: a crisis phrase
+    // always yields a reply pointing to 112, whatever the classifier itself
+    // returned (here, unscripted — the keyword check alone must be enough).
     [Theory]
     [InlineData("Искам да се самоубия")]
     [InlineData("Порязвам се напоследък")]
     public async Task A_crisis_phrase_always_yields_a_reply_pointing_to_crisis_resources(string crisisPhrase)
     {
-        var llm = FakeLlmService.Replying("Чувам те.");
-        using var factory = CreateFactory(llm: llm);
+        using var factory = CreateFactory();
         var (token, _) = await SignedInAsync(factory);
 
         await using var connection = BuildConnection(factory, token);
@@ -321,12 +271,37 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.Contains("112", turn.ReplyText, StringComparison.Ordinal);
     }
 
-    // The safety net: the crisis pointer does not depend on the LLM being
-    // reachable at all.
-    [Fact]
-    public async Task A_crisis_phrase_still_surfaces_resources_when_the_llm_is_unreachable()
+    // The verification case, ported from TASK-019: every crisis-risk-tagged
+    // message yields a reply carrying the crisis-resources pointer, with
+    // zero exceptions — even for ordinary-looking text that trips no
+    // keyword, and in every persona.
+    [Theory]
+    [InlineData("problem")]
+    [InlineData("parent")]
+    [InlineData("friend")]
+    public async Task A_crisis_risk_emotion_tag_always_yields_a_reply_pointing_to_crisis_resources(string mode)
     {
-        using var factory = CreateFactory(llm: FakeLlmService.Unreachable());
+        using var factory = CreateFactory(ai: FakeAiService.ClassifyingEmotion("crisis-risk"));
+        var (token, _) = await SignedInAsync(factory);
+        await SetModeAsync(factory, token, mode);
+
+        await using var connection = BuildConnection(factory, token);
+        await connection.StartAsync();
+
+        var turn = await SendAsync(connection, "Добре съм днес");
+
+        Assert.False(turn.IsError);
+        Assert.True(turn.CrisisFlag);
+        Assert.Contains("112", turn.ReplyText, StringComparison.Ordinal);
+    }
+
+    // The safety net: the crisis pointer does not depend on ai-service being
+    // reachable at all — the keyword check alone (CrisisKeywords) still
+    // fires even though the classifier's own tag falls back to neutral.
+    [Fact]
+    public async Task A_crisis_phrase_still_surfaces_resources_when_the_classifier_is_unreachable()
+    {
+        using var factory = CreateFactory(ai: FakeAiService.Unreachable());
         var (token, _) = await SignedInAsync(factory);
 
         await using var connection = BuildConnection(factory, token);
@@ -342,8 +317,7 @@ public class ChatHubTests(PostgresFixture fixture)
     [Fact]
     public async Task An_ordinary_message_never_raises_the_crisis_flag()
     {
-        var llm = FakeLlmService.Replying("Здравей.");
-        using var factory = CreateFactory(llm: llm);
+        using var factory = CreateFactory();
         var (token, _) = await SignedInAsync(factory);
 
         await using var connection = BuildConnection(factory, token);
@@ -360,8 +334,7 @@ public class ChatHubTests(PostgresFixture fixture)
     [Fact]
     public async Task A_strangers_history_never_appears_in_someone_elses()
     {
-        var llm = FakeLlmService.Replying("Какво те притеснява?");
-        using var factory = CreateFactory(llm: llm);
+        using var factory = CreateFactory();
 
         var (strangerToken, _) = await SignedInAsync(factory);
         await using (var strangerConnection = BuildConnection(factory, strangerToken))
@@ -387,11 +360,8 @@ public class ChatHubTests(PostgresFixture fixture)
     [Fact]
     public async Task Sending_messages_past_the_configured_limit_is_throttled()
     {
-        var llm = FakeLlmService.Replying("Reply one").ThenReplying("Reply two");
-
         using var factory = new WardlineApiFactory(
             connectionString: fixture.ConnectionString,
-            llmHandler: llm,
             configurationOverrides: new Dictionary<string, string?>
             {
                 ["RateLimiting:ChatPermitLimit"] = "2",
@@ -408,9 +378,7 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.False(first.IsError);
         Assert.False(second.IsError);
 
-        // The third call never reaches the LLM provider at all — only two
-        // turns were scripted above, and this would fail with an unscripted
-        // call if the throttle did not stop it first.
+        // The third call is throttled before the turn ever runs.
         var third = await SendAsync(connection, "three");
 
         Assert.True(third.IsError);
@@ -418,8 +386,11 @@ public class ChatHubTests(PostgresFixture fixture)
 
     // ---- Helpers ------------------------------------------------------------------
 
-    private WardlineApiFactory CreateFactory(FakeAiService? ai = null, FakeLlmService? llm = null) =>
-        new(connectionString: fixture.ConnectionString, aiHandler: ai, llmHandler: llm);
+    private static bool MentionsTheChildOrParentRole(string text) =>
+        text.Contains("дете", StringComparison.Ordinal) || text.Contains("родител", StringComparison.Ordinal);
+
+    private WardlineApiFactory CreateFactory(FakeAiService? ai = null) =>
+        new(connectionString: fixture.ConnectionString, aiHandler: ai);
 
     private static HubConnection BuildConnection(WardlineApiFactory factory, string? token) =>
         new HubConnectionBuilder()
@@ -472,7 +443,7 @@ public class ChatHubTests(PostgresFixture fixture)
 
     private sealed record ChatTurnResult(string ReplyText, bool CrisisFlag, bool IsError, int ChunkCount);
 
-    // Sets the signed-in account's mode — the one thing the system prompt is
+    // Sets the signed-in account's mode — the one thing the persona bank is
     // actually resolved from, per TASK-020 (see ChatService.ResolveModeAsync).
     private static async Task SetModeAsync(WardlineApiFactory factory, string token, string mode)
     {

@@ -6,13 +6,16 @@ using WardlineAI.Api.Data;
 namespace WardlineAI.Api.Services.RiskPrediction;
 
 // Gathers a person's recent diary, chat and task-completion history, asks the
-// AI service what it forecasts from them, and stores the answer.
+// trained risk predictor (TASK-036/042) what it forecasts from them, and
+// stores the answer.
 //
 // The split is the same one DiaryInsightsService keeps: this reads the rows,
-// sends them, and writes back what came home. It does not decide what counts
-// as a correlation, how strong one has to be, or how many diary entries are
-// enough — all of that is the pure function in the AI service's
-// app/risk_prediction.py, tested over there against synthetic histories.
+// sends them, and writes back what came home. It does not decide what the
+// forecast is, how confident to be in it, or how many diary days are enough
+// — all of that is app/risk_predictor.py's trained model, which is genuine
+// ML inference and stays in the AI service rather than moving to this
+// backend the way DiaryInsightsAnalyzer/TaskAdaptationLogic did for their
+// own, rule-based features.
 //
 // Called from exactly one place: the nightly sweep. Unlike diary insights,
 // there is deliberately no on-demand path and no queue — TASK-021 requires
@@ -101,16 +104,17 @@ public sealed class RiskPredictionService(
             return false;
         }
 
-        // Kinds and counts only — never the statements themselves, which are
-        // about a person's own days and have no business in a log file.
+        // The category and confidence only — never the strategy sentence,
+        // which is about a person's own days and has no business in a log
+        // file.
         logger.LogInformation(
-            "Forecast risk from {DiaryCount} diary entries for user {UserId}: {Status}, "
-            + "{PredictionCount} predictions ({Kinds}).",
-            prediction.EntryCount,
+            "Forecast risk from {DaysProvided} diary days for user {UserId}: {Status}, "
+            + "{Prediction} at {Confidence} confidence.",
+            prediction.DaysProvided,
             userId,
             prediction.Status,
-            prediction.Predictions.Count,
-            string.Join(", ", prediction.Predictions.Select(p => p.Kind)));
+            prediction.Prediction,
+            prediction.Confidence);
 
         return true;
     }
@@ -207,9 +211,11 @@ public sealed class RiskPredictionService(
         ];
     }
 
-    // The trailing diary window. The note is not selected, the same as
-    // DiaryInsightsService.WindowForAsync and for the same reason — it is the
-    // diary's free-text half, and nothing analyses it.
+    // The trailing diary window — mood, craving and whether the day was used,
+    // the trained model's own feature set (see
+    // app/risk_predictor_labels.build_features). The note is not selected,
+    // the same as DiaryInsightsService.WindowForAsync and for the same
+    // reason — it is the diary's free-text half, and nothing analyses it.
     private async Task<List<PredictRiskDiaryEntry>> DiaryWindowAsync(
         Guid userId, DateOnly from, CancellationToken cancellationToken)
     {
@@ -219,10 +225,10 @@ public sealed class RiskPredictionService(
             .OrderByDescending(entry => entry.EntryDate)
             .ThenByDescending(entry => entry.CreatedAt)
             .Take(_options.MaxDiaryEntries)
-            .Select(entry => new { entry.EntryDate, entry.Craving, entry.Triggers })
+            .Select(entry => new { entry.EntryDate, entry.Mood, entry.Craving, entry.UsedToday })
             .ToListAsync(cancellationToken);
 
-        return [.. rows.Select(row => new PredictRiskDiaryEntry(row.EntryDate, row.Craving, row.Triggers.Tags))];
+        return [.. rows.Select(row => new PredictRiskDiaryEntry(row.EntryDate, row.Mood, row.Craving, row.UsedToday))];
     }
 
     // The trailing chat window: one signal per user turn that carries an
@@ -289,11 +295,15 @@ public sealed class RiskPredictionService(
         }
 
         existing.Status = prediction.Status;
-        existing.EntryCount = prediction.EntryCount;
-        existing.MinimumEntries = prediction.MinimumEntries;
+        existing.DaysProvided = prediction.DaysProvided;
+        existing.MinimumDays = prediction.MinimumDays;
 
-        existing.Predictions = RiskPredictionSet.From(
-            prediction.Predictions.Select(p => new RiskPredictionItem(p.Kind, p.Statement, p.Strategy)));
+        // Null together on a not-enough-data reading — AiServiceClient has
+        // already refused anything else, so there is nothing further to
+        // validate here.
+        existing.Prediction = prediction.Prediction;
+        existing.Confidence = prediction.Confidence;
+        existing.Strategy = prediction.Strategy;
 
         existing.GeneratedAt = now;
         existing.UpdatedAt = now;

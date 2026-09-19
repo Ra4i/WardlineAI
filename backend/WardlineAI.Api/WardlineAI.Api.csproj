@@ -21,4 +21,15 @@
     <PackageReference Include="Scalar.AspNetCore" Version="2.17.2" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The dialogue engine's curated reply banks (see DialogueEngineService,
+         ResponseBankRepository) — plain data, not compiled in, so editing
+         tone or wording is a content change rather than a recompile. Already
+         included as Content by the SDK's own default globs; this only adds
+         the copy-to-output behaviour appsettings*.json gets by convention. -->
+    <Content Update="Data\DialogueResponses\**\*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
 </Project>

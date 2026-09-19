@@ -8,12 +8,14 @@ using WardlineAI.Api.Services.Chat;
 namespace WardlineAI.Api.Hubs;
 
 // The 24/7 companion chat's transport — TASK-018 (psychologist) and
-// TASK-020 (parent), both on this one hub, now speaking directly to an LLM
-// provider (see LlmChatService) instead of relaying to ai-service's retired
-// POST /chat. This file only moves a streamed reply between the client and
-// ChatTurnOrchestrator, which owns everything about what a turn actually
-// does; which persona speaks lives in the caller's own stored mode, read by
-// ChatService.ResolveModeAsync, never a value the client can choose.
+// TASK-020 (parent), both on this one hub, now driven by an in-house
+// dialogue engine (see DialogueEngineService) that selects a canned reply
+// from a curated bank instead of calling an LLM provider or relaying to
+// ai-service's retired POST /chat. This file only moves a streamed reply
+// between the client and ChatTurnOrchestrator, which owns everything about
+// what a turn actually does; which persona speaks lives in the caller's own
+// stored mode, read by ChatService.ResolveModeAsync, never a value the
+// client can choose.
 //
 // [Authorize] here is exactly what it is on a controller: a connection
 // without a valid session token never reaches a hub method at all, which is
@@ -48,8 +50,8 @@ public sealed class ChatHub(
     }
 
     // One turn: stores what the person typed, streams the assistant's reply
-    // back chunk by chunk as the LLM provider sends them, and stores the
-    // finished reply once the stream ends. A CancellationToken parameter is
+    // back chunk by chunk as the dialogue engine produces them, and stores
+    // the finished reply once the stream ends. A CancellationToken parameter is
     // fine here, unlike on an ordinary Task-returning hub method — SignalR
     // auto-supplies one, bound to the connection's own lifetime, on any
     // streaming hub method, which is exactly what an async iterator like

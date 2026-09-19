@@ -1255,15 +1255,19 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnName("id")
                         .HasDefaultValueSql("gen_random_uuid()");
 
+                    b.Property<double?>("Confidence")
+                        .HasColumnType("double precision")
+                        .HasColumnName("confidence");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
-                    b.Property<int>("EntryCount")
+                    b.Property<int>("DaysProvided")
                         .HasColumnType("integer")
-                        .HasColumnName("entry_count");
+                        .HasColumnName("days_provided");
 
                     b.Property<DateTimeOffset>("GeneratedAt")
                         .ValueGeneratedOnAdd()
@@ -1271,22 +1275,24 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnName("generated_at")
                         .HasDefaultValueSql("now()");
 
-                    b.Property<int>("MinimumEntries")
+                    b.Property<int>("MinimumDays")
                         .HasColumnType("integer")
-                        .HasColumnName("minimum_entries");
+                        .HasColumnName("minimum_days");
 
-                    b.Property<string>("Predictions")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("jsonb")
-                        .HasColumnName("predictions")
-                        .HasDefaultValueSql("'{\"predictions\":[]}'::jsonb");
+                    b.Property<string>("Prediction")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("prediction");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("status");
+
+                    b.Property<string>("Strategy")
+                        .HasColumnType("text")
+                        .HasColumnName("strategy");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()

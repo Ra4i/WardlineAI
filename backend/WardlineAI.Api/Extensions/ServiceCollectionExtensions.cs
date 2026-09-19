@@ -38,11 +38,6 @@ public static class ServiceCollectionExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        services.AddOptions<LlmChatOptions>()
-            .Bind(configuration.GetSection(LlmChatOptions.SectionName))
-            .ValidateDataAnnotations()
-            .ValidateOnStart();
-
         services.AddOptions<JwtOptions>()
             .Bind(configuration.GetSection(JwtOptions.SectionName))
             .ValidateDataAnnotations()
@@ -362,12 +357,26 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    // The 24/7 companion chat: the service ChatHub uses for persistence, and
-    // the orchestrator that runs one turn against the LLM provider — see
-    // ChatTurnOrchestrator. Both scoped, the same as every other feature
-    // service here; the hub itself carries no state of its own.
+    // The 24/7 companion chat: the service ChatHub uses for persistence, the
+    // rule-based dialogue engine that replaced calling an LLM provider
+    // directly (see DialogueEngineService), and the orchestrator that runs
+    // one turn — see ChatTurnOrchestrator.
+    //
+    // ResponseBankRepository and ResponseVariantTracker are singletons: the
+    // former loads its JSON data once and never changes it, and the latter's
+    // whole purpose is state that survives the per-hub-method DI scope
+    // SignalR creates for every call to ChatHub.SendMessage — a scoped
+    // instance would forget "what was said last" on literally the next
+    // turn. DialogueEngineService has no scoped dependencies of its own, so
+    // it is a singleton too. ChatService and ChatTurnOrchestrator stay
+    // scoped, the same as every other feature service here, since
+    // ChatService holds a DbContext.
     public static IServiceCollection AddWardlineChat(this IServiceCollection services)
     {
+        services.AddSingleton<ResponseBankRepository>();
+        services.AddSingleton<ResponseVariantTracker>();
+        services.AddSingleton<DialogueEngineService>();
+
         services.AddScoped<ChatService>();
         services.AddScoped<ChatTurnOrchestrator>();
 
@@ -560,25 +569,6 @@ public static class ServiceCollectionExtensions
 
             client.BaseAddress = new Uri(options.BaseUrl);
             client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
-        });
-
-        return services;
-    }
-
-    // The LLM provider the companion chat (TASK-018/020) calls directly —
-    // see LlmChatService. The API key is set on the client's own default
-    // headers exactly once, here, and nowhere in this codebase reads it back
-    // out to log it.
-    public static IServiceCollection AddLlmChatClient(this IServiceCollection services)
-    {
-        services.AddHttpClient<LlmChatService>((provider, client) =>
-        {
-            var options = provider.GetRequiredService<IOptions<LlmChatOptions>>().Value;
-
-            client.BaseAddress = new Uri(options.BaseUrl);
-            client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
-            client.DefaultRequestHeaders.Add("x-api-key", options.ApiKey);
-            client.DefaultRequestHeaders.Add("anthropic-version", "2023-06-01");
         });
 
         return services;

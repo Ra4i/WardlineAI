@@ -6,11 +6,13 @@ namespace WardlineAI.Api.Configuration;
 //
 // Everything here is about scheduling and volume — when the nightly sweep
 // runs, how much diary/chat/task history goes over the wire, how often one
-// person's forecast may be retaken. What counts as a correlation worth
-// naming is the AI service's decision, tuned in its own
-// risk_prediction_config.py; nothing in this file influences it. The same
-// split DiaryInsightsOptions keeps against DiaryInsightsAnalyzer, for the
-// same reason.
+// person's forecast may be retaken. What the forecast actually is — the
+// trained model's classification and how confident to be in it — is genuine
+// ML inference and stays entirely in the AI service (app/risk_predictor.py,
+// app/risk_predictor_labels.py); nothing in this file influences it. The
+// same split DiaryInsightsOptions keeps against DiaryInsightsAnalyzer, except
+// that feature's logic moved into this backend and this one's has not,
+// because this one is a trained model rather than a deterministic rule.
 public class RiskPredictionOptions
 {
     public const string SectionName = "RiskPrediction";

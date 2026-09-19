@@ -5,8 +5,8 @@ using WardlineAI.Api.Services.RiskPrediction;
 
 namespace WardlineAI.Api.Controllers.RiskPrediction;
 
-// What the AI service last forecast from the caller's diary, chat and task
-// history.
+// What the trained risk predictor last forecast from the caller's diary,
+// chat and task history.
 //
 // Reads a stored row and nothing else — unlike DiaryInsightsController, this
 // does not even ask for a background refresh: TASK-021 has no on-demand path
@@ -36,21 +36,22 @@ public class RiskPredictionsController(RiskPredictionService predictions, ICurre
         current is null
             ? new RiskPredictionsResponse(
                 RiskPredictionStatuses.NotEnoughData,
-                [],
-                entryCount: 0,
+                prediction: null,
+                confidence: null,
+                strategy: null,
+                daysProvided: 0,
 
                 // Zero rather than a guess at the AI service's threshold —
                 // nobody has been forecast for yet, and this backend does not
                 // own that number.
-                minimumEntries: 0,
+                minimumDays: 0,
                 generatedAt: null)
             : new RiskPredictionsResponse(
                 current.Status,
-                [
-                    .. current.Predictions.Predictions.Select(prediction =>
-                        new RiskPredictionResponse(prediction.Kind, prediction.Statement, prediction.Strategy)),
-                ],
-                current.EntryCount,
-                current.MinimumEntries,
+                current.Prediction,
+                current.Confidence,
+                current.Strategy,
+                current.DaysProvided,
+                current.MinimumDays,
                 current.GeneratedAt);
 }

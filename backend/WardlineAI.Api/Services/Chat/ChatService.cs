@@ -11,11 +11,11 @@ namespace WardlineAI.Api.Services.Chat;
 // anything to do with what a conversation actually is.
 public sealed class ChatService(WardlineDbContext database, TimeProvider clock)
 {
-    // Which system prompt the caller speaks with, from their own stored mode
+    // Which persona bank the caller speaks with, from their own stored mode
     // (TASK-006) — never a value the client can choose or override, so a
-    // parent-mode account cannot be handed the psychologist's prompt by
-    // accident, or the other way round. See ChatSystemPrompts.ForMode and
-    // CrisisSafety.PointerFor for the mapping and why an unset or friend
+    // parent-mode account cannot be handed the psychologist's bank by
+    // accident, or the other way round. See ResponseBankRepository.ForMode
+    // and CrisisSafety.PointerFor for the mapping and why an unset or friend
     // mode falls back to psychologist.
     public async Task<UserMode?> ResolveModeAsync(Guid userId, CancellationToken cancellationToken) =>
         await database.Users

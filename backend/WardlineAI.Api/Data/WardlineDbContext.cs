@@ -324,20 +324,7 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
                 $"status IN ('{string.Join("', '", RiskPredictionStatuses.All)}')"));
 
             entity.Property(e => e.Status).HasMaxLength(32).IsRequired();
-
-            // The same jsonb-with-a-comparer arrangement as diary_insights'
-            // Insights column: without the comparer EF would compare
-            // RiskPredictionSet by reference and never notice a new forecast.
-            entity.Property(e => e.Predictions)
-                .HasColumnType("jsonb")
-                .HasDefaultValueSql($"'{RiskPredictionSet.Empty.ToJson()}'::jsonb")
-                .HasConversion(
-                    value => value.ToJson(),
-                    json => RiskPredictionSet.FromJson(json),
-                    new ValueComparer<RiskPredictionSet>(
-                        (left, right) => left!.Equals(right),
-                        value => value.GetHashCode(),
-                        value => value));
+            entity.Property(e => e.Prediction).HasMaxLength(32);
 
             entity.Property(e => e.GeneratedAt).HasDefaultValueSql("now()");
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");

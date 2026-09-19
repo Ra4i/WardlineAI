@@ -14,10 +14,10 @@ namespace WardlineAI.Api.Tests;
 // than over HTTP — see RiskAssessmentScoringTests.cs,
 // PlanGeneratorServiceTests.cs, TaskAdaptationTests.cs and
 // DiaryInsightsAnalyzerTests.cs. Chat (TASK-018/020) has moved the other
-// way: ChatHub now calls the LLM provider directly (see LlmChatService) and
-// only its emotion-tagging side call to ai-service's /classify-emotion still
-// comes through here — see FakeLlmService for the provider side of a chat
-// test. The Scoring() and Planning()/ThenPlanning() members below are kept
+// way: its reply now comes from an in-house dialogue engine (see
+// DialogueEngineService) with no model or network call behind it at all, and
+// only its emotion-tagging call to ai-service's /classify-emotion (TASK-034)
+// still comes through here. The Scoring() and Planning()/ThenPlanning() members below are kept
 // only as generic base handlers and chaining points for tests still setting
 // one up; their bodies go nowhere, because nothing ever calls /score-risk or
 // /generate-plan any more.
@@ -83,7 +83,7 @@ public sealed class FakeAiService : HttpMessageHandler
     }
 
     // And risk prediction onto the rest. TASK-021's nightly sweep calls
-    // /predict-risk on its own, never alongside the other routes in one
+    // /predict-risk-ml on its own, never alongside the other routes in one
     // request, but the shared-handler arrangement is kept for consistency
     // with every other feature here.
     private FakeAiService? _riskResponder;
@@ -96,7 +96,7 @@ public sealed class FakeAiService : HttpMessageHandler
         return this;
     }
 
-    // The bodies the backend sent to /predict-risk, reached through the
+    // The bodies the backend sent to /predict-risk-ml, reached through the
     // outer handler like ClassifyEmotionRequests below is.
     public List<string> PredictRiskRequests => _riskResponder?.ObservedRequests ?? ObservedRequests;
 
@@ -138,7 +138,7 @@ public sealed class FakeAiService : HttpMessageHandler
             }
         }
 
-        if (path == "/predict-risk")
+        if (path == "/predict-risk-ml")
         {
             PredictRiskCalls++;
 
@@ -199,45 +199,43 @@ public sealed class FakeAiService : HttpMessageHandler
             }),
         });
 
-    // A forecast as POST /predict-risk returns it.
+    // A forecast as POST /predict-risk-ml returns it — a single
+    // classification, not a list: the trained model always resolves an "ok"
+    // bundle to exactly one of RiskPredictionCategories, never to "no
+    // pattern found" the way the retired rule-based detectors could.
     //
-    // What a given bundle yields is the AI service's decision, and its pytest
-    // suite is where "Friday craving after a conflict trigger yields matching
-    // predictions" is proved. This fake decides nothing: it answers with
-    // whatever the test configured, so what is under test here is what the
-    // backend does with each answer.
+    // What a given bundle yields is the AI service's decision, and its
+    // pytest suite (test_predict_risk_ml_endpoint.py) is where "a rich
+    // synthetic history yields a valid category and a strategy" is proved.
+    // This fake decides nothing: it answers with whatever the test
+    // configured, so what is under test here is what the backend does with
+    // each answer.
     public static FakeAiService PredictingRisk(
-        int entryCount, params (string Kind, string Statement, string Strategy)[] predictions) =>
+        int daysProvided,
+        string prediction = "elevated_risk",
+        double confidence = 0.72,
+        string strategy = "Довърши поне една малка задача днес и сподели как се чувстваш.") =>
         new(HttpStatusCode.OK, new
         {
             status = "ok",
-            entryCount,
-            minimumEntries = 14,
-            predictions = predictions.Select(prediction => new
-            {
-                kind = prediction.Kind,
-                statement = prediction.Statement,
-                strategy = prediction.Strategy,
-                strength = 1.0,
-            }),
+            daysProvided,
+            minimumDays = 14,
+            prediction,
+            confidence,
+            strategy,
         });
-
-    // Enough diary to forecast from, and nothing correlated in it. Distinct
-    // from the state below, and the two must stay distinguishable all the way
-    // to the screen.
-    public static FakeAiService PredictingRiskWithNoPattern(int entryCount) =>
-        PredictingRisk(entryCount);
 
     // Too little diary to forecast from — what the AI service answers when
     // the bundle's diary half is thinner than it needs, regardless of how
-    // much chat or task history came with it.
-    public static FakeAiService PredictingRiskAsTooShort(int entryCount, int minimumEntries = 14) =>
+    // much chat or task history came with it. No prediction/confidence/
+    // strategy at all, mirroring RiskAssessment.as_dict()'s own conditional
+    // inclusion.
+    public static FakeAiService PredictingRiskAsTooShort(int daysProvided, int minimumDays = 14) =>
         new(HttpStatusCode.OK, new
         {
             status = "not_enough_data",
-            entryCount,
-            minimumEntries,
-            predictions = Array.Empty<object>(),
+            daysProvided,
+            minimumDays,
         });
 
     // A status this backend has never heard of, which must not be written
@@ -246,9 +244,24 @@ public sealed class FakeAiService : HttpMessageHandler
         new(HttpStatusCode.OK, new
         {
             status = "probably_fine",
-            entryCount = 21,
-            minimumEntries = 14,
-            predictions = Array.Empty<object>(),
+            daysProvided = 21,
+            minimumDays = 14,
+        });
+
+    // An "ok" reading missing its strategy — the AI service promises the
+    // three always arrive together; getting one without a usable strategy
+    // means something over there is wrong, and AiServiceClient refuses it
+    // rather than storing a category nobody can act on.
+    public static FakeAiService PredictingRiskWithoutAStrategy(
+        int daysProvided, string prediction = "elevated_risk", double confidence = 0.6) =>
+        new(HttpStatusCode.OK, new
+        {
+            status = "ok",
+            daysProvided,
+            minimumDays = 14,
+            prediction,
+            confidence,
+            strategy = "   ",
         });
 
     // A tag as POST /classify-emotion returns it.

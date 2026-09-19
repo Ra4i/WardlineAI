@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using WardlineAI.Api.Entities.RiskPrediction;
 using WardlineAI.Api.Services.RiskPrediction;
 
 namespace WardlineAI.Api.Services;
@@ -13,8 +14,8 @@ public sealed class AiServiceClient(HttpClient httpClient, ILogger<AiServiceClie
         return response.IsSuccessStatusCode;
     }
 
-    // Forecasts risk from a bundle of diary, chat and task history, or
-    // returns null if it could not be asked.
+    // Forecasts risk from a bundle of diary, chat and task history using the
+    // trained model (TASK-036/042), or returns null if it could not be asked.
     //
     // Null rather than an exception, as with every other call this client
     // makes, and the consequence here is mild: the stored forecast stands
@@ -33,7 +34,7 @@ public sealed class AiServiceClient(HttpClient httpClient, ILogger<AiServiceClie
         try
         {
             using var response = await httpClient.PostAsJsonAsync(
-                "/predict-risk", request, cancellationToken);
+                "/predict-risk-ml", request, cancellationToken);
 
             if (!response.IsSuccessStatusCode)
             {
@@ -60,9 +61,26 @@ public sealed class AiServiceClient(HttpClient httpClient, ILogger<AiServiceClie
                 return null;
             }
 
-            // An empty prediction list is NOT an error here, the same as an
-            // empty insight list is not one for diary analysis: a bundle with
-            // no correlation in it is the ordinary case.
+            if (result.Status == RiskPredictionStatuses.Ok
+                && (!RiskPredictionCategories.IsKnown(result.Prediction)
+                    || result.Confidence is null
+                    || string.IsNullOrWhiteSpace(result.Strategy)))
+            {
+                // An "ok" reading is a promise of all three together — see
+                // RiskPredictionResult's own header. Getting one without them
+                // means something over there is wrong, so it is refused
+                // rather than stored as a category nobody can act on.
+                logger.LogError(
+                    "The AI service returned an unusable risk prediction '{Prediction}'.",
+                    result.Prediction);
+
+                return null;
+            }
+
+            // Not-enough-data with no prediction attached is NOT an error
+            // here, the same as an empty insight list is not one for diary
+            // analysis: a diary too thin to forecast from is the ordinary
+            // case for a new account.
             return result;
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
@@ -83,8 +101,9 @@ public sealed class AiServiceClient(HttpClient httpClient, ILogger<AiServiceClie
     // Tags one message with the trained emotion classifier (TASK-034), or
     // null if it could not be classified. Null rather than an exception, as
     // with every other call this client makes — ChatTurnOrchestrator's job
-    // on a null is to fall back to a neutral tag rather than let a raw
-    // exception stop a reply that has already started streaming.
+    // on a null is to fall back to a neutral tag (and so the neutral
+    // dialogue response bank) rather than let a raw exception stop the turn
+    // before a reply is even selected.
     public async Task<string?> ClassifyEmotionAsync(string message, CancellationToken cancellationToken = default)
     {
         var request = new ClassifyEmotionRequest(message);

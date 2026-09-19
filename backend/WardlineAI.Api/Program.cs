@@ -22,7 +22,6 @@ builder.Services.AddWardlineDatabase();
 builder.Services.AddWardlineErrorHandling();
 builder.Services.AddWardlineAuthentication();
 builder.Services.AddAiServiceClient();
-builder.Services.AddLlmChatClient();
 builder.Services.AddWardlineRiskScoring();
 builder.Services.AddWardlinePlanGeneration();
 builder.Services.AddWardlineTaskAdaptation();
