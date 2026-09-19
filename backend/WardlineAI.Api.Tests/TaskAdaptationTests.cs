@@ -156,9 +156,12 @@ public class TaskAdaptationTests(PostgresFixture fixture)
 
         var record = Assert.Single(history);
 
+        // The real PlanGeneratorService's first task for a low-risk, problem-
+        // mode plan with no dimension standing out — see PlanGeneratorServiceTests
+        // for why this is deterministically what ranks first.
         Assert.True(record.GetProperty("completed").GetBoolean());
-        Assert.Equal("говори-с-един-човек-днес", record.GetProperty("templateId").GetString());
-        Assert.Equal("routine", record.GetProperty("tag").GetString());
+        Assert.Equal("talk-to-one-person", record.GetProperty("templateId").GetString());
+        Assert.Equal("connection", record.GetProperty("tag").GetString());
     }
 
     // A plan's unstarted days are not misses. Forwarding them would report
@@ -176,8 +179,9 @@ public class TaskAdaptationTests(PostgresFixture fixture)
 
         var history = Adaptation(ai).GetProperty("history").EnumerateArray().ToList();
 
-        // Three tasks in the plan, on days 0, 1 and 2 — only today's is history.
-        Assert.Equal(3, plan.Tasks.Count);
+        // Several tasks in the plan, spread one per day starting today —
+        // only today's has arrived, so only it is history.
+        Assert.True(plan.Tasks.Count > 1);
         Assert.Single(history);
         Assert.False(history[0].GetProperty("completed").GetBoolean());
     }
@@ -193,8 +197,8 @@ public class TaskAdaptationTests(PostgresFixture fixture)
         var client = await SignedInAsync(factory);
         var plan = await PlanAsync(client);
 
-        // Backdate the plan's tasks so all three count as history, in a known
-        // order, without waiting three days for it.
+        // Backdate the plan's tasks so all of them count as history, in a
+        // known order, without waiting days for it.
         await BackdateAsync(plan.PlanId);
 
         // Read before adapting: the batch appends rows that were never part of
@@ -212,7 +216,7 @@ public class TaskAdaptationTests(PostgresFixture fixture)
             .Select(record => record.GetProperty("templateId").GetString())
             .ToList();
 
-        Assert.Equal(3, history.Count);
+        Assert.Equal(plan.Tasks.Count, history.Count);
         Assert.Equal(expected, history);
     }
 
@@ -237,7 +241,7 @@ public class TaskAdaptationTests(PostgresFixture fixture)
 
         var history = Adaptation(ai).GetProperty("history").EnumerateArray().Count();
 
-        Assert.Equal(6, history);
+        Assert.Equal(first.Tasks.Count + second.Tasks.Count, history);
     }
 
     // ---- When the job leaves a plan alone -----------------------------------

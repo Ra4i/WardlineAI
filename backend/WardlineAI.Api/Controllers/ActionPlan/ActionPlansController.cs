@@ -12,18 +12,18 @@ namespace WardlineAI.Api.Controllers.ActionPlan;
 
 // Generates and serves action plans.
 //
-// The split: the Python AI service decides what a plan contains, this
-// controller decides how it is stored. Nothing here writes a task title, with
-// the single deliberate exception of FallbackPlan, which exists so a failure
-// over there cannot leave a user staring at an empty screen.
+// Generation (TASK-012) is this backend's own PlanGeneratorService, called
+// in-process — no network hop, no external model, and (see PlanGeneratorService's
+// own comments) no fallback path any more: a valid, scored assessment and a
+// chosen mode always produce a plan.
 [ApiController]
 [Route("action-plans")]
 [Authorize(AuthorizationPolicies.AnonymousSession)]
 public class ActionPlansController(
     WardlineDbContext database,
     ICurrentUser currentUser,
-    AiServiceClient aiService,
     ScoringService scoring,
+    PlanGeneratorService planGenerator,
     TaskAdaptationService adaptation,
     ILogger<ActionPlansController> logger) : ControllerBase
 {
@@ -79,27 +79,9 @@ public class ActionPlansController(
             throw new ValidationException("Choose a mode before generating a plan.");
         }
 
-        var generated = await aiService.GeneratePlanAsync(
-            assessment.RiskLevel,
-            mode,
-            BreakdownFor(assessment),
-            cancellationToken);
+        var generated = planGenerator.Generate(assessment.RiskLevel, mode, BreakdownFor(assessment));
 
-        var source = generated is null ? ActionPlanSources.Fallback : ActionPlanSources.AiService;
-
-        if (generated is null)
-        {
-            // AiServiceClient has already logged why. This records the
-            // consequence: a user received the built-in set rather than a plan
-            // chosen for them.
-            logger.LogWarning(
-                "Falling back to the built-in plan for assessment {AssessmentId}.",
-                assessment.Id);
-
-            generated = FallbackPlan.For(assessment.RiskLevel, mode);
-        }
-
-        var stored = await StoreAsync(assessment, userId, generated, source, cancellationToken);
+        var stored = await StoreAsync(assessment, userId, generated, cancellationToken);
 
         return StatusCode(StatusCodes.Status201Created, Describe(stored));
     }
@@ -156,14 +138,13 @@ public class ActionPlansController(
     // adapts them individually, which a serialised list could not support.
     //
     // The generated document is kept whole on the plan's structure column
-    // alongside them, so what the AI service produced (its tags, the dimension
-    // behind each task, the level it planned for) survives even though the task
-    // rows carry only what the user needs to see.
+    // alongside them, so what PlanGeneratorService produced (its tags, the
+    // dimension behind each task, the level it planned for) survives even
+    // though the task rows carry only what the user needs to see.
     private async Task<ActionPlanEntity> StoreAsync(
         RiskAssessmentEntity assessment,
         Guid userId,
         GeneratedPlan generated,
-        string source,
         CancellationToken cancellationToken)
     {
         // One active plan at a time, so "current" has a single answer.
@@ -183,7 +164,7 @@ public class ActionPlansController(
             UserId = userId,
             Title = generated.Title,
             Status = ActionPlanStatuses.Active,
-            Structure = JsonSerializer.Serialize(new { source, plan = generated }),
+            Structure = JsonSerializer.Serialize(generated),
             Tasks =
             [
                 .. generated.Tasks.Select(task => new ActionPlanTask

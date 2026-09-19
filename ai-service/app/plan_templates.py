@@ -1,18 +1,25 @@
-"""The plan template library, and the one place plan generation is tuned.
+"""The task template library ``/adapt-tasks`` selects from when it grows an
+existing plan.
 
-Everything that decides what a plan contains lives here: the task templates
-themselves, how many tasks each risk level gets, how long a plan runs, and what
-it is called. ``app/planning.py`` holds the selection logic and no content.
+TASK-012's initial plan generation — which risk level gets how many tasks,
+what a plan is titled, and the ranking that picks which templates make the
+first cut — moved to the C# backend's
+WardlineAI.Api.Services.ActionPlan.PlanGeneratorService, because it was never
+AI: a deterministic template library and a documented ranking are business
+logic this backend owns directly. That service keeps its own copy of the
+templates relevant to an initial plan (see its own file for why, and
+FallbackPlan.cs's older comment for the same reasoning applied once already).
+What stays here is the library itself, because ``app/adaptation.py`` still
+reads it to choose what to append to a plan that already exists — a genuinely
+different selection problem (growing a plan by completion history, not
+ranking one from a risk assessment), still this service's job.
 
 The tone is fixed and deliberate. Every title is a thing a person could do
 today, phrased the way a friend would say it — not a clinical instruction and
 never a diagnosis. "Върви пеша една спирка по-рано" is a task. "Reduce
 substance dependency" is not.
 
-Templates are written in Bulgarian because that is what the app speaks. An
-optional LLM step may later reword a selected task for a particular person; it
-refines wording only, and the library below is what it starts from, so a failed
-or disabled LLM still yields a complete, sensible plan.
+Templates are written in Bulgarian because that is what the app speaks.
 """
 
 from dataclasses import dataclass
@@ -60,37 +67,20 @@ TAGS: Final[tuple[str, ...]] = (
 )
 
 # ---------------------------------------------------------------------------
-# How big a plan is
+# The shape of a batch adaptation appends
 # ---------------------------------------------------------------------------
 
-# Roughly one week.
-PLAN_DAYS: Final[int] = 7
-
-# How many tasks each level gets.
-#
-# More risk does not mean a longer list. A person at high risk has the least
-# capacity for a wall of homework, so the difference between levels is what the
-# tasks are, not how many there are — with one extra at moderate, where someone
-# has both the room and the reason to build a routine.
-TASKS_PER_LEVEL: Final[dict[str, int]] = {
-    taxonomy.LEVEL_LOW: 4,
-    taxonomy.LEVEL_MODERATE: 6,
-    taxonomy.LEVEL_HIGH: 5,
-}
-
-# At most this many tasks land on any one day, so a plan never opens with five
-# things due today.
+# At most this many tasks land on any one day, so a batch never piles five
+# things onto today.
 MAX_TASKS_PER_DAY: Final[int] = 1
 
 # ---------------------------------------------------------------------------
 # How much a task asks of someone
 # ---------------------------------------------------------------------------
 
-# Every template carries an effort, and adaptation is what reads it: a week of
+# Every template carries an effort, which adaptation reads: a week of
 # completed tasks earns a harder next batch, a week of missed ones earns a
-# gentler one. Plan generation ignores it — the first plan is chosen by risk and
-# by what the assessment flagged, not by how much someone can take on, because
-# nothing is known about that yet.
+# gentler one.
 #
 # The scale is about activation, not about virtue. A stretch task is not a
 # better task; it is one that costs more to start, so it is the wrong thing to
@@ -101,33 +91,6 @@ EFFORT_STRETCH: Final[int] = 3  # Courage, or a conversation that could go badly
 
 EFFORT_MIN: Final[int] = EFFORT_GENTLE
 EFFORT_MAX: Final[int] = EFFORT_STRETCH
-
-# How strongly a dimension the assessment flagged pulls a task into the plan.
-# Higher means plans track the answers more closely; 0 would make every plan for
-# a given level and mode identical.
-DIMENSION_MATCH_WEIGHT: Final[float] = 10.0
-
-# ---------------------------------------------------------------------------
-# What a plan is called
-# ---------------------------------------------------------------------------
-
-PLAN_TITLES: Final[dict[str, dict[str, str]]] = {
-    MODE_PROBLEM: {
-        taxonomy.LEVEL_LOW: "Първата крачка: да задържим доброто",
-        taxonomy.LEVEL_MODERATE: "Първата крачка: седмица с малки промени",
-        taxonomy.LEVEL_HIGH: "Първата крачка: не си сам в това",
-    },
-    MODE_PARENT: {
-        taxonomy.LEVEL_LOW: "Първата крачка: да останем близо",
-        taxonomy.LEVEL_MODERATE: "Първата крачка: седмица на разговори",
-        taxonomy.LEVEL_HIGH: "Първата крачка: подкрепа и помощ",
-    },
-    MODE_FRIEND: {
-        taxonomy.LEVEL_LOW: "Първата крачка: да бъдеш до него",
-        taxonomy.LEVEL_MODERATE: "Първата крачка: седмица на подкрепа",
-        taxonomy.LEVEL_HIGH: "Първата крачка: как да помогнеш наистина",
-    },
-}
 
 
 @dataclass(frozen=True)
@@ -145,8 +108,9 @@ class TaskTemplate:
 
     tag: str
 
-    # The risk dimensions this task speaks to. Used to pull tasks toward what
-    # the assessment actually flagged; a task with none is generally useful.
+    # The risk dimensions this task speaks to. Adaptation reads dimensions[0]
+    # for the tasks it appends; PlanGeneratorService (C#) uses the full tuple
+    # to rank an initial plan toward what an assessment flagged.
     dimensions: tuple[str, ...]
 
     # The levels and modes this task is appropriate for. Both are filters, not
@@ -154,18 +118,8 @@ class TaskTemplate:
     levels: tuple[str, ...]
     modes: tuple[str, ...]
 
-    # How much this task asks of someone; see the effort scale above. Adaptation
-    # reads it, plan generation does not.
+    # How much this task asks of someone; see the effort scale above.
     effort: int = EFFORT_STEADY
-
-    # Always in the plan, whatever the answers said.
-    #
-    # Ranking by dimension is right for ordinary tasks and wrong for this one:
-    # at high risk, "tell someone" belongs in the plan even when the score was
-    # driven entirely by frequency of use, because the reason a person is at
-    # high risk is not the only thing that matters about it. Essential tasks are
-    # taken first and the rest of the plan is ranked around them.
-    essential: bool = False
 
 
 # The library. Order matters only as a deterministic tie-break between tasks
@@ -261,7 +215,6 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         levels=(taxonomy.LEVEL_HIGH,),
         modes=(MODE_PROBLEM,),
         effort=EFFORT_STRETCH,
-        essential=True,
     ),
     TaskTemplate(
         id="save-a-helpline",
@@ -272,7 +225,6 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         levels=(taxonomy.LEVEL_HIGH,),
         modes=(MODE_PROBLEM,),
         effort=EFFORT_GENTLE,
-        essential=True,
     ),
     TaskTemplate(
         id="plan-one-evening",
@@ -368,7 +320,6 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         levels=(taxonomy.LEVEL_HIGH,),
         modes=(MODE_PARENT,),
         effort=EFFORT_STRETCH,
-        essential=True,
     ),
     TaskTemplate(
         id="parent-take-care-of-yourself",
@@ -460,7 +411,6 @@ TASK_TEMPLATES: Final[tuple[TaskTemplate, ...]] = (
         levels=(taxonomy.LEVEL_HIGH,),
         modes=(MODE_FRIEND,),
         effort=EFFORT_STRETCH,
-        essential=True,
     ),
     TaskTemplate(
         id="friend-save-a-helpline",

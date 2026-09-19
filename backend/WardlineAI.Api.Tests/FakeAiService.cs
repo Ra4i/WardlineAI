@@ -4,15 +4,18 @@ using System.Text.Json;
 
 namespace WardlineAI.Api.Tests;
 
-// Stands in for the Python AI service's HTTP surface — plan generation, task
-// adaptation, diary analysis, risk prediction and chat — so those flows can be
-// tested without running it.
+// Stands in for the Python AI service's HTTP surface — task adaptation,
+// diary analysis, risk prediction and chat — so those flows can be tested
+// without running it.
 //
-// Scoring is not one of these any more: TASK-011's method moved to this
-// backend's own ScoringService and is called in-process, never over HTTP — see
-// RiskAssessmentScoringTests.cs. The Scoring() factory below is kept only as a
-// generic base handler for tests to chain the routes below onto; its score and
-// level arguments go nowhere, because nothing ever calls /score-risk any more.
+// Scoring and plan generation are not among these any more: TASK-011's and
+// TASK-012's methods both moved to this backend's own ScoringService and
+// PlanGeneratorService, called in-process rather than over HTTP — see
+// RiskAssessmentScoringTests.cs and PlanGeneratorServiceTests.cs. The
+// Scoring() and Planning()/ThenPlanning() members below are kept only as
+// generic base handlers and chaining points for tests still setting one up;
+// their bodies go nowhere, because nothing ever calls /score-risk or
+// /generate-plan any more.
 public sealed class FakeAiService : HttpMessageHandler
 {
     private readonly HttpStatusCode _status;
@@ -42,28 +45,32 @@ public sealed class FakeAiService : HttpMessageHandler
             breakdown = breakdown ?? new Dictionary<string, object>(),
         });
 
-    // The service is up but cannot score these answers — an unknown dimension,
-    // a value outside its scale. Identical on every retry.
+    // A generic 422 body — kept for the same reason Scoring() is: some tests
+    // still build one to chain other routes onto.
     public static FakeAiService Refusing() =>
         new(HttpStatusCode.UnprocessableEntity, new { detail = "not a known risk dimension" });
 
     public static FakeAiService Failing(HttpStatusCode status = HttpStatusCode.InternalServerError) =>
         new(status, new { detail = "boom" });
 
-    // Down, refused, or unresolvable: the case the pending-score state exists for.
+    // Down, refused, or unresolvable — still a real, exercised case for the
+    // routes that do stay over HTTP (diary analysis, risk prediction, task
+    // adaptation, chat), each leaving its own stored state exactly as it
+    // found it rather than failing the request the user is waiting on.
     public static FakeAiService Unreachable() =>
         new(HttpStatusCode.OK, null, new HttpRequestException("Connection refused."));
 
-    // Answers 200 with something that is not a score this backend can store.
+    // Answers 200 with a body that is not usable for whatever route reads it.
     public static FakeAiService Returning(object body) => new(HttpStatusCode.OK, body);
 
     private FakeAiService? _planResponder;
 
     public int PlanCalls { get; private set; }
 
-    // Chains a plan response onto the base handler: the argument answers
-    // /generate-plan, the base handler answers anything else (in practice,
-    // nothing — see the header comment).
+    // Chains a response onto the base handler at what used to be
+    // /generate-plan. Kept only for tests that still build one; nothing
+    // routes to it any more, so PlanCalls never advances in a real run — see
+    // the header comment.
     public FakeAiService ThenPlanning(FakeAiService plans)
     {
         _planResponder = plans;

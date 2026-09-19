@@ -568,4 +568,14 @@ public static class ServiceCollectionExtensions
 
         return services;
     }
+
+    // Initial action-plan generation (TASK-012, ported from the Python AI
+    // service). Stateless and dependency-free, the same reasoning as
+    // AddWardlineRiskScoring just above.
+    public static IServiceCollection AddWardlinePlanGeneration(this IServiceCollection services)
+    {
+        services.AddScoped<PlanGeneratorService>();
+
+        return services;
+    }
 }

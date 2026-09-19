@@ -159,69 +159,6 @@ public sealed class AiServiceClient(HttpClient httpClient, ILogger<AiServiceClie
         }
     }
 
-    // Generates an action plan for a scored assessment, or returns null if the
-    // service could not produce one.
-    //
-    // Null rather than an exception for the same reason as scoring, but with a
-    // different consequence: the caller substitutes FallbackPlan, so the user
-    // still gets a list of concrete tasks. Every failure is logged, because a
-    // fallback plan silently replacing a personalised one is exactly the kind
-    // of degradation that should be visible in the logs.
-    public async Task<GeneratedPlan?> GeneratePlanAsync(
-        string level,
-        UserMode mode,
-        IReadOnlyDictionary<string, RiskScoreDimension> breakdown,
-        CancellationToken cancellationToken = default)
-    {
-        var request = new GeneratePlanRequest(level, UserModes.ToWire(mode), breakdown);
-
-        try
-        {
-            using var response = await httpClient.PostAsJsonAsync(
-                "/generate-plan", request, cancellationToken);
-
-            if (!response.IsSuccessStatusCode)
-            {
-                logger.LogError(
-                    "The AI service refused to generate a plan with {StatusCode}. "
-                    + "Falling back to the built-in task set.",
-                    (int)response.StatusCode);
-
-                return null;
-            }
-
-            var plan = await response.Content.ReadFromJsonAsync<GeneratedPlan>(cancellationToken);
-
-            // A plan with no tasks is the one outcome worse than no plan: it
-            // would be stored, fetched, and shown as an empty screen.
-            if (plan is null || plan.Tasks.Count == 0 || string.IsNullOrWhiteSpace(plan.Title))
-            {
-                logger.LogError(
-                    "The AI service returned an unusable plan ({TaskCount} tasks). "
-                    + "Falling back to the built-in task set.",
-                    plan?.Tasks.Count ?? 0);
-
-                return null;
-            }
-
-            return plan;
-        }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
-        {
-            if (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-
-            logger.LogError(
-                exception,
-                "The AI service could not be reached to generate a plan. "
-                + "Falling back to the built-in task set.");
-
-            return null;
-        }
-    }
-
     // Forecasts risk from a bundle of diary, chat and task history, or
     // returns null if it could not be asked.
     //

@@ -7,10 +7,11 @@ namespace WardlineAI.Api.Services.RiskAssessment;
 // This used to be the wire contract with the Python AI service's POST
 // /score-risk; TASK-011's scoring is now this backend's own ScoringService,
 // computed in-process rather than deserialized off an HTTP response. The
-// JsonPropertyName attributes stay: RiskScoreDimension is still sent out,
-// as part of POST /generate-plan's request to the AI service — see
-// GeneratePlanContracts.cs — because personalising a plan is still that
-// service's job even though scoring it is not.
+// JsonPropertyName attributes stay even though nothing serializes this type
+// over HTTP any more (TASK-012 moved plan generation in-process too, the
+// last remaining consumer of RiskScoreDimension outside this file — see
+// PlanGeneratorService.Generate) — removing them buys nothing and a future
+// clinical-review screen may still want this shape wire-ready.
 
 // What ScoringService.Score returns. The breakdown is per-dimension detail
 // explaining the score; it is not persisted, because the method is

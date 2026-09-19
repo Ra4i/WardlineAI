@@ -273,14 +273,26 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
     [Fact]
     public async Task An_unstarted_tasks_future_day_is_not_forwarded()
     {
-        var ai = FakeAiService.Scoring(45, RiskLevels.Moderate)
-            .ThenPlanning(FakeAiService.Planning("Първата крачка", ("Задача", 5)))
-            .ThenPredictingRisk(FakeAiService.PredictingRiskWithNoPattern(1));
+        var ai = FakeAiService.Unreachable().ThenPredictingRisk(FakeAiService.PredictingRiskWithNoPattern(1));
 
         using var factory = CreateFactory(ai);
         var (client, _, userId) = await SignedInAsync(factory);
 
-        await PlanAsync(client);
+        var plan = await PlanAsync(client);
+
+        // PlanGeneratorService always dates something today (see
+        // PlanGeneratorServiceTests.Something_is_doable_today), so a plan
+        // fresh out of generation is not this test's "nothing has arrived
+        // yet" case — pushed thirty days out here instead, directly, the same
+        // way TaskAdaptationTests.BackdateAsync moves dates the other way.
+        await using (var context = fixture.CreateContext())
+        {
+            await context.ActionPlanTasks
+                .Where(task => task.ActionPlanId == Guid.Parse(plan.PlanId))
+                .ExecuteUpdateAsync(setters => setters.SetProperty(
+                    task => task.DueDate, task => task.DueDate!.Value.AddDays(30)));
+        }
+
         await CreateEntryAsync(client);
 
         await RefreshAsync(factory, userId);

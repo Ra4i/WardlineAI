@@ -2,48 +2,15 @@ using System.Text.Json.Serialization;
 
 namespace WardlineAI.Api.Services.ActionPlan;
 
-// The wire contract with the Python AI service's POST /generate-plan.
-
-public sealed class GeneratePlanRequest : IEquatable<GeneratePlanRequest>
-{
-    [JsonPropertyName("level")] public string Level { get; init; }
-    [JsonPropertyName("mode")] public string Mode { get; init; }
-
-    // The breakdown from POST /score-risk, forwarded whole. It is what makes
-    // two plans at the same level differ according to what each person
-    // actually reported, so it is recomputed at generation time rather than
-    // being left out.
-    [JsonPropertyName("breakdown")] public IReadOnlyDictionary<string, RiskScoreDimension> Breakdown { get; init; }
-
-    public GeneratePlanRequest(string level, string mode, IReadOnlyDictionary<string, RiskScoreDimension> breakdown)
-    {
-        Level = level;
-        Mode = mode;
-        Breakdown = breakdown;
-    }
-
-    public bool Equals(GeneratePlanRequest? other) =>
-        other is not null
-        && EqualityComparer<string>.Default.Equals(Level, other.Level)
-        && EqualityComparer<string>.Default.Equals(Mode, other.Mode)
-        && EqualityComparer<IReadOnlyDictionary<string, RiskScoreDimension>>.Default.Equals(Breakdown, other.Breakdown);
-
-    public override bool Equals(object? obj) => Equals(obj as GeneratePlanRequest);
-
-    public override int GetHashCode() => HashCode.Combine(Level, Mode, Breakdown);
-
-    public override string ToString() =>
-        $"GeneratePlanRequest {{ Level = {Level}, Mode = {Mode}, Breakdown = {Breakdown} }}";
-
-    public static bool operator ==(GeneratePlanRequest? left, GeneratePlanRequest? right) =>
-        ReferenceEquals(left, right) || (left is not null && left.Equals(right));
-
-    public static bool operator !=(GeneratePlanRequest? left, GeneratePlanRequest? right) => !(left == right);
-}
-
-// The plan as the AI service produces it. The backend stores this document
-// whole on action_plans.structure and also fans its tasks out into individual
-// action_plan_tasks rows — the rows are what TASK-013 tracks and adapts; the
+// What PlanGeneratorService.Generate produces.
+//
+// This used to be the wire contract with the Python AI service's POST
+// /generate-plan; TASK-012's plan generation is now this backend's own
+// PlanGeneratorService, computed in-process. The JsonPropertyName attributes
+// stay because the shape is still what gets persisted — see
+// ActionPlansController.StoreAsync, which keeps this document whole on
+// action_plans.structure and also fans its tasks out into individual
+// action_plan_tasks rows: the rows are what TASK-013 tracks and adapts, the
 // document is the record of what was generated and why.
 public sealed class GeneratedPlan : IEquatable<GeneratedPlan>
 {

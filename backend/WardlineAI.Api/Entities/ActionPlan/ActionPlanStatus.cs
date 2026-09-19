@@ -15,17 +15,3 @@ public static class ActionPlanStatuses
 
     public static IReadOnlyList<string> All { get; } = [Active, Superseded];
 }
-
-// Where a plan's tasks came from. Stored on the plan so a later reader can tell
-// a generated plan from the fallback one without guessing from its contents.
-public static class ActionPlanSources
-{
-    public const string AiService = "ai_service";
-
-    // The backend's own safe set, used when the AI service could not produce a
-    // plan. An empty plan screen is not an option — someone who has just
-    // answered twelve questions about their drug use is owed something to do.
-    public const string Fallback = "fallback";
-
-    public static IReadOnlyList<string> All { get; } = [AiService, Fallback];
-}

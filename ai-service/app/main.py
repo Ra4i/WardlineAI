@@ -8,37 +8,9 @@ from app.chat_flow import ChatFlowError, advance
 from app.config import Settings
 from app.emotion_classifier import EmotionClassifier
 from app.insights import DiaryEntry, analyze_diary
-from app.planning import PlanningError, generate_plan
 from app.risk_prediction import ChatSignal, DiarySignal, TaskSignal, predict_risk
 from app.risk_predictor import RiskPredictor
 from app.risk_predictor_labels import MAXIMUM_DIARY_DAYS
-
-
-class BreakdownEntry(BaseModel):
-    """One dimension's detail, as the C# backend's ScoringService computes it.
-
-    Scoring itself is backend business logic, not AI — TASK-011's rule-based
-    method moved to WardlineAI.Api.Services.RiskAssessment.ScoringService, and
-    this service no longer scores anything. Only the ratio is read here; the
-    rest of the entry is accepted so the backend can forward a breakdown whole
-    rather than picking it apart first.
-    """
-
-    model_config = ConfigDict(extra="ignore")
-
-    ratio: float | None = None
-
-
-class GeneratePlanRequest(BaseModel):
-    model_config = ConfigDict(extra="ignore", populate_by_name=True)
-
-    level: str
-    mode: str
-
-    # Optional: a plan can be built from level and mode alone. Supplying it is
-    # what makes two plans at the same level differ according to what the two
-    # people actually reported.
-    breakdown: dict[str, BreakdownEntry] = Field(default_factory=dict)
 
 
 class CompletionRecordRequest(BaseModel):
@@ -261,36 +233,11 @@ def create_app() -> FastAPI:
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    # Stateless: the level, mode and scoring breakdown arrive in the request
-    # and the plan goes back in the response. Nothing is written down here —
-    # the C# backend persists the plan and its tasks as individual rows, and
-    # computes the breakdown itself now that scoring lives there (see
-    # BreakdownEntry above).
-    @app.post("/generate-plan")
-    def generate_plan_endpoint(request: GeneratePlanRequest) -> dict[str, object]:
-        try:
-            plan = generate_plan(
-                level=request.level,
-                mode=request.mode,
-                breakdown={
-                    dimension: entry.ratio for dimension, entry in request.breakdown.items()
-                },
-            )
-        except PlanningError as error:
-            # 422 for a request that cannot produce a plan — an unknown level or
-            # mode. The backend falls back to its own safe task set rather than
-            # showing an empty plan screen.
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)
-            ) from error
-
-        return plan.as_dict()
-
-    # Stateless, like the other two. The completion history arrives in the
-    # request and the next batch goes back in the response: nothing is read
-    # from or written to a database, and this service has no idea whose history
-    # it just looked at. The C# backend owns the rows and appends what comes
-    # back to the active plan.
+    # Stateless: the completion history arrives in the request and the next
+    # batch goes back in the response. Nothing is read from or written to a
+    # database, and this service has no idea whose history it just looked
+    # at. The C# backend owns the rows and appends what comes back to the
+    # active plan.
     @app.post("/adapt-tasks")
     def adapt_tasks_endpoint(request: AdaptTasksRequest) -> dict[str, object]:
         try:
