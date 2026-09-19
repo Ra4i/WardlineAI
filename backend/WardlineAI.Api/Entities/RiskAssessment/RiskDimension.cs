@@ -3,8 +3,8 @@ using System.Diagnostics.CodeAnalysis;
 namespace WardlineAI.Api.Entities.RiskAssessment;
 
 // The six dimensions the risk questionnaire measures, straight from the product
-// spec. A closed set, never free text: TASK-011's scoring lives in the Python AI
-// service and reads these strings out of the stored answers, so a typo here
+// spec. A closed set, never free text: WardlineAI.Api.Services.RiskAssessment.
+// ScoringService reads these strings out of the stored answers, so a typo here
 // would be a silently unscored dimension rather than a compile error.
 public enum RiskDimension
 {
@@ -85,18 +85,24 @@ public static class RiskDimensions
 
 // What a risk assessment's risk_level can say.
 //
-// The three real levels are decided by the AI service, whose scoring_config.py
-// owns the thresholds. They are spelled here only so the API can recognise and
-// store what comes back; nothing in the backend decides what "high" means.
+// The three real levels are decided by
+// WardlineAI.Api.Services.RiskAssessment.ScoringService, which owns the
+// thresholds (see its own comments for the weights and bands). This is where
+// they are spelled, so the rest of the backend recognises and stores exactly
+// what that method produces.
 public static class RiskLevels
 {
     // Not "low". An unscored assessment has no risk level, and writing a
     // plausible-looking one would be a fabricated clinical judgement — the same
     // rule the dashboards follow about never showing a number nobody measured.
     //
-    // An assessment stays at this value when the AI service could not be
-    // reached, which is what makes an unscored row visible rather than silently
-    // indistinguishable from a low-risk one.
+    // Scoring is synchronous and local now (ScoringService, called in-process
+    // from RiskAssessmentController.Submit), so a freshly submitted assessment
+    // is never left at this value — there is no longer an "AI service is
+    // down" path to fall into. It is kept as a value RiskLevel can hold, and
+    // downstream code keeps checking IsScoredLevel rather than assuming every
+    // row is scored, as a defensive floor rather than a state new code should
+    // ever intentionally produce.
     public const string Pending = "pending";
 
     public const string Low = "low";

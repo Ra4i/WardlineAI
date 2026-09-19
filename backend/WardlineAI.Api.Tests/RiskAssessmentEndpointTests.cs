@@ -7,7 +7,9 @@ using Microsoft.EntityFrameworkCore;
 namespace WardlineAI.Api.Tests;
 
 // The questionnaire end to end: what GET serves, what POST accepts, and what
-// ends up in the row TASK-011's scoring will read.
+// ends up in the stored row. The score ScoringService computes from those
+// answers is RiskAssessmentScoringTests.cs's concern; this file is about the
+// submission itself.
 [Collection(nameof(PostgresCollection))]
 public class RiskAssessmentEndpointTests(PostgresFixture fixture)
 {
@@ -218,10 +220,12 @@ public class RiskAssessmentEndpointTests(PostgresFixture fixture)
         });
     }
 
-    // Scoring is TASK-011 and lives in the Python service. Nothing here may
-    // invent a risk level or a score in the meantime.
+    // Scoring is this backend's own ScoringService, called synchronously from
+    // Submit — see RiskAssessmentScoringTests.cs for the scored flow in full,
+    // and ScoringServiceTests.cs for the method itself. What matters here is
+    // just that a row never sits unscored.
     [Fact]
-    public async Task A_submission_is_stored_unscored()
+    public async Task A_submission_is_stored_already_scored()
     {
         using var factory = CreateFactory();
         var client = await CreateSignedInClientAsync(factory);
@@ -233,8 +237,8 @@ public class RiskAssessmentEndpointTests(PostgresFixture fixture)
         await using var context = fixture.CreateContext();
         var assessment = await context.RiskAssessments.SingleAsync(row => row.UserId == userId);
 
-        Assert.Equal(RiskLevels.Pending, assessment.RiskLevel);
-        Assert.Null(assessment.Score);
+        Assert.True(RiskLevels.IsScoredLevel(assessment.RiskLevel));
+        Assert.NotNull(assessment.Score);
     }
 
     [Fact]

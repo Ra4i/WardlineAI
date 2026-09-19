@@ -23,6 +23,7 @@ public class ActionPlansController(
     WardlineDbContext database,
     ICurrentUser currentUser,
     AiServiceClient aiService,
+    ScoringService scoring,
     TaskAdaptationService adaptation,
     ILogger<ActionPlansController> logger) : ControllerBase
 {
@@ -81,7 +82,7 @@ public class ActionPlansController(
         var generated = await aiService.GeneratePlanAsync(
             assessment.RiskLevel,
             mode,
-            await BreakdownForAsync(assessment, cancellationToken),
+            BreakdownFor(assessment),
             cancellationToken);
 
         var source = generated is null ? ActionPlanSources.Fallback : ActionPlanSources.AiService;
@@ -215,19 +216,16 @@ public class ActionPlansController(
     // The scoring breakdown, which is what makes two plans at the same level
     // differ according to what each person actually reported.
     //
-    // It is not stored on the row, so it is asked for again rather than
-    // reconstructed here. That is deliberate: computing a ratio in this
-    // controller would mean hardcoding the answer scale the AI service owns,
-    // and the two would drift the first time the scale changed. Scoring is
-    // deterministic, so asking again reproduces exactly the numbers the user
-    // was scored on.
+    // It is not stored on the row, so it is recomputed here rather than read
+    // back. That is deliberate: ScoringService is deterministic, so asking
+    // again reproduces exactly the numbers the user was scored on, without
+    // this controller having to persist a second copy that could drift from
+    // the one on the assessment row.
     //
     // An empty breakdown is a fine outcome: the plan is still built from the
     // level and mode, just without personalisation. Failing the whole request
     // because the optional part was unavailable would be the wrong trade.
-    private async Task<IReadOnlyDictionary<string, RiskScoreDimension>> BreakdownForAsync(
-        RiskAssessmentEntity assessment,
-        CancellationToken cancellationToken)
+    private IReadOnlyDictionary<string, RiskScoreDimension> BreakdownFor(RiskAssessmentEntity assessment)
     {
         var empty = new Dictionary<string, RiskScoreDimension>(StringComparer.Ordinal);
 
@@ -235,18 +233,19 @@ public class ActionPlansController(
         {
             var answers = AssessmentAnswers.FromJson(assessment.Answers).Answers;
 
-            var score = await aiService.ScoreRiskAsync(answers, cancellationToken);
-
-            return score?.Breakdown ?? empty;
+            return scoring.Score(answers).Breakdown ?? empty;
         }
         catch (Exception exception)
         {
-            // Unreadable stored answers. Logged rather than thrown: the user
-            // still gets a plan, and a broken row is a problem for whoever
-            // reads the logs, not for them.
+            // Unreadable stored answers, or an answer set ScoringService
+            // cannot interpret — neither should happen for a row this
+            // backend itself validated and scored at submission time, but
+            // this is logged rather than thrown: the user still gets a plan,
+            // and a broken row is a problem for whoever reads the logs, not
+            // for them.
             logger.LogError(
                 exception,
-                "Could not read the stored answers for assessment {AssessmentId}; "
+                "Could not recompute the scoring breakdown for assessment {AssessmentId}; "
                 + "generating a plan without personalisation.",
                 assessment.Id);
 

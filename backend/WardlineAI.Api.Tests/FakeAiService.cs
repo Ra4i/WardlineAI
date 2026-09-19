@@ -4,12 +4,15 @@ using System.Text.Json;
 
 namespace WardlineAI.Api.Tests;
 
-// Stands in for the Python AI service's POST /score-risk, so the backend's
-// submit → score → persist flow can be tested without running it.
+// Stands in for the Python AI service's HTTP surface — plan generation, task
+// adaptation, diary analysis, risk prediction and chat — so those flows can be
+// tested without running it.
 //
-// It answers with whatever the test configured rather than scoring anything:
-// the scoring method is the AI service's own, and pytest tests it there. What
-// belongs here is how this backend behaves given each possible answer.
+// Scoring is not one of these any more: TASK-011's method moved to this
+// backend's own ScoringService and is called in-process, never over HTTP — see
+// RiskAssessmentScoringTests.cs. The Scoring() factory below is kept only as a
+// generic base handler for tests to chain the routes below onto; its score and
+// level arguments go nowhere, because nothing ever calls /score-risk any more.
 public sealed class FakeAiService : HttpMessageHandler
 {
     private readonly HttpStatusCode _status;
@@ -29,6 +32,8 @@ public sealed class FakeAiService : HttpMessageHandler
 
     public int Calls => ObservedRequests.Count;
 
+    // Kept as a base handler for chaining — see the header comment. Its body
+    // is never returned to anything, since no request ever reaches it.
     public static FakeAiService Scoring(int score, string level, object? breakdown = null) =>
         new(HttpStatusCode.OK, new
         {
@@ -52,14 +57,13 @@ public sealed class FakeAiService : HttpMessageHandler
     // Answers 200 with something that is not a score this backend can store.
     public static FakeAiService Returning(object body) => new(HttpStatusCode.OK, body);
 
-    // Plan generation calls /score-risk for the breakdown and then
-    // /generate-plan, so a handler serving both needs to answer per route.
     private FakeAiService? _planResponder;
 
     public int PlanCalls { get; private set; }
 
-    // Chains a plan response onto a scoring one: this handler answers
-    // /score-risk, the argument answers /generate-plan.
+    // Chains a plan response onto the base handler: the argument answers
+    // /generate-plan, the base handler answers anything else (in practice,
+    // nothing — see the header comment).
     public FakeAiService ThenPlanning(FakeAiService plans)
     {
         _planResponder = plans;

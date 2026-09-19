@@ -16,7 +16,7 @@ that is too easy, and that is a deliberate choice.
 from typing import Final
 
 from app import plan_templates as templates
-from app import scoring_config as scoring
+from app import risk_taxonomy as taxonomy
 
 # ---------------------------------------------------------------------------
 # What "recent" means
@@ -86,9 +86,9 @@ DIRECTIONS: Final[tuple[str, ...]] = (
 # same reason it gets fewer tasks in the first place — least capacity for a wall
 # of homework, not least need.
 TASKS_PER_ADAPTATION: Final[dict[str, int]] = {
-    scoring.LEVEL_LOW: 2,
-    scoring.LEVEL_MODERATE: 3,
-    scoring.LEVEL_HIGH: 2,
+    taxonomy.LEVEL_LOW: 2,
+    taxonomy.LEVEL_MODERATE: 3,
+    taxonomy.LEVEL_HIGH: 2,
 }
 
 # At most this many of a batch's tasks land on one day, matching the plan's own

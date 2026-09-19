@@ -8,17 +8,17 @@ asserted directly rather than by pinning particular titles.
 import pytest
 
 from app import plan_templates as templates
-from app import scoring_config as scoring
+from app import risk_taxonomy as taxonomy
 from app.planning import PlanningError, generate_plan
 
 MODES = templates.MODES
 LEVELS = templates.LEVELS
 
 # A user whose score was driven entirely by how often they use.
-USE_DRIVEN = {scoring.SUBSTANCE_USE_FREQUENCY: 1.0}
+USE_DRIVEN = {taxonomy.SUBSTANCE_USE_FREQUENCY: 1.0}
 
 # One whose score came from how they feel, not what they do.
-MOOD_DRIVEN = {scoring.DEPRESSIVE_SYMPTOMS: 1.0, scoring.MENTAL_STATE: 1.0}
+MOOD_DRIVEN = {taxonomy.DEPRESSIVE_SYMPTOMS: 1.0, taxonomy.MENTAL_STATE: 1.0}
 
 
 def ids_for(level: str, mode: str = templates.MODE_PROBLEM, breakdown=None) -> list[str]:
@@ -34,16 +34,16 @@ def ids_for(level: str, mode: str = templates.MODE_PROBLEM, breakdown=None) -> l
 def test_the_three_levels_produce_different_plans(mode):
     plans = {level: ids_for(level, mode, USE_DRIVEN) for level in LEVELS}
 
-    assert plans[scoring.LEVEL_LOW] != plans[scoring.LEVEL_MODERATE]
-    assert plans[scoring.LEVEL_MODERATE] != plans[scoring.LEVEL_HIGH]
-    assert plans[scoring.LEVEL_LOW] != plans[scoring.LEVEL_HIGH]
+    assert plans[taxonomy.LEVEL_LOW] != plans[taxonomy.LEVEL_MODERATE]
+    assert plans[taxonomy.LEVEL_MODERATE] != plans[taxonomy.LEVEL_HIGH]
+    assert plans[taxonomy.LEVEL_LOW] != plans[taxonomy.LEVEL_HIGH]
 
 
 @pytest.mark.parametrize("mode", MODES)
 def test_a_low_risk_plan_shares_little_with_a_high_risk_one(mode):
     """Visibly different, not one task swapped."""
-    low = set(ids_for(scoring.LEVEL_LOW, mode, USE_DRIVEN))
-    high = set(ids_for(scoring.LEVEL_HIGH, mode, USE_DRIVEN))
+    low = set(ids_for(taxonomy.LEVEL_LOW, mode, USE_DRIVEN))
+    high = set(ids_for(taxonomy.LEVEL_HIGH, mode, USE_DRIVEN))
 
     assert len(low & high) < min(len(low), len(high))
 
@@ -57,7 +57,7 @@ def test_each_level_gets_the_number_of_tasks_configured_for_it(mode):
 @pytest.mark.parametrize("mode", MODES)
 def test_a_low_risk_plan_contains_no_crisis_task(mode):
     """A crisis task in a low-risk plan would read as an alarm nobody raised."""
-    plan = generate_plan(scoring.LEVEL_LOW, mode, USE_DRIVEN)
+    plan = generate_plan(taxonomy.LEVEL_LOW, mode, USE_DRIVEN)
     essential = {t.id for t in templates.TASK_TEMPLATES if t.essential}
 
     assert not {task.template_id for task in plan.tasks} & essential
@@ -69,7 +69,7 @@ def test_a_low_risk_plan_contains_no_crisis_task(mode):
 @pytest.mark.parametrize("mode", MODES)
 @pytest.mark.parametrize("breakdown", [USE_DRIVEN, MOOD_DRIVEN, {}, None])
 def test_a_high_risk_plan_always_offers_a_way_to_get_help(mode, breakdown):
-    plan = generate_plan(scoring.LEVEL_HIGH, mode, breakdown)
+    plan = generate_plan(taxonomy.LEVEL_HIGH, mode, breakdown)
 
     assert any(task.tag == templates.TAG_SUPPORT for task in plan.tasks)
 
@@ -130,36 +130,36 @@ def test_every_mode_and_level_produces_a_full_plan(level, mode):
 
 
 def test_two_people_at_the_same_level_get_different_plans_for_different_reasons():
-    use = ids_for(scoring.LEVEL_MODERATE, breakdown=USE_DRIVEN)
-    mood = ids_for(scoring.LEVEL_MODERATE, breakdown=MOOD_DRIVEN)
+    use = ids_for(taxonomy.LEVEL_MODERATE, breakdown=USE_DRIVEN)
+    mood = ids_for(taxonomy.LEVEL_MODERATE, breakdown=MOOD_DRIVEN)
 
     assert use != mood
 
 
 def test_a_flagged_dimension_pulls_its_tasks_into_the_plan():
-    plan = generate_plan(scoring.LEVEL_MODERATE, templates.MODE_PROBLEM, USE_DRIVEN)
+    plan = generate_plan(taxonomy.LEVEL_MODERATE, templates.MODE_PROBLEM, USE_DRIVEN)
 
-    assert any(task.dimension == scoring.SUBSTANCE_USE_FREQUENCY for task in plan.tasks)
+    assert any(task.dimension == taxonomy.SUBSTANCE_USE_FREQUENCY for task in plan.tasks)
 
 
 def test_an_unanswered_dimension_does_not_rank_as_a_perfect_answer():
     """None means not asked, and must not be read as a ratio at either end."""
-    absent = ids_for(scoring.LEVEL_MODERATE, breakdown={scoring.SOCIAL_CONTACTS: None})
-    empty = ids_for(scoring.LEVEL_MODERATE, breakdown={})
+    absent = ids_for(taxonomy.LEVEL_MODERATE, breakdown={taxonomy.SOCIAL_CONTACTS: None})
+    empty = ids_for(taxonomy.LEVEL_MODERATE, breakdown={})
 
     assert absent == empty
 
 
 def test_a_ratio_outside_zero_to_one_cannot_distort_the_ranking():
-    absurd = ids_for(scoring.LEVEL_MODERATE, breakdown={scoring.SUBSTANCE_USE_FREQUENCY: 99.0})
-    capped = ids_for(scoring.LEVEL_MODERATE, breakdown={scoring.SUBSTANCE_USE_FREQUENCY: 1.0})
+    absurd = ids_for(taxonomy.LEVEL_MODERATE, breakdown={taxonomy.SUBSTANCE_USE_FREQUENCY: 99.0})
+    capped = ids_for(taxonomy.LEVEL_MODERATE, breakdown={taxonomy.SUBSTANCE_USE_FREQUENCY: 1.0})
 
     assert absurd == capped
 
 
 def test_a_breakdown_naming_something_unknown_is_ignored_not_fatal():
-    assert ids_for(scoring.LEVEL_MODERATE, breakdown={"astrology": 1.0}) == ids_for(
-        scoring.LEVEL_MODERATE, breakdown={}
+    assert ids_for(taxonomy.LEVEL_MODERATE, breakdown={"astrology": 1.0}) == ids_for(
+        taxonomy.LEVEL_MODERATE, breakdown={}
     )
 
 
@@ -200,7 +200,7 @@ def test_every_task_carries_a_known_tag(level, mode):
 @pytest.mark.parametrize("mode", MODES)
 def test_a_task_names_a_real_dimension_or_none_at_all(level, mode):
     for task in generate_plan(level, mode, USE_DRIVEN).tasks:
-        assert task.dimension is None or task.dimension in scoring.DIMENSION_WEIGHTS
+        assert task.dimension is None or task.dimension in taxonomy.DIMENSIONS
 
 
 # ---------------------------------------------------------------------------
@@ -248,12 +248,12 @@ def test_a_plan_is_titled(level, mode):
 
 
 def test_the_same_assessment_always_produces_the_same_plan():
-    first = generate_plan(scoring.LEVEL_HIGH, templates.MODE_PROBLEM, USE_DRIVEN).as_dict()
+    first = generate_plan(taxonomy.LEVEL_HIGH, templates.MODE_PROBLEM, USE_DRIVEN).as_dict()
 
     for _ in range(5):
-        assert (
-            generate_plan(scoring.LEVEL_HIGH, templates.MODE_PROBLEM, USE_DRIVEN).as_dict() == first
-        )
+        again = generate_plan(taxonomy.LEVEL_HIGH, templates.MODE_PROBLEM, USE_DRIVEN).as_dict()
+
+        assert again == first
 
 
 def test_an_unknown_level_is_refused_rather_than_planned_around():
@@ -269,7 +269,7 @@ def test_a_pending_assessment_has_no_plan_to_generate():
 
 def test_an_unknown_mode_is_refused():
     with pytest.raises(PlanningError, match="not a mode"):
-        generate_plan(scoring.LEVEL_LOW, "sibling")
+        generate_plan(taxonomy.LEVEL_LOW, "sibling")
 
 
 # ---------------------------------------------------------------------------
@@ -294,7 +294,7 @@ def test_every_template_is_reachable_from_some_mode_and_level():
 
 def test_every_template_names_only_real_dimensions():
     for template in templates.TASK_TEMPLATES:
-        assert set(template.dimensions) <= set(scoring.DIMENSION_WEIGHTS), template.id
+        assert set(template.dimensions) <= set(taxonomy.DIMENSIONS), template.id
 
 
 def test_every_level_has_a_title_in_every_mode():

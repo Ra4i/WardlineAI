@@ -127,7 +127,9 @@ public class ActionPlanEndpointTests(PostgresFixture fixture)
         var client = await SignedInAsync(factory);
         await SetModeAsync(client, UserModes.Parent);
 
-        await GenerateAsync(client, await ScoredAssessmentAsync(client));
+        // Answered at every question's worst option, so the real ScoringService
+        // — not a fake — genuinely reads this assessment as high.
+        await GenerateAsync(client, await WorstScoredAssessmentAsync(client));
 
         var request = plans.LastRequest();
 
@@ -141,19 +143,16 @@ public class ActionPlanEndpointTests(PostgresFixture fixture)
     public async Task The_scoring_breakdown_is_forwarded_with_real_ratios()
     {
         var plans = FakeAiService.Planning(Title, ("Говори с един човек днес", 0));
-        var ai = FakeAiService.Scoring(
-            45,
-            RiskLevels.Moderate,
-            new Dictionary<string, object>
-            {
-                [RiskDimensions.SubstanceUseFrequency] = new { ratio = 1.0, answered = 2 },
-                [RiskDimensions.SchoolProblems] = new { ratio = (double?)null, answered = 0 },
-            }).ThenPlanning(plans);
+        var ai = FakeAiService.Scoring(45, RiskLevels.Moderate).ThenPlanning(plans);
 
         using var factory = CreateFactory(ai);
         var client = await SignedInAsync(factory);
 
-        await GenerateAsync(client, await ScoredAssessmentAsync(client));
+        // Every question answered at its lowest option except substance use,
+        // answered at its highest — the real ScoringService then reports that
+        // dimension's ratio as exactly 1.0.
+        var assessmentId = await SubmitDrivenByAsync(client, RiskDimensions.SubstanceUseFrequency);
+        await GenerateAsync(client, assessmentId);
 
         var breakdown = plans.LastRequest().GetProperty("breakdown");
 
@@ -228,11 +227,26 @@ public class ActionPlanEndpointTests(PostgresFixture fixture)
     [Fact]
     public async Task An_unscored_assessment_has_no_plan_to_generate()
     {
-        // Scoring unreachable, so the assessment stays pending.
-        using var factory = CreateFactory(FakeAiService.Unreachable());
+        using var factory = CreateFactory();
         var client = await SignedInAsync(factory);
 
         var assessmentId = await SubmitAsync(client);
+
+        // Every submission is scored synchronously now, so there is no path
+        // through the API that leaves a row pending — this simulates the
+        // defensive edge case directly, the same way
+        // TaskAdaptationTests.A_plan_from_an_unscored_assessment_is_left_alone
+        // does for the adaptation side of this same guard.
+        await using (var context = fixture.CreateContext())
+        {
+            var assessment = await context.RiskAssessments
+                .SingleAsync(row => row.Id == Guid.Parse(assessmentId));
+
+            assessment.RiskLevel = RiskLevels.Pending;
+
+            await context.SaveChangesAsync();
+        }
+
         var response = await client.PostAsync($"/action-plans/generate/{assessmentId}", null);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -368,8 +382,10 @@ public class ActionPlanEndpointTests(PostgresFixture fixture)
         return plan;
     }
 
-    // A submitted assessment. Submission scores it in the same request, so with
-    // a scoring fake in place this comes back with a level to plan from.
+    // A submitted assessment, every question answered with its lowest (least
+    // concerning) option. Submission scores it in the same request — real
+    // scoring now, not a fake — which is why this reads "low", not whatever a
+    // test used to configure a fake to say.
     private static Task<string> ScoredAssessmentAsync(HttpClient client) => SubmitAsync(client);
 
     private static async Task<string> SubmitAsync(HttpClient client)
@@ -381,6 +397,55 @@ public class ActionPlanEndpointTests(PostgresFixture fixture)
 
         var answers = questions.Questions
             .Select(question => new { questionId = question.Id, value = question.Options[0].Value })
+            .ToArray();
+
+        var response = await client.PostAsJsonAsync("/risk-assessment/submit", new { answers });
+        response.EnsureSuccessStatusCode();
+
+        var submitted = await response.Content.ReadFromJsonAsync<RiskAssessmentSubmittedResponse>();
+
+        return submitted!.AssessmentId;
+    }
+
+    // Every question answered with its highest (most concerning) option —
+    // full marks on the real ScoringService reads "high", deterministically.
+    private static async Task<string> WorstScoredAssessmentAsync(HttpClient client)
+    {
+        var questions = await client.GetFromJsonAsync<RiskAssessmentQuestionsResponse>(
+            "/risk-assessment/questions");
+
+        Assert.NotNull(questions);
+
+        var answers = questions.Questions
+            .Select(question => new { questionId = question.Id, value = question.Options[^1].Value })
+            .ToArray();
+
+        var response = await client.PostAsJsonAsync("/risk-assessment/submit", new { answers });
+        response.EnsureSuccessStatusCode();
+
+        var submitted = await response.Content.ReadFromJsonAsync<RiskAssessmentSubmittedResponse>();
+
+        return submitted!.AssessmentId;
+    }
+
+    // Every question answered at its lowest option, except the named
+    // dimension's, answered at its highest — so that dimension's real ratio
+    // is exactly 1.0 and every other dimension's is exactly 0.0.
+    private static async Task<string> SubmitDrivenByAsync(HttpClient client, string drivingDimension)
+    {
+        var questions = await client.GetFromJsonAsync<RiskAssessmentQuestionsResponse>(
+            "/risk-assessment/questions");
+
+        Assert.NotNull(questions);
+
+        var answers = questions.Questions
+            .Select(question => new
+            {
+                questionId = question.Id,
+                value = question.Dimension == drivingDimension
+                    ? question.Options[^1].Value
+                    : question.Options[0].Value,
+            })
             .ToArray();
 
         var response = await client.PostAsJsonAsync("/risk-assessment/submit", new { answers });

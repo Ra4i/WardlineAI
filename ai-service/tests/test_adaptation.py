@@ -14,7 +14,7 @@ import pytest
 
 from app import adaptation_config as tuning
 from app import plan_templates as templates
-from app import scoring_config as scoring
+from app import risk_taxonomy as taxonomy
 from app.adaptation import AdaptationError, CompletionRecord, adapt_tasks
 
 MODES = templates.MODES
@@ -208,7 +208,7 @@ def test_keeping_up_brings_tasks_the_user_has_not_had(level, mode):
 
 def test_keeping_up_moves_off_a_category_just_used():
     """Varied, not just harder: four connection tasks do not earn a fifth."""
-    level, mode = scoring.LEVEL_MODERATE, templates.MODE_PROBLEM
+    level, mode = taxonomy.LEVEL_MODERATE, templates.MODE_PROBLEM
 
     connection = [
         template for template in candidates(level, mode) if template.tag == templates.TAG_CONNECTION
@@ -252,7 +252,7 @@ def test_a_user_who_has_seen_everything_still_gets_a_batch(level, mode):
 
 def test_running_out_of_new_tasks_repeats_the_last_successful_category():
     """The named fallback, on a mode and level whose library is small enough to exhaust."""
-    level, mode = scoring.LEVEL_LOW, templates.MODE_FRIEND
+    level, mode = taxonomy.LEVEL_LOW, templates.MODE_FRIEND
     pool = candidates(level, mode)
 
     assert len(pool) <= tuning.HISTORY_WINDOW, "the fixture assumes the whole pool fits the window"
@@ -274,7 +274,7 @@ def test_running_out_of_new_tasks_repeats_the_last_successful_category():
 
 def test_running_out_with_nothing_ever_completed_still_returns_tasks():
     """No successful category to repeat is not a reason to return an empty batch."""
-    level, mode = scoring.LEVEL_LOW, templates.MODE_FRIEND
+    level, mode = taxonomy.LEVEL_LOW, templates.MODE_FRIEND
     pool = candidates(level, mode)
 
     given = [
@@ -348,14 +348,14 @@ def test_every_task_is_something_a_person_could_do(level, mode):
 
 
 def test_a_caller_can_ask_for_a_different_number_of_tasks():
-    level, mode = scoring.LEVEL_MODERATE, templates.MODE_PROBLEM
+    level, mode = taxonomy.LEVEL_MODERATE, templates.MODE_PROBLEM
 
     assert len(adapt_tasks(keeping_up(level, mode), level, mode, count=1).tasks) == 1
 
 
 def test_a_batch_of_no_tasks_is_not_something_a_caller_may_ask_for():
     with pytest.raises(AdaptationError):
-        adapt_tasks([], scoring.LEVEL_LOW, templates.MODE_PROBLEM, count=0)
+        adapt_tasks([], taxonomy.LEVEL_LOW, templates.MODE_PROBLEM, count=0)
 
 
 # ---------------------------------------------------------------------------
@@ -365,7 +365,7 @@ def test_a_batch_of_no_tasks_is_not_something_a_caller_may_ask_for():
 
 def test_only_the_recent_window_counts():
     """An old bad fortnight is not held against someone forever."""
-    level, mode = scoring.LEVEL_MODERATE, templates.MODE_PROBLEM
+    level, mode = taxonomy.LEVEL_MODERATE, templates.MODE_PROBLEM
 
     old_failures = history(level, mode, [False] * 20)
     recent_successes = history(level, mode, [True] * tuning.HISTORY_WINDOW)
@@ -383,7 +383,7 @@ def test_only_the_recent_window_counts():
 
 def test_a_task_whose_template_is_unknown_still_counts_toward_the_rate():
     """A row predating this feature carries no template id. It is still evidence."""
-    level, mode = scoring.LEVEL_MODERATE, templates.MODE_PROBLEM
+    level, mode = taxonomy.LEVEL_MODERATE, templates.MODE_PROBLEM
 
     anonymous = [CompletionRecord(completed=True) for _ in range(8)]
     adaptation = adapt_tasks(anonymous, level, mode)
@@ -398,7 +398,7 @@ def test_a_task_whose_template_is_unknown_still_counts_toward_the_rate():
 
 def test_a_task_that_was_given_but_not_done_does_not_raise_the_reference():
     """Being handed a hard task is not the same as having done one."""
-    level, mode = scoring.LEVEL_HIGH, templates.MODE_PROBLEM
+    level, mode = taxonomy.LEVEL_HIGH, templates.MODE_PROBLEM
     pool = candidates(level, mode)
 
     hardest = max(pool, key=lambda template: template.effort)
@@ -444,4 +444,4 @@ def test_an_unknown_level_or_mode_is_refused_rather_than_guessed_at():
         adapt_tasks([], "catastrophic", templates.MODE_PROBLEM)
 
     with pytest.raises(AdaptationError):
-        adapt_tasks([], scoring.LEVEL_LOW, "teacher")
+        adapt_tasks([], taxonomy.LEVEL_LOW, "teacher")

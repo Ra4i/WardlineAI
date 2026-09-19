@@ -12,39 +12,16 @@ from app.planning import PlanningError, generate_plan
 from app.risk_prediction import ChatSignal, DiarySignal, TaskSignal, predict_risk
 from app.risk_predictor import RiskPredictor
 from app.risk_predictor_labels import MAXIMUM_DIARY_DAYS
-from app.scoring import Answer, ScoringError, score_answers
-
-
-class AnswerRequest(BaseModel):
-    """One answer, as the C# backend stores and forwards it.
-
-    ``questionId`` and ``label`` are accepted because the backend forwards the
-    stored answer whole, and refusing them would make the caller strip fields
-    for no reason. Scoring ignores them: the dimension and the value are the
-    only things a score may depend on.
-    """
-
-    # Forwarded fields the scorer does not read are tolerated rather than
-    # rejected, so adding one to the stored shape cannot break scoring.
-    model_config = ConfigDict(extra="ignore")
-
-    dimension: str
-    value: int
-    question_id: str | None = Field(default=None, alias="questionId")
-    label: str | None = None
-
-
-class ScoreRiskRequest(BaseModel):
-    model_config = ConfigDict(extra="ignore", populate_by_name=True)
-
-    answers: list[AnswerRequest]
 
 
 class BreakdownEntry(BaseModel):
-    """One dimension's detail, as POST /score-risk returned it.
+    """One dimension's detail, as the C# backend's ScoringService computes it.
 
-    Only the ratio is read. The rest of the entry is accepted so the backend can
-    forward a breakdown whole rather than picking it apart first.
+    Scoring itself is backend business logic, not AI — TASK-011's rule-based
+    method moved to WardlineAI.Api.Services.RiskAssessment.ScoringService, and
+    this service no longer scores anything. Only the ratio is read here; the
+    rest of the entry is accepted so the backend can forward a breakdown whole
+    rather than picking it apart first.
     """
 
     model_config = ConfigDict(extra="ignore")
@@ -284,29 +261,11 @@ def create_app() -> FastAPI:
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    # Stateless: the answers arrive in the request and the score goes back in
-    # the response. Nothing is read from or written to a database — the backend
-    # owns persistence, and this service holds no credentials to do otherwise.
-    @app.post("/score-risk")
-    def score_risk(request: ScoreRiskRequest) -> dict[str, object]:
-        try:
-            result = score_answers(
-                [Answer(dimension=a.dimension, value=a.value) for a in request.answers]
-            )
-        except ScoringError as error:
-            # 422, not 400: the request was well-formed JSON the service simply
-            # cannot score. The backend distinguishes this from being
-            # unreachable — a rejected answer set will be rejected identically
-            # on every retry, so there is nothing to retry.
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)
-            ) from error
-
-        return result.as_dict()
-
-    # Stateless, like scoring: the assessment arrives in the request and the
-    # plan goes back in the response. Nothing is written down here — the C#
-    # backend persists the plan and its tasks as individual rows.
+    # Stateless: the level, mode and scoring breakdown arrive in the request
+    # and the plan goes back in the response. Nothing is written down here —
+    # the C# backend persists the plan and its tasks as individual rows, and
+    # computes the breakdown itself now that scoring lives there (see
+    # BreakdownEntry above).
     @app.post("/generate-plan")
     def generate_plan_endpoint(request: GeneratePlanRequest) -> dict[str, object]:
         try:

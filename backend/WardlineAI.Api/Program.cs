@@ -22,6 +22,7 @@ builder.Services.AddWardlineDatabase();
 builder.Services.AddWardlineErrorHandling();
 builder.Services.AddWardlineAuthentication();
 builder.Services.AddAiServiceClient();
+builder.Services.AddWardlineRiskScoring();
 builder.Services.AddWardlineTaskAdaptation();
 builder.Services.AddWardlineDiaryInsights();
 builder.Services.AddWardlineRiskPrediction();

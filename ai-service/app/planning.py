@@ -27,7 +27,7 @@ backend owns storage.
 from dataclasses import dataclass
 
 from app import plan_templates as templates
-from app import scoring_config as scoring
+from app import risk_taxonomy as taxonomy
 
 
 class PlanningError(ValueError):
@@ -179,7 +179,7 @@ def _clean(breakdown: dict[str, float | None]) -> dict[str, float]:
     usable: dict[str, float] = {}
 
     for dimension, ratio in breakdown.items():
-        if dimension not in scoring.DIMENSION_WEIGHTS or ratio is None:
+        if dimension not in taxonomy.DIMENSIONS or ratio is None:
             continue
 
         if not isinstance(ratio, int | float) or isinstance(ratio, bool):

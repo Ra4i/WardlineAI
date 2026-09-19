@@ -120,7 +120,11 @@ public class TaskAdaptationTests(PostgresFixture fixture)
 
         using var factory = CreateFactory(ai);
         var client = await SignedInAsync(factory, UserModes.Parent);
-        await PlanAsync(client);
+
+        // Answered at every question's worst option, so the real
+        // ScoringService — not a fake — genuinely reads this assessment as
+        // high, and that is what ends up stored on the row adaptation reads.
+        await WorstPlanAsync(client);
 
         await AdaptAsync(client);
 
@@ -643,6 +647,28 @@ public class TaskAdaptationTests(PostgresFixture fixture)
 
         var answers = questions!.Questions
             .Select(question => new { questionId = question.Id, value = question.Options[0].Value })
+            .ToArray();
+
+        var submitted = await client.PostAsJsonAsync("/risk-assessment/submit", new { answers });
+        submitted.EnsureSuccessStatusCode();
+
+        var assessment = await submitted.Content.ReadFromJsonAsync<RiskAssessmentSubmittedResponse>();
+
+        var generated = await client.PostAsync($"/action-plans/generate/{assessment!.AssessmentId}", null);
+        generated.EnsureSuccessStatusCode();
+
+        return (await generated.Content.ReadFromJsonAsync<ActionPlanResponse>())!;
+    }
+
+    // Every question answered at its highest (most concerning) option, so the
+    // real ScoringService reads this assessment as high, deterministically.
+    private static async Task<ActionPlanResponse> WorstPlanAsync(HttpClient client)
+    {
+        var questions = await client.GetFromJsonAsync<RiskAssessmentQuestionsResponse>(
+            "/risk-assessment/questions");
+
+        var answers = questions!.Questions
+            .Select(question => new { questionId = question.Id, value = question.Options[^1].Value })
             .ToArray();
 
         var submitted = await client.PostAsJsonAsync("/risk-assessment/submit", new { answers });

@@ -557,4 +557,15 @@ public static class ServiceCollectionExtensions
 
         return services;
     }
+
+    // Risk-assessment scoring (TASK-011, ported from the Python AI service).
+    // Stateless and dependency-free — no DbContext, no HttpClient — so scoped
+    // registration is purely for consistency with every other feature service
+    // registered in this file rather than anything ScoringService itself needs.
+    public static IServiceCollection AddWardlineRiskScoring(this IServiceCollection services)
+    {
+        services.AddScoped<ScoringService>();
+
+        return services;
+    }
 }

@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from app import adaptation_config as tuning
 from app import plan_templates as templates
-from app import scoring_config as scoring
+from app import risk_taxonomy as taxonomy
 from app.main import app
 
 client = TestClient(app)
@@ -36,7 +36,7 @@ FALLING_BEHIND = [
 ]
 
 
-def adapt(history, level=scoring.LEVEL_MODERATE, mode=templates.MODE_PROBLEM, **extra):
+def adapt(history, level=taxonomy.LEVEL_MODERATE, mode=templates.MODE_PROBLEM, **extra):
     return client.post(
         "/adapt-tasks",
         json={"level": level, "mode": mode, "history": history, **extra},
@@ -59,7 +59,7 @@ def test_a_batch_comes_back_with_the_direction_that_produced_it():
         "managedEffort",
         "tasks",
     }
-    assert body["level"] == scoring.LEVEL_MODERATE
+    assert body["level"] == taxonomy.LEVEL_MODERATE
     assert body["mode"] == templates.MODE_PROBLEM
     assert body["direction"] in tuning.DIRECTIONS
     assert body["completionRate"] == 1.0
@@ -109,7 +109,7 @@ def test_a_plan_with_nothing_done_yet_still_gets_a_batch():
     """An omitted history is the ordinary state of a plan generated an hour ago."""
     response = client.post(
         "/adapt-tasks",
-        json={"level": scoring.LEVEL_HIGH, "mode": templates.MODE_PARENT},
+        json={"level": taxonomy.LEVEL_HIGH, "mode": templates.MODE_PARENT},
     )
 
     assert response.status_code == 200
@@ -182,7 +182,7 @@ def test_the_same_request_always_produces_the_same_batch():
 
 def test_adapting_does_not_disturb_plan_generation():
     """Both endpoints are stateless; adapting must not change what a plan is."""
-    plan = {"level": scoring.LEVEL_MODERATE, "mode": templates.MODE_PROBLEM, "breakdown": {}}
+    plan = {"level": taxonomy.LEVEL_MODERATE, "mode": templates.MODE_PROBLEM, "breakdown": {}}
 
     before = client.post("/generate-plan", json=plan).json()
     adapt(KEEPING_UP)

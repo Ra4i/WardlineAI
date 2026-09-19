@@ -16,9 +16,10 @@ namespace WardlineAI.Api.Tests;
 // connection by accident fails instead of reaching a real database.
 //
 // aiHandler stands in for the Python AI service. Left null, the deliberately
-// unreachable base URL in appsettings.Test.json stands, so a test that scores by
-// accident lands in the "AI service is down" path rather than reaching a real
-// service — which is also how the pending-score behaviour is exercised.
+// unreachable base URL in appsettings.Test.json stands, so a test that calls it
+// by accident lands in the "AI service is down" path (see AiServiceClient) for
+// plan generation, task adaptation, diary analysis, risk prediction or chat —
+// scoring no longer talks to the AI service at all; see ScoringService.
 //
 // alertService stands in for TASK-023's Safe Mode inactivity alert. Left
 // null, the real LoggingAlertService stands — a test that needs to know an

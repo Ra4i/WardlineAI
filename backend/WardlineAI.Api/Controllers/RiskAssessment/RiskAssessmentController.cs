@@ -8,19 +8,20 @@ using RiskAssessmentEntity = WardlineAI.Api.Entities.RiskAssessment.RiskAssessme
 
 namespace WardlineAI.Api.Controllers.RiskAssessment;
 
-// Serves the questionnaire, stores completed runs, and has them scored.
+// Serves the questionnaire, stores completed runs, and scores them.
 //
-// The scoring method itself lives in the Python AI service: nothing here
-// interprets an answer or decides what a level means. This controller forwards
-// the stored answers, writes back what comes out, and — when the service cannot
-// be reached — leaves the assessment visibly pending rather than guessing.
+// Scoring is this backend's own ScoringService (TASK-011's method, ported
+// from the Python AI service — see that class's own comments): a synchronous,
+// in-process call, not a network request, so a submission is scored on the
+// same request/response cycle it is stored on. There is no "the scorer could
+// not be reached" state any more.
 [ApiController]
 [Route("risk-assessment")]
 [Authorize(AuthorizationPolicies.AnonymousSession)]
 public class RiskAssessmentController(
     WardlineDbContext database,
     ICurrentUser currentUser,
-    AiServiceClient aiService,
+    ScoringService scoring,
     GamificationService gamification,
     ILogger<RiskAssessmentController> logger) : ControllerBase
 {
@@ -62,25 +63,22 @@ public class RiskAssessmentController(
 
         var answers = Validate(request, questions);
 
+        // Deterministic and local — see ScoringService — so the row is built
+        // already scored rather than saved pending and enriched afterwards.
+        var score = scoring.Score(answers);
+
         var assessment = new RiskAssessmentEntity
         {
             UserId = userId,
-
-            // Not scored yet, and not pretending otherwise — see RiskLevels.
-            RiskLevel = RiskLevels.Pending,
-            Score = null,
+            RiskLevel = score.Level,
+            Score = score.Score,
             Answers = new AssessmentAnswers { Answers = answers }.ToJson(),
             AssessedAt = DateTimeOffset.UtcNow,
         };
 
         database.RiskAssessments.Add(assessment);
 
-        // Saved before scoring, and in its own call: the answers are the thing
-        // the user spent ten minutes on, and they must survive an AI service
-        // that is down. Scoring is an enrichment of a row that already exists.
         await database.SaveChangesAsync(cancellationToken);
-
-        await TryScoreAsync(assessment, answers, cancellationToken);
 
         // TASK-026, best-effort: completing the questionnaire is what earns
         // the points, regardless of whether the AI service could score it —
@@ -100,12 +98,13 @@ public class RiskAssessmentController(
         return StatusCode(StatusCodes.Status201Created, Describe(assessment));
     }
 
-    // Scores an assessment that is still pending — the retry behind the
-    // client's "score not ready" state.
+    // Returns an assessment's score.
     //
-    // Separate from submit because a submission must never be repeated to get a
-    // score: re-posting the questionnaire would store a second row measuring
-    // the same ten minutes.
+    // Kept as a route of its own for API compatibility with the retry flow
+    // that existed before scoring was made synchronous: every assessment is
+    // now scored at submission time (see Submit), so there is nothing left
+    // to retry — this simply reads back what Submit already computed and
+    // stored, the same shape either endpoint returns.
     [HttpPost("{id:guid}/score")]
     [ProducesResponseType<RiskAssessmentSubmittedResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -124,37 +123,7 @@ public class RiskAssessmentController(
             // confirm to someone who cannot read it.
             ?? throw new NotFoundException("That assessment was not found.");
 
-        // Already scored: return what is stored rather than scoring again. The
-        // method is deterministic, so a second run would only overwrite a value
-        // with itself — and a stored score is a record of what the user was
-        // told, which a later change to the weights must not silently rewrite.
-        if (!IsScored(assessment))
-        {
-            await TryScoreAsync(
-                assessment, AssessmentAnswers.FromJson(assessment.Answers).Answers, cancellationToken);
-        }
-
         return Ok(Describe(assessment));
-    }
-
-    // Best-effort by design. A failure here is logged by AiServiceClient and
-    // leaves the row at RiskLevels.Pending, which is what the client shows a
-    // retry for. It never throws: the submission the user is waiting on has
-    // already succeeded.
-    private async Task TryScoreAsync(
-        RiskAssessmentEntity assessment,
-        IReadOnlyList<StoredAnswer> answers,
-        CancellationToken cancellationToken)
-    {
-        if (await aiService.ScoreRiskAsync(answers, cancellationToken) is not { } score)
-        {
-            return;
-        }
-
-        assessment.Score = score.Score;
-        assessment.RiskLevel = score.Level;
-
-        await database.SaveChangesAsync(cancellationToken);
     }
 
     private static bool IsScored(RiskAssessmentEntity assessment) =>
