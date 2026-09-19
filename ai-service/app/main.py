@@ -10,6 +10,8 @@ from app.emotion_classifier import EmotionClassifier
 from app.insights import DiaryEntry, analyze_diary
 from app.planning import PlanningError, generate_plan
 from app.risk_prediction import ChatSignal, DiarySignal, TaskSignal, predict_risk
+from app.risk_predictor import RiskPredictor
+from app.risk_predictor_labels import MAXIMUM_DIARY_DAYS
 from app.scoring import Answer, ScoringError, score_answers
 
 
@@ -177,6 +179,55 @@ class PredictRiskRequest(BaseModel):
     tasks: list[PredictRiskTaskSignalRequest] = Field(default_factory=list)
 
 
+class PredictRiskMlDiaryEntryRequest(BaseModel):
+    """One diary entry's contribution to the trained risk predictor.
+
+    Wider than PredictRiskDiaryEntryRequest: the trained model reads mood and
+    used-today alongside craving (see app/risk_predictor_labels.build_features),
+    where the rule-based predictor above reads craving alone. ``entryId``, the
+    timestamps, triggers and anything else a stored row carries are tolerated
+    rather than rejected, on the same principle as every other request in this
+    file that reads a forwarded row.
+    """
+
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+    entry_date: date = Field(alias="entryDate")
+    mood: int
+    craving: int
+    used_today: bool = Field(alias="usedToday")
+
+
+class PredictRiskMlChatSignalRequest(BaseModel):
+    """One chat turn's emotion tag, as TASK-019 attaches it to a stored message."""
+
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+    entry_date: date = Field(alias="entryDate")
+    emotion_tag: str = Field(alias="emotionTag")
+
+
+class PredictRiskMlTaskSignalRequest(BaseModel):
+    """Whether one planned task was completed, on the day it was due."""
+
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+    entry_date: date = Field(alias="entryDate")
+    completed: bool
+
+
+class PredictRiskMlRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+    # All three default to empty, the same reasoning as PredictRiskRequest:
+    # a bundle with none of one source is not a broken request. The trained
+    # predictor answers "not enough data" itself when the diary half in
+    # particular is too thin to score from.
+    diary: list[PredictRiskMlDiaryEntryRequest] = Field(default_factory=list)
+    chat: list[PredictRiskMlChatSignalRequest] = Field(default_factory=list)
+    tasks: list[PredictRiskMlTaskSignalRequest] = Field(default_factory=list)
+
+
 class ClassifyEmotionRequest(BaseModel):
     """The one message POST /classify-emotion tags."""
 
@@ -222,6 +273,12 @@ def create_app() -> FastAPI:
     # EmotionClassifier and training/train_emotion_classifier.py — not fail
     # invisibly on whichever request happens to arrive first.
     app.state.emotion_classifier = EmotionClassifier(model_path=settings.emotion_model_path)
+
+    # Same reasoning as the emotion classifier just above: an untrained or
+    # missing artifact must crash app startup immediately — see RiskPredictor
+    # and training/train_risk_predictor.py — not fail invisibly on whichever
+    # request happens to arrive first.
+    app.state.risk_predictor = RiskPredictor(model_path=settings.risk_model_path)
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -363,6 +420,39 @@ def create_app() -> FastAPI:
         )
 
         return prediction.as_dict()
+
+    # Pure ML inference, the same statelessness as /classify-emotion below:
+    # nothing is read from or written to a database, and no external model is
+    # ever called — the category comes from the artifact loaded once at
+    # startup. See app/risk_predictor.py and training/train_risk_predictor.py.
+    #
+    # A separate route from /predict-risk above rather than a replacement for
+    # it: that endpoint's rule-based correlation is still what the C# backend's
+    # scheduled job calls today, and this trained model is not wired into it
+    # yet — see training/train_risk_predictor.py's module docstring and
+    # ai-service/README.md's Model Limitations section for why that wiring is
+    # deliberately a separate, later step.
+    #
+    # No failure path worth a 422 here, for the same reason as /predict-risk:
+    # a bundle too thin to score from is answered with "not_enough_data",
+    # which is a result rather than an error, and the client shows it as one
+    # rather than a low-confidence guess dressed up as a fact.
+    @app.post("/predict-risk-ml")
+    def predict_risk_ml_endpoint(request: PredictRiskMlRequest) -> dict[str, object]:
+        ordered_diary = sorted(request.diary, key=lambda entry: entry.entry_date)
+        ordered_diary = ordered_diary[-MAXIMUM_DIARY_DAYS:]
+        ordered_chat = sorted(request.chat, key=lambda signal: signal.entry_date)
+        ordered_tasks = sorted(request.tasks, key=lambda signal: signal.entry_date)
+
+        assessment = app.state.risk_predictor.assess(
+            craving=[entry.craving for entry in ordered_diary],
+            mood=[entry.mood for entry in ordered_diary],
+            used_today=[entry.used_today for entry in ordered_diary],
+            emotion_tags=[signal.emotion_tag for signal in ordered_chat],
+            completed=[signal.completed for signal in ordered_tasks],
+        )
+
+        return assessment.as_dict()
 
     # Stateless, like every other endpoint here: the conversation's current
     # node arrives in the request and the next turn goes back in the

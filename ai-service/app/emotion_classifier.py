@@ -1,8 +1,8 @@
 """Loads the trained emotion classifier once and classifies free text
 against WardlineAI's fixed emotion taxonomy.
 
-This, and app/risk_prediction.py, are the only two things this service does
-going forward: ML inference over an artifact trained offline
+This, and app/risk_predictor.py, are the two ML-inference modules this
+service runs: an artifact trained offline
 (training/train_emotion_classifier.py produced this one), never a live call
 to an external model and never a database read — the same statelessness
 every endpoint in app/main.py already holds to.
