@@ -145,10 +145,11 @@ MAXIMUM_INSIGHTS: Final[int] = 3
 # Wording
 # ---------------------------------------------------------------------------
 
-# Bulgarian, like the rest of what the app says — see plan_templates for the
-# same decision and the same tone. Plain language, second person, no clinical
-# vocabulary and no diagnosis: these sentences are read by the person the diary
-# belongs to, about themselves, often on a bad day.
+# Bulgarian, like the rest of what the app says — see the C# backend's
+# PlanGeneratorService and TaskAdaptationLogic for the same decision and the
+# same tone. Plain language, second person, no clinical vocabulary and no
+# diagnosis: these sentences are read by the person the diary belongs to,
+# about themselves, often on a bad day.
 
 # Weekday names in the "on Fridays" form, indexed the way date.weekday() is:
 # Monday is 0.

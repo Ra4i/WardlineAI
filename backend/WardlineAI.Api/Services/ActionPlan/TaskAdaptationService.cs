@@ -7,13 +7,13 @@ namespace WardlineAI.Api.Services.ActionPlan;
 
 using ActionPlanEntity = WardlineAI.Api.Entities.ActionPlan.ActionPlan;
 
-// Grows an active plan by asking the AI service what should come next.
+// Grows an active plan by computing what should come next.
 //
-// The split, once more: this reads the history out of the rows, asks the AI
-// service, and writes the answer back as more rows. It does not decide what the
+// The split, once more: this reads the history out of the rows, works out the
+// next batch, and writes it back as more rows. It does not decide what the
 // next tasks are, how hard they should be, or which of them repeat — all of
-// that is the pure function in the AI service's app/adaptation.py, which is why
-// that behaviour is tested over there without a scheduler in sight.
+// that is the pure function in TaskAdaptationLogic, which is why that
+// behaviour is unit-tested directly without a scheduler in sight.
 //
 // Called from two places: the nightly job, and the on-demand trigger on the
 // plans controller. They differ only in whether the interval between
@@ -21,7 +21,6 @@ using ActionPlanEntity = WardlineAI.Api.Entities.ActionPlan.ActionPlan;
 // growing its own version of the rules.
 public sealed class TaskAdaptationService(
     WardlineDbContext database,
-    AiServiceClient aiService,
     IOptions<AdaptationOptions> options,
     TimeProvider clock,
     ILogger<TaskAdaptationService> logger)
@@ -32,9 +31,9 @@ public sealed class TaskAdaptationService(
     //
     // The plan comes back whether or not it grew. Every reason not to append is
     // an ordinary state rather than a failure — the plan is already dated far
-    // enough ahead, it was adapted an hour ago, the AI service is down — and
-    // all of them leave the user with a working plan on their screen, which is
-    // what the caller renders.
+    // enough ahead, or it was adapted an hour ago — and all of them leave the
+    // user with a working plan on their screen, which is what the caller
+    // renders.
     public async Task<ActionPlanEntity?> AdaptCurrentPlanAsync(
         Guid userId,
         bool ignoreInterval = false,
@@ -190,16 +189,7 @@ public sealed class TaskAdaptationService(
 
         var history = await HistoryForAsync(plan.UserId, today, cancellationToken);
 
-        var adapted = await aiService.AdaptTasksAsync(level, mode, history, cancellationToken);
-
-        if (adapted is null)
-        {
-            // AiServiceClient has already logged why. LastAdaptedAt is
-            // deliberately not stamped: nothing was appended, so tomorrow's
-            // sweep should treat this plan as still owed a batch rather than as
-            // one that has had its turn.
-            return false;
-        }
+        var adapted = TaskAdaptationLogic.Adapt(history, level, mode);
 
         // Dated from the day after the plan's last task rather than from today,
         // so a batch extends the plan instead of piling onto days that already
@@ -229,7 +219,7 @@ public sealed class TaskAdaptationService(
         await database.SaveChangesAsync(cancellationToken);
 
         // The one line that explains a plan changing under someone. Direction
-        // and rate come straight from the AI service, so a user asking why
+        // and rate come straight from TaskAdaptationLogic, so a user asking why
         // their tasks got easier can be answered from the logs.
         logger.LogInformation(
             "Adapted plan {PlanId}: {Direction} at a completion rate of {CompletionRate}, "
@@ -253,7 +243,12 @@ public sealed class TaskAdaptationService(
     // and counting them would report someone who is merely early as someone who
     // is failing — which is precisely the reading that makes the next batch
     // easier when it should not be.
-    private async Task<List<TaskCompletionRecord>> HistoryForAsync(
+    // internal rather than private so TaskAdaptationTests can assert on the
+    // history a user's rows produce directly, the same reasoning
+    // DailyTaskAdaptationJob.RunOnceAsync is public: this is a query worth
+    // pinning on its own, separately from what TaskAdaptationLogic does with
+    // its answer.
+    internal async Task<List<TaskCompletionRecord>> HistoryForAsync(
         Guid userId,
         DateOnly today,
         CancellationToken cancellationToken)
@@ -262,9 +257,10 @@ public sealed class TaskAdaptationService(
             .Where(task => task.ActionPlan.UserId == userId)
             .Where(task => task.DueDate == null || task.DueDate <= today)
 
-            // Newest first to take the window, then reversed below: the AI
-            // service reads a history oldest first, and its notion of "most
-            // recent" is the order of the list rather than any date in it.
+            // Newest first to take the window, then reversed below:
+            // TaskAdaptationLogic reads a history oldest first, and its
+            // notion of "most recent" is the order of the list rather than
+            // any date in it.
             .OrderByDescending(task => task.DueDate)
             .ThenByDescending(task => task.CreatedAt)
             .ThenByDescending(task => task.Id)

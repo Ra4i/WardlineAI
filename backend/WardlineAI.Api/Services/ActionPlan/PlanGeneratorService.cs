@@ -13,14 +13,13 @@ namespace WardlineAI.Api.Services.ActionPlan;
 // ScoringService and TASK-037's risk prediction already followed out of the
 // AI service.
 //
-// The Python AI service keeps its own, separate copy of the templates
-// relevant to /adapt-tasks (see ai-service/app/plan_templates.py's own
-// docstring) — growing an existing plan by completion history is a
-// genuinely different selection problem from ranking an initial one, still
-// that service's job, and the two copies are independently maintained from
-// here on, the same relationship FallbackPlan.cs's tasks used to have with
-// the AI service's library before this task removed the need for a
-// fallback entirely.
+// TASK-013's nightly adaptation reads its own, separate copy of the
+// templates — see TaskAdaptationLogic — because growing an existing plan by
+// completion history is a genuinely different selection problem from
+// ranking an initial one from a risk assessment. Both libraries are owned
+// by this backend now, in-process, the same relationship FallbackPlan.cs's
+// tasks used to have with the AI service's library before this task removed
+// the need for a fallback entirely.
 //
 // The tone is fixed and deliberate. Every title is a thing a person could do
 // today, phrased the way a friend would say it — not a clinical instruction

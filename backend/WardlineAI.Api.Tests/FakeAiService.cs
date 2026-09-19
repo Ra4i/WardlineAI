@@ -4,18 +4,18 @@ using System.Text.Json;
 
 namespace WardlineAI.Api.Tests;
 
-// Stands in for the Python AI service's HTTP surface — task adaptation,
-// diary analysis, risk prediction and chat — so those flows can be tested
-// without running it.
+// Stands in for the Python AI service's HTTP surface — diary analysis, risk
+// prediction and chat — so those flows can be tested without running it.
 //
-// Scoring and plan generation are not among these any more: TASK-011's and
-// TASK-012's methods both moved to this backend's own ScoringService and
-// PlanGeneratorService, called in-process rather than over HTTP — see
-// RiskAssessmentScoringTests.cs and PlanGeneratorServiceTests.cs. The
-// Scoring() and Planning()/ThenPlanning() members below are kept only as
-// generic base handlers and chaining points for tests still setting one up;
-// their bodies go nowhere, because nothing ever calls /score-risk or
-// /generate-plan any more.
+// Scoring, plan generation and task adaptation are not among these any
+// more: TASK-011's, TASK-012's and TASK-013's methods all moved to this
+// backend's own ScoringService, PlanGeneratorService and
+// TaskAdaptationLogic, called in-process rather than over HTTP — see
+// RiskAssessmentScoringTests.cs, PlanGeneratorServiceTests.cs and
+// TaskAdaptationTests.cs. The Scoring() and Planning()/ThenPlanning()
+// members below are kept only as generic base handlers and chaining points
+// for tests still setting one up; their bodies go nowhere, because nothing
+// ever calls /score-risk or /generate-plan any more.
 public sealed class FakeAiService : HttpMessageHandler
 {
     private readonly HttpStatusCode _status;
@@ -76,24 +76,6 @@ public sealed class FakeAiService : HttpMessageHandler
         _planResponder = plans;
         return this;
     }
-
-    // And adaptation onto both. A test that generates a plan and then adapts it
-    // exercises all three routes through one handler, which is what the backend
-    // actually does over a plan's life.
-    private FakeAiService? _adaptResponder;
-
-    public int AdaptCalls { get; private set; }
-
-    public FakeAiService ThenAdapting(FakeAiService adaptations)
-    {
-        _adaptResponder = adaptations;
-        return this;
-    }
-
-    // The bodies the backend sent to /adapt-tasks. The chained handler is the
-    // one that recorded them, and a test only ever holds the outer handler, so
-    // they are reached through it rather than by keeping both around.
-    public List<string> AdaptRequests => _adaptResponder?.ObservedRequests ?? ObservedRequests;
 
     // And diary analysis onto the rest. A test that writes a diary and then
     // reads its insights goes through /analyze-diary only, but it shares a
@@ -189,18 +171,6 @@ public sealed class FakeAiService : HttpMessageHandler
             }
         }
 
-        if (path == "/adapt-tasks")
-        {
-            AdaptCalls++;
-
-            if (_adaptResponder is not null)
-            {
-                _adaptResponder.ObservedRequests.Add(body);
-
-                return _adaptResponder.Respond();
-            }
-        }
-
         if (path == "/analyze-diary")
         {
             DiaryCalls++;
@@ -271,47 +241,6 @@ public sealed class FakeAiService : HttpMessageHandler
                 dimension = (string?)null,
                 dayOffset = task.Day,
             }),
-        });
-
-    // A batch as POST /adapt-tasks returns it.
-    //
-    // direction and completionRate are what the AI service decided; this fake
-    // does not decide anything, so they are given rather than derived. The
-    // pytest suite covers which direction a history earns — what belongs here
-    // is what the backend does with the answer.
-    public static FakeAiService Adapting(
-        string direction = "advance",
-        double? completionRate = 1.0,
-        params (string Title, int Day)[] tasks) =>
-        new(HttpStatusCode.OK, new
-        {
-            level = "moderate",
-            mode = "problem",
-            direction,
-            completionRate,
-            tasks = tasks.Select(task => new
-            {
-                templateId = Slug(task.Title),
-                title = task.Title,
-                description = $"{task.Title} — какво значи на практика.",
-                tag = "routine",
-                dimension = (string?)null,
-                effort = 2,
-                dayOffset = task.Day,
-                repeated = false,
-            }),
-        });
-
-    // An adaptation with no tasks in it — the one answer the AI service promises
-    // never to give, so the backend has to refuse it rather than store it.
-    public static FakeAiService AdaptingWithNothing() =>
-        new(HttpStatusCode.OK, new
-        {
-            level = "moderate",
-            mode = "problem",
-            direction = "steady",
-            completionRate = (double?)null,
-            tasks = Array.Empty<object>(),
         });
 
     // A reading as POST /analyze-diary returns it.
