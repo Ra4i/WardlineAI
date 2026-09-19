@@ -10,11 +10,14 @@ namespace WardlineAI.Api.Tests;
 // Every other test file in this project stands the AI service in with
 // FakeAiService, on purpose — see FakeAiService's own header for why that is
 // the right boundary for a feature-level test. TASK-033 asks for something
-// different: this backend calls no external LLM anywhere (chat, scoring and
-// planning are all this Python service's own rule-based logic — see
-// app/chat_flow.py, app/scoring.py, app/planning.py), so there is no
-// external model to mock and nothing stops these end-to-end tests from
-// making real HTTP calls to the real service. Doing so is what actually
+// different: what is left in this Python service by now (diary analysis,
+// rule-based and trained risk prediction, emotion classification) is its own
+// stateless logic with no external model behind it either — scoring, plan
+// generation and task adaptation moved to this backend's own ScoringService,
+// PlanGeneratorService and TaskAdaptationLogic, and chat moved the other
+// way, calling an LLM provider directly (see LlmChatService) — so there is
+// no external model to mock here and nothing stops these end-to-end tests
+// from making real HTTP calls to the real service. Doing so is what actually
 // proves the C#/Python boundary works, rather than proving each side agrees
 // with a hand-written stand-in for the other.
 public sealed class AiServiceFixture : IAsyncLifetime

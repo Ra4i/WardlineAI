@@ -1,4 +1,4 @@
-using WardlineAI.Api.Services.Chat;
+using System.Text.Json.Serialization;
 using WardlineAI.Api.Services.Diary;
 using WardlineAI.Api.Services.RiskPrediction;
 
@@ -149,46 +149,38 @@ public sealed class AiServiceClient(HttpClient httpClient, ILogger<AiServiceClie
         }
     }
 
-    // One turn of the guided companion chat (TASK-018) — a lookup into the
-    // AI service's data-driven flow, never a call to an external model.
-    // Null rather than an exception, as with every other call this client
-    // makes: the caller's job is to show a calm, worded failure and the
-    // crisis-resources link rather than let a raw exception reach someone
-    // mid-conversation.
-    public async Task<ChatTurnResult?> AdvanceChatAsync(
-        string persona,
-        string? currentNodeId,
-        string? optionId,
-        string? freeText,
-        CancellationToken cancellationToken = default)
+    // Tags one message with the trained emotion classifier (TASK-034), or
+    // null if it could not be classified. Null rather than an exception, as
+    // with every other call this client makes — ChatTurnOrchestrator's job
+    // on a null is to fall back to a neutral tag rather than let a raw
+    // exception stop a reply that has already started streaming.
+    public async Task<string?> ClassifyEmotionAsync(string message, CancellationToken cancellationToken = default)
     {
-        var request = new ChatTurnRequest(persona, currentNodeId, optionId, freeText);
+        var request = new ClassifyEmotionRequest(message);
 
         try
         {
-            using var response = await httpClient.PostAsJsonAsync("/chat", request, cancellationToken);
+            using var response = await httpClient.PostAsJsonAsync("/classify-emotion", request, cancellationToken);
 
             if (!response.IsSuccessStatusCode)
             {
                 logger.LogError(
-                    "The AI service refused a chat turn with {StatusCode}.", (int)response.StatusCode);
+                    "The AI service refused to classify a message's emotion with {StatusCode}.",
+                    (int)response.StatusCode);
 
                 return null;
             }
 
-            var turn = await response.Content.ReadFromJsonAsync<ChatTurnResult>(cancellationToken);
+            var result = await response.Content.ReadFromJsonAsync<ClassifyEmotionResult>(cancellationToken);
 
-            if (turn is null || string.IsNullOrWhiteSpace(turn.ReplyText) || string.IsNullOrWhiteSpace(turn.NextNodeId))
+            if (result is null || string.IsNullOrWhiteSpace(result.Tag))
             {
-                // A reply with nothing to say or nowhere to resume from is
-                // the one answer this endpoint promises never to give — see
-                // app/chat_flow.py, which always resolves to a real node.
-                logger.LogError("The AI service returned an unusable chat turn.");
+                logger.LogError("The AI service returned an unusable emotion classification.");
 
                 return null;
             }
 
-            return turn;
+            return result.Tag;
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
@@ -197,9 +189,15 @@ public sealed class AiServiceClient(HttpClient httpClient, ILogger<AiServiceClie
                 throw;
             }
 
-            logger.LogError(exception, "The AI service could not be reached to advance a chat turn.");
+            logger.LogError(exception, "The AI service could not be reached to classify a message's emotion.");
 
             return null;
         }
     }
 }
+
+file sealed record ClassifyEmotionRequest([property: JsonPropertyName("message")] string Message);
+
+file sealed record ClassifyEmotionResult(
+    [property: JsonPropertyName("tag")] string Tag,
+    [property: JsonPropertyName("confidence")] double Confidence);

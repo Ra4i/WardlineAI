@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using WardlineAI.Api.Services.Chat;
 
 namespace WardlineAI.Api.Tests;
 
@@ -18,8 +19,14 @@ namespace WardlineAI.Api.Tests;
 // aiHandler stands in for the Python AI service. Left null, the deliberately
 // unreachable base URL in appsettings.Test.json stands, so a test that calls it
 // by accident lands in the "AI service is down" path (see AiServiceClient) for
-// plan generation, task adaptation, diary analysis, risk prediction or chat —
-// scoring no longer talks to the AI service at all; see ScoringService.
+// diary analysis, risk prediction or emotion classification — scoring, plan
+// generation and task adaptation no longer talk to the AI service at all; see
+// ScoringService, PlanGeneratorService and TaskAdaptationLogic.
+//
+// llmHandler stands in for the LLM provider the companion chat calls
+// directly (see LlmChatService). Left null, the deliberately unreachable
+// base URL in appsettings.Test.json stands, so a test that calls it by
+// accident lands in ChatTurnOrchestrator's own LLM-unreachable path.
 //
 // alertService stands in for TASK-023's Safe Mode inactivity alert. Left
 // null, the real LoggingAlertService stands — a test that needs to know an
@@ -37,6 +44,7 @@ public class WardlineApiFactory(
     string environmentName = "Test",
     string? connectionString = null,
     HttpMessageHandler? aiHandler = null,
+    HttpMessageHandler? llmHandler = null,
     IAlertService? alertService = null,
     ISmsSender? smsSender = null,
     IEmailSender? emailSender = null,
@@ -82,6 +90,12 @@ public class WardlineApiFactory(
                 // configures, so what is under test is the real client.
                 services.AddHttpClient<AiServiceClient>()
                     .ConfigurePrimaryHttpMessageHandler(() => aiHandler);
+            }
+
+            if (llmHandler is not null)
+            {
+                services.AddHttpClient<LlmChatService>()
+                    .ConfigurePrimaryHttpMessageHandler(() => llmHandler);
             }
 
             if (alertService is not null)

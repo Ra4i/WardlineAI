@@ -86,7 +86,6 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
         {
             entity.ToTable("conversations");
             entity.Property(e => e.Title).HasMaxLength(255);
-            entity.Property(e => e.CurrentNodeId).HasMaxLength(100);
             entity.Property(e => e.StartedAt).HasDefaultValueSql("now()");
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");

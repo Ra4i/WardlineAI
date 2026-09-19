@@ -12,10 +12,10 @@ Label-mapping decision — see training/dataset.py for the full reasoning
 This baseline trains on a small, hand-curated, Bulgarian dataset
 (training/dataset.py) rather than adapting GoEmotions, for two documented
 reasons: GoEmotions is English (this app's chat is entirely Bulgarian — see
-app/chat_flow.py and app/risk_prediction_config.py) and it has no category
-that safely maps onto crisis-risk (its closest candidates — grief, fear,
-remorse, sadness — describe ordinary negative affect, not suicidal ideation
-or self-harm intent). Every example in training/dataset.py was written
+the C# backend's ChatSystemPrompts and app/risk_prediction_config.py) and it
+has no category that safely maps onto crisis-risk (its closest candidates —
+grief, fear, remorse, sadness — describe ordinary negative affect, not
+suicidal ideation or self-harm intent). Every example in training/dataset.py was written
 directly for one of WardlineAI's seven tags, so there is no separate mapping
 table here to fall out of sync with the data — see that file's own docstring
 for the full argument and the taxonomy's exact semantics, especially the

@@ -28,12 +28,11 @@ public class CrisisResourcesEndpointTests(PostgresFixture fixture)
 
     // Crisis resources are not mode-scoped — CrisisResourcesController applies
     // no mode filter, only IsActive — so every signed-in caller sees the same
-    // list regardless of Problem/Parent/Friend mode. The chat flow's own
-    // crisis nodes (ai-service/app/data/psychologist_flow.json,
-    // parent_flow.json) tell a user in immediate danger to call 112; this is
-    // the test that the structured resource list this screen actually renders
-    // carries that same number, not just US/UK/GLOBAL ones a Bulgarian user
-    // cannot use.
+    // list regardless of Problem/Parent/Friend mode. The companion chat's own
+    // crisis pointer (see CrisisSafety) tells a user in immediate danger to
+    // call 112; this is the test that the structured resource list this
+    // screen actually renders carries that same number, not just US/UK/GLOBAL
+    // ones a Bulgarian user cannot use.
     [Fact]
     public async Task A_bulgarian_112_entry_is_present_for_every_caller()
     {

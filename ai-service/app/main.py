@@ -3,7 +3,6 @@ from datetime import date
 from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.chat_flow import ChatFlowError, advance
 from app.config import Settings
 from app.emotion_classifier import EmotionClassifier
 from app.insights import DiaryEntry, analyze_diary
@@ -146,31 +145,6 @@ class ClassifyEmotionRequest(BaseModel):
     message: str
 
 
-class ChatTurnRequest(BaseModel):
-    """One turn of the guided companion chat, as the C# backend sends it.
-
-    Wire fields are snake_case, unlike every other endpoint here — a
-    deliberate exception. This contract exists solely between this service
-    and AiServiceClient, so there is no established camelCase convention to
-    match, and a model used directly as a route's body parameter (rather
-    than nested inside another) triggers a spurious pydantic warning the
-    moment any of its own fields carries a JSON alias. Snake_case fields
-    with no alias avoid that entirely.
-
-    Exactly what the backend does with current_node_id is its own concern —
-    it is the value this service handed back as next_node_id on the
-    previous turn, round-tripped through Conversation storage — this
-    service only ever reads it back.
-    """
-
-    model_config = ConfigDict(extra="ignore")
-
-    persona: str
-    current_node_id: str | None = None
-    option_id: str | None = None
-    free_text: str | None = None
-
-
 def create_app() -> FastAPI:
     settings = Settings.from_env()
     settings.validate()
@@ -288,35 +262,6 @@ def create_app() -> FastAPI:
         )
 
         return assessment.as_dict()
-
-    # Stateless, like every other endpoint here: the conversation's current
-    # node arrives in the request and the next turn goes back in the
-    # response. Nothing is read from or written to a database — the C#
-    # backend owns the Conversation/Message rows and round-trips
-    # current_node_id between turns.
-    #
-    # No external model is ever called here: the reply is a lookup into
-    # app/chat_flow's data-driven graph, which is the whole of what makes
-    # this endpoint safe for an anonymous mental-health app to run — nothing
-    # a user says leaves this process.
-    @app.post("/chat")
-    def chat_endpoint(request: ChatTurnRequest) -> dict[str, object]:
-        try:
-            turn = advance(
-                persona=request.persona,
-                current_node_id=request.current_node_id,
-                option_id=request.option_id,
-                free_text=request.free_text,
-            )
-        except ChatFlowError as error:
-            # 422 for a request this engine cannot honour — an unsupported
-            # persona, at present. Identical on every retry, so there is
-            # nothing for the backend to gain by trying again.
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)
-            ) from error
-
-        return turn.as_dict()
 
     # Pure ML inference, the same statelessness as every endpoint above:
     # nothing is read from or written to a database, and no external model is

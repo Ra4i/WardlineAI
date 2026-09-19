@@ -38,6 +38,11 @@ public static class ServiceCollectionExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
+        services.AddOptions<LlmChatOptions>()
+            .Bind(configuration.GetSection(LlmChatOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
         services.AddOptions<JwtOptions>()
             .Bind(configuration.GetSection(JwtOptions.SectionName))
             .ValidateDataAnnotations()
@@ -357,12 +362,14 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    // The 24/7 companion chat: the service ChatHub uses for persistence.
-    // Scoped because it holds a DbContext, the same as every other feature
-    // service here — the hub itself carries no state of its own.
+    // The 24/7 companion chat: the service ChatHub uses for persistence, and
+    // the orchestrator that runs one turn against the LLM provider — see
+    // ChatTurnOrchestrator. Both scoped, the same as every other feature
+    // service here; the hub itself carries no state of its own.
     public static IServiceCollection AddWardlineChat(this IServiceCollection services)
     {
         services.AddScoped<ChatService>();
+        services.AddScoped<ChatTurnOrchestrator>();
 
         return services;
     }
@@ -553,6 +560,25 @@ public static class ServiceCollectionExtensions
 
             client.BaseAddress = new Uri(options.BaseUrl);
             client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+        });
+
+        return services;
+    }
+
+    // The LLM provider the companion chat (TASK-018/020) calls directly —
+    // see LlmChatService. The API key is set on the client's own default
+    // headers exactly once, here, and nowhere in this codebase reads it back
+    // out to log it.
+    public static IServiceCollection AddLlmChatClient(this IServiceCollection services)
+    {
+        services.AddHttpClient<LlmChatService>((provider, client) =>
+        {
+            var options = provider.GetRequiredService<IOptions<LlmChatOptions>>().Value;
+
+            client.BaseAddress = new Uri(options.BaseUrl);
+            client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+            client.DefaultRequestHeaders.Add("x-api-key", options.ApiKey);
+            client.DefaultRequestHeaders.Add("anthropic-version", "2023-06-01");
         });
 
         return services;

@@ -5,17 +5,22 @@ using System.Text.Json;
 namespace WardlineAI.Api.Tests;
 
 // Stands in for the Python AI service's HTTP surface — diary analysis, risk
-// prediction and chat — so those flows can be tested without running it.
+// prediction and emotion classification — so those flows can be tested
+// without running it.
 //
 // Scoring, plan generation and task adaptation are not among these any
 // more: TASK-011's, TASK-012's and TASK-013's methods all moved to this
 // backend's own ScoringService, PlanGeneratorService and
 // TaskAdaptationLogic, called in-process rather than over HTTP — see
 // RiskAssessmentScoringTests.cs, PlanGeneratorServiceTests.cs and
-// TaskAdaptationTests.cs. The Scoring() and Planning()/ThenPlanning()
-// members below are kept only as generic base handlers and chaining points
-// for tests still setting one up; their bodies go nowhere, because nothing
-// ever calls /score-risk or /generate-plan any more.
+// TaskAdaptationTests.cs. Chat (TASK-018/020) has moved the other way:
+// ChatHub now calls the LLM provider directly (see LlmChatService) and only
+// its emotion-tagging side call to ai-service's /classify-emotion still
+// comes through here — see FakeLlmService for the provider side of a chat
+// test. The Scoring() and Planning()/ThenPlanning() members below are kept
+// only as generic base handlers and chaining points for tests still setting
+// one up; their bodies go nowhere, because nothing ever calls /score-risk or
+// /generate-plan any more.
 public sealed class FakeAiService : HttpMessageHandler
 {
     private readonly HttpStatusCode _status;
@@ -54,9 +59,9 @@ public sealed class FakeAiService : HttpMessageHandler
         new(status, new { detail = "boom" });
 
     // Down, refused, or unresolvable — still a real, exercised case for the
-    // routes that do stay over HTTP (diary analysis, risk prediction, task
-    // adaptation, chat), each leaving its own stored state exactly as it
-    // found it rather than failing the request the user is waiting on.
+    // routes that do stay over HTTP (diary analysis, risk prediction,
+    // emotion classification), each leaving its own stored state exactly as
+    // it found it rather than failing the request the user is waiting on.
     public static FakeAiService Unreachable() =>
         new(HttpStatusCode.OK, null, new HttpRequestException("Connection refused."));
 
@@ -112,43 +117,22 @@ public sealed class FakeAiService : HttpMessageHandler
     // handler like DiaryRequests is.
     public List<string> PredictRiskRequests => _riskResponder?.ObservedRequests ?? ObservedRequests;
 
-    // POST /chat — TASK-018's guided flow. A queue rather than one fixed
-    // response, because a multi-turn test sends more than one turn and each
-    // call to /chat is its own step through the flow with its own reply —
-    // the second turn must not receive the first turn's answer again.
-    private readonly Queue<object> _chatResponses = new();
+    // And emotion classification (TASK-034) onto the rest — the one ai-service
+    // call chat still makes, to tag the user's own message; see
+    // ChatTurnOrchestrator.
+    private FakeAiService? _emotionResponder;
 
-    public int ChatCalls { get; private set; }
+    public int ClassifyEmotionCalls { get; private set; }
 
-    public List<string> ChatRequests { get; } = [];
-
-    // One turn as POST /chat returns it — the AI service's ordinary,
-    // successful answer to the next call.
-    public static FakeAiService ChattingTurn(
-        string replyText,
-        string nextNodeId,
-        IEnumerable<(string Id, string Label)>? options = null,
-        bool crisisFlag = false) =>
-        new FakeAiService(HttpStatusCode.OK, null).ThenChattingTurn(replyText, nextNodeId, options, crisisFlag);
-
-    // Queues one more turn, for the next /chat call after the ones already queued.
-    public FakeAiService ThenChattingTurn(
-        string replyText,
-        string nextNodeId,
-        IEnumerable<(string Id, string Label)>? options = null,
-        bool crisisFlag = false)
+    public FakeAiService ThenClassifyingEmotion(FakeAiService classifications)
     {
-        _chatResponses.Enqueue(new
-        {
-            reply_text = replyText,
-            options = (options ?? []).Select(option => new { id = option.Id, label = option.Label }),
-            next_node_id = nextNodeId,
-            emotion_tag = "neutral",
-            crisis_flag = crisisFlag,
-        });
-
+        _emotionResponder = classifications;
         return this;
     }
+
+    // The bodies the backend sent to /classify-emotion, reached through the
+    // outer handler like DiaryRequests is.
+    public List<string> ClassifyEmotionRequests => _emotionResponder?.ObservedRequests ?? ObservedRequests;
 
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
@@ -195,15 +179,16 @@ public sealed class FakeAiService : HttpMessageHandler
             }
         }
 
-        if (path == "/chat" && _chatResponses.Count > 0)
+        if (path == "/classify-emotion")
         {
-            ChatCalls++;
-            ChatRequests.Add(body);
+            ClassifyEmotionCalls++;
 
-            return new HttpResponseMessage(HttpStatusCode.OK)
+            if (_emotionResponder is not null)
             {
-                Content = JsonContent.Create(_chatResponses.Dequeue()),
-            };
+                _emotionResponder.ObservedRequests.Add(body);
+
+                return _emotionResponder.Respond();
+            }
         }
 
         ObservedRequests.Add(body);
@@ -344,6 +329,10 @@ public sealed class FakeAiService : HttpMessageHandler
             minimumEntries = 14,
             predictions = Array.Empty<object>(),
         });
+
+    // A tag as POST /classify-emotion returns it.
+    public static FakeAiService ClassifyingEmotion(string tag, double confidence = 0.9) =>
+        new(HttpStatusCode.OK, new { tag, confidence });
 
     private static string Slug(string title) => title.ToLowerInvariant().Replace(' ', '-');
 

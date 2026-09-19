@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Threading.Channels;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
@@ -214,16 +215,18 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
     [Fact]
     public async Task Chat_emotion_tags_are_forwarded_to_the_ai_service()
     {
-        var ai = FakeAiService.ChattingTurn("Разбирам те.", "worry_check")
+        var ai = FakeAiService.Scoring(45, RiskLevels.Moderate)
+            .ThenClassifyingEmotion(FakeAiService.ClassifyingEmotion("sad"))
             .ThenPredictingRisk(FakeAiService.PredictingRiskWithNoPattern(1));
+        var llm = FakeLlmService.Replying("Разбирам те.");
 
-        using var factory = CreateFactory(ai);
+        using var factory = CreateFactory(ai, llm);
         var (client, token, userId) = await SignedInAsync(factory);
 
         await using (var connection = BuildConnection(factory, token))
         {
             await connection.StartAsync();
-            await connection.InvokeAsync<ChatTurnResponse>("SendMessage", "Тежък ден.", null);
+            await ChatTurnFailedAsync(connection, "Тежък ден.");
         }
 
         await CreateEntryAsync(client);
@@ -232,10 +235,10 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
         var sent = JsonDocument.Parse(ai.PredictRiskRequests[^1]).RootElement;
         var chat = Assert.Single(sent.GetProperty("chat").EnumerateArray());
 
-        // "neutral" today, per chat_flow.py's EMOTION_PLACEHOLDER — the real
-        // taxonomy is TASK-019's, and this backend forwards whatever the
-        // stored row carries rather than assuming a vocabulary of its own.
-        Assert.Equal("neutral", chat.GetProperty("emotionTag").GetString());
+        // Whatever the trained classifier (TASK-034) made of the message —
+        // this backend forwards the stored row's own tag rather than
+        // assuming a vocabulary of its own.
+        Assert.Equal("sad", chat.GetProperty("emotionTag").GetString());
     }
 
     // The other cross-signal half: a completed task is gathered alongside the
@@ -333,18 +336,20 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
     [Fact]
     public async Task Sending_a_chat_message_succeeds_while_risk_prediction_is_failing()
     {
-        var ai = FakeAiService.ChattingTurn("Разбирам те.", "worry_check")
+        var ai = FakeAiService.Scoring(45, RiskLevels.Moderate)
+            .ThenClassifyingEmotion(FakeAiService.ClassifyingEmotion("neutral"))
             .ThenPredictingRisk(FakeAiService.Failing());
+        var llm = FakeLlmService.Replying("Разбирам те.");
 
-        using var factory = CreateFactory(ai);
+        using var factory = CreateFactory(ai, llm);
         var (_, token, _) = await SignedInAsync(factory);
 
         await using var connection = BuildConnection(factory, token);
         await connection.StartAsync();
 
-        var turn = await connection.InvokeAsync<ChatTurnResponse>("SendMessage", "Здравей.", null);
+        var failed = await ChatTurnFailedAsync(connection, "Здравей.");
 
-        Assert.False(turn.IsError);
+        Assert.False(failed);
     }
 
     // And a diary save is equally untouched: no request to /predict-risk is
@@ -511,8 +516,27 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
 
     // ---- Helpers ----------------------------------------------------------------
 
-    private WardlineApiFactory CreateFactory(FakeAiService? ai = null) =>
-        new(connectionString: fixture.ConnectionString, aiHandler: ai);
+    private WardlineApiFactory CreateFactory(FakeAiService? ai = null, FakeLlmService? llm = null) =>
+        new(connectionString: fixture.ConnectionString, aiHandler: ai, llmHandler: llm);
+
+    // Drains a streamed chat turn and reports whether it failed — this
+    // suite only ever cares about that, and about the emotion tag the turn
+    // persisted, never about the reply text itself.
+    private static async Task<bool> ChatTurnFailedAsync(HubConnection connection, string text)
+    {
+        var channel = await connection.StreamAsChannelAsync<ChatStreamChunk>("SendMessage", text);
+        var isError = false;
+
+        await foreach (var chunk in channel.ReadAllAsync())
+        {
+            if (chunk.IsFinal)
+            {
+                isError = chunk.IsError;
+            }
+        }
+
+        return isError;
+    }
 
     private static DateOnly Today() => DateOnly.FromDateTime(DateTime.UtcNow);
 

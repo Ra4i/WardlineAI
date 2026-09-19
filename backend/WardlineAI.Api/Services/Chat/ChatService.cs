@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using WardlineAI.Api.Data;
+using WardlineAI.Api.Entities.Profile;
 
 namespace WardlineAI.Api.Services.Chat;
 
@@ -10,20 +11,17 @@ namespace WardlineAI.Api.Services.Chat;
 // anything to do with what a conversation actually is.
 public sealed class ChatService(WardlineDbContext database, TimeProvider clock)
 {
-    // Which flow the caller speaks with, from their own stored mode
+    // Which system prompt the caller speaks with, from their own stored mode
     // (TASK-006) — never a value the client can choose or override, so a
-    // parent-mode account cannot be handed the psychologist's flow by
-    // accident, or the other way round. See ChatPersonas.ForMode for the
-    // mapping and why an unset or friend mode falls back to psychologist.
-    public async Task<string> ResolvePersonaAsync(Guid userId, CancellationToken cancellationToken)
-    {
-        var mode = await database.Users
+    // parent-mode account cannot be handed the psychologist's prompt by
+    // accident, or the other way round. See ChatSystemPrompts.ForMode and
+    // CrisisSafety.PointerFor for the mapping and why an unset or friend
+    // mode falls back to psychologist.
+    public async Task<UserMode?> ResolveModeAsync(Guid userId, CancellationToken cancellationToken) =>
+        await database.Users
             .Where(u => u.Id == userId)
             .Select(u => u.Mode)
             .SingleOrDefaultAsync(cancellationToken);
-
-        return ChatPersonas.ForMode(mode);
-    }
 
     // The caller's own ongoing conversation, or null if they have never
     // chatted before. Never creates one — opening the chat screen and
@@ -72,9 +70,10 @@ public sealed class ChatService(WardlineDbContext database, TimeProvider clock)
     // conversation "persisted and resumable across sessions" — everything a
     // reconnect needs to pick up where it left off is here and nowhere else.
     //
-    // emotionTag is read on the user's own turn — what the flow engine made
-    // of what they said or picked, a TASK-019 placeholder for now — and left
-    // null for the assistant's reply, which has no emotion of its own to tag.
+    // emotionTag is read on the user's own turn — the trained classifier's
+    // reading of what they wrote (TASK-034), or "neutral" if it could not be
+    // reached — and left null for the assistant's reply, which has no
+    // emotion of its own to tag.
     public async Task<Message> AppendMessageAsync(
         Guid conversationId, string role, string content, string? emotionTag, CancellationToken cancellationToken)
     {
@@ -92,21 +91,6 @@ public sealed class ChatService(WardlineDbContext database, TimeProvider clock)
         await database.SaveChangesAsync(cancellationToken);
 
         return message;
-    }
-
-    // Where the conversation stands in the flow, after a turn that moved it
-    // — see Conversation.CurrentNodeId. The AI service is stateless and
-    // never stores this itself; this row is the only place it lives.
-    public async Task SetCurrentNodeIdAsync(
-        Guid conversationId, string nodeId, CancellationToken cancellationToken)
-    {
-        var conversation = await database.Conversations
-            .FirstAsync(c => c.Id == conversationId, cancellationToken);
-
-        conversation.CurrentNodeId = nodeId;
-        conversation.UpdatedAt = clock.GetUtcNow();
-
-        await database.SaveChangesAsync(cancellationToken);
     }
 
     // The caller's own messages, oldest first — what the chat screen loads

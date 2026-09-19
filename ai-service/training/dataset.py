@@ -10,8 +10,9 @@ The obvious public dataset for this task is GoEmotions (58k Reddit comments,
 not out of convenience:
 
 1. Wrong language. Every other word WardlineAI's chat ever shows or reads is
-   Bulgarian — see app/chat_flow.py's flow data and app/risk_prediction_config.py's
-   wording. A TF-IDF vectorizer has no cross-lingual generalization at all:
+   Bulgarian — see the C# backend's ChatSystemPrompts and
+   app/risk_prediction_config.py's wording. A TF-IDF vectorizer has no
+   cross-lingual generalization at all:
    it matches surface tokens. A pipeline fit on English Reddit comments would
    assign near-uniform, meaningless probabilities to Bulgarian input, which
    is worse than useless for a safety-relevant classifier — it would be
@@ -39,7 +40,9 @@ The trade-off this buys: a few hundred examples, not tens of thousands, so
 treat train_emotion_classifier.py's output as a baseline that demonstrates a
 working, safety-conscious pipeline — not a clinically validated classifier.
 Growing this file with more, and more varied, real (de-identified) examples
-is the obvious next step before this is ever wired into live chat (TASK-040).
+is the obvious next step to make this classifier more than a baseline —
+POST /classify-emotion is wired into live chat now, called from the C#
+backend's ChatTurnOrchestrator on every turn.
 
 ---------------------------------------------------------------------------
 Taxonomy semantics — the boundary that matters most
@@ -56,7 +59,7 @@ hopeless    Despair, giving up, "nothing matters" / "no point trying" — a
 hopeful     Optimism, motivation, noticing progress, forward-looking.
 crisis-risk Explicit suicidal ideation, self-harm intent, a stated plan or
             method, or a completed/attempted act (overdose, cutting) — see
-            app/chat_flow.py's CRISIS_KEYWORDS for the substring-matching
+            the C# backend's CrisisKeywords for the substring-matching
             precursor this classifier is meant to generalize beyond.
 
 hopeless vs. crisis-risk is the one boundary worth stating explicitly,
