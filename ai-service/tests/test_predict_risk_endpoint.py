@@ -4,8 +4,7 @@ What a given bundle yields is tested in ``test_risk_prediction.py``, against
 the pure function itself. What is tested here is the endpoint around it — the
 field names and aliases the backend sends, that the three signal sources come
 from the request rather than a database, and that a bundle too thin to
-forecast from comes back as a result rather than an error — the same split
-``test_analyze_diary.py`` keeps for ``analyze_diary``.
+forecast from comes back as a result rather than an error.
 """
 
 from datetime import date, timedelta

@@ -1,7 +1,8 @@
 """Reading diary, chat and task-completion history back as short forecasts.
 
-A pure function of its inputs, on the same terms as ``analyze_diary``:
-``predict_risk`` takes three trailing windows and returns forward-looking
+A pure function of its inputs, on the same terms as the C# backend's
+DiaryInsightsAnalyzer.Analyze: ``predict_risk`` takes three trailing windows
+and returns forward-looking
 statements about them. It touches no clock, no database and no network — the
 C# backend gathers a person's diary, the emotion tag beside each chat turn,
 and which tasks they completed, sends a trailing window of each on a nightly
@@ -23,7 +24,7 @@ The method:
    planned task went unfinished doing the same again.
 3. Each prediction carries a strength — how far past its threshold it
    landed — and the strongest ``MAXIMUM_PREDICTIONS`` are returned, strongest
-   first, exactly as ``analyze_diary`` ranks its insights.
+   first, exactly as DiaryInsightsAnalyzer.Analyze ranks its insights.
 
 Every threshold is in ``risk_prediction_config``; this file contains the
 method and no magic numbers. Returning nothing is a normal outcome, the same
@@ -194,7 +195,8 @@ def _weekday_spike(entries: list[DiarySignal]) -> Prediction | None:
     Compared against the person's own overall median rather than against the
     other days specifically — see risk_prediction_config for why: a forecast
     is a claim about the person, "your own average", not a comparison between
-    two groups of days the way analyze_diary's backward-looking version reads.
+    two groups of days the way DiaryInsightsAnalyzer's backward-looking
+    version reads.
     """
     by_weekday: defaultdict[int, list[int]] = defaultdict(list)
 

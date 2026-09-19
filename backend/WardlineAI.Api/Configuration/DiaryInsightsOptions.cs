@@ -5,12 +5,12 @@ namespace WardlineAI.Api.Configuration;
 // How often diary insights are recomputed, and over how much diary.
 //
 // Everything here is about scheduling and volume — when the sweep runs, how much
-// history goes over the wire, how often one person's reading may be retaken.
-// What counts as a pattern is the AI service's decision and is tuned in its own
-// insight_config.py; nothing in this file influences it. That is the same split
-// AdaptationOptions keeps, for the same reason: a clinician reviewing why
-// someone was told something about themselves should have one file to read, and
-// it is not this one.
+// history one computation reads, how often one person's reading may be retaken.
+// What counts as a pattern is DiaryInsightsAnalyzer's decision and is tuned in
+// its own named constants there; nothing in this file influences it. That is
+// the same split AdaptationOptions keeps against TaskAdaptationLogic, for the
+// same reason: a clinician reviewing why someone was told something about
+// themselves should have one file to read, and it is not this one.
 public class DiaryInsightsOptions
 {
     public const string SectionName = "DiaryInsights";
@@ -44,9 +44,10 @@ public class DiaryInsightsOptions
     [Range(7, 365)]
     public int WindowDays { get; set; } = 28;
 
-    // A ceiling on entries per request, since multiple entries a day are
-    // allowed and a bad week can produce a lot of them. The AI service truncates
-    // to its own maximum as well; this is about the size of the HTTP body.
+    // A ceiling on entries per computation, since multiple entries a day are
+    // allowed and a bad week can produce a lot of them. DiaryInsightsAnalyzer
+    // truncates to its own, smaller maximum as well; this is about the size
+    // of the query this backend runs.
     [Range(1, 1000)]
     public int MaxEntries { get; set; } = 300;
 

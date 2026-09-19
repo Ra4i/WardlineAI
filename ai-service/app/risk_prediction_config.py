@@ -1,20 +1,20 @@
 """The one place cross-signal risk prediction is tuned.
 
 Every number that decides whether a prediction is made lives here, on the same
-principle as insight_config: ``app/risk_prediction.py`` holds the method and no
+principle as the C# backend's DiaryInsightsAnalyzer: ``app/risk_prediction.py`` holds the method and no
 magic numbers, so the rule behind a forecast someone reads about themselves can
 be read off this file.
 
-The bias is the same one insight_config states, pushed further. A *prediction*
+The bias is the same one DiaryInsightsAnalyzer's own header states, pushed further. A *prediction*
 is a stronger claim than an insight — it says something about days that have
 not happened yet, not just about days that have — so the bar here is at least
-as high as insight_config's, and higher where the claim is a correlation across
+as high as DiaryInsightsAnalyzer's, and higher where the claim is a correlation across
 two different sources rather than a fact about one. ``MINIMUM_DIARY_ENTRIES``
-below is double ``insight_config.MINIMUM_ENTRIES`` for exactly this reason: a
+below is double ``DiaryInsightsAnalyzer.MinimumEntries`` for exactly this reason: a
 prediction is not owed to someone after a week of diary, only after enough of
 one to make a forecast worth the confidence a person will read into it.
 
-This file does not duplicate insight_config's thresholds by importing them,
+This file does not duplicate DiaryInsightsAnalyzer's thresholds by importing them,
 even where the shape of a rule matches one over there (the weekday comparison,
 in particular). Diary insights and risk prediction are two independently
 tunable features that happen to look at some of the same rows; importing a
@@ -34,13 +34,13 @@ from typing import Final
 # — chat and task signals add texture to a pattern, they do not by themselves
 # establish one to react to.
 #
-# Two weeks, not insight_config's one: a forecast is a stronger claim than an
+# Two weeks, not DiaryInsightsAnalyzer's one: a forecast is a stronger claim than an
 # observation, and a cross-signal correlation drawn from a single week is far
 # more likely to be a coincidence than the same claim about one source alone.
 MINIMUM_DIARY_ENTRIES: Final[int] = 14
 
 # The most diary entries one prediction reads, for the same reason
-# insight_config caps analyze_diary's window: a very long history sent by
+# DiaryInsightsAnalyzer caps its own window: a very long history sent by
 # mistake should not turn one request into unbounded work, and what someone is
 # like now matters more than what they were like months ago.
 MAXIMUM_DIARY_ENTRIES: Final[int] = 200
@@ -104,8 +104,8 @@ WEEKDAY_SPIKE_DELTA: Final[float] = 1.5
 # see _tag_correlation — only the wording and the per-tag strategy differ.
 
 # How many craving readings a tag's days must contribute before it can be
-# named — three, the same bar insight_config sets for a diary trigger to be
-# called a pattern at all.
+# named — three, the same bar DiaryInsightsAnalyzer sets for a diary trigger
+# to be called a pattern at all.
 MINIMUM_TAG_OCCURRENCES: Final[int] = 3
 
 # How far the tagged days' median craving must exceed the other days', on the
@@ -126,17 +126,18 @@ COMPLETION_CORRELATION_DELTA: Final[float] = 1.5
 # How many predictions a person sees
 # ---------------------------------------------------------------------------
 
-# At most this many, strongest first — the same reasoning as
-# insight_config.MAXIMUM_INSIGHTS: a person handed several forecasts at once
-# reads none of them closely.
+# At most this many, strongest first — the same reasoning as the C# backend's
+# DiaryInsightsAnalyzer.MaximumInsights: a person handed several forecasts at
+# once reads none of them closely.
 MAXIMUM_PREDICTIONS: Final[int] = 3
 
 # ---------------------------------------------------------------------------
 # Wording
 # ---------------------------------------------------------------------------
 #
-# Bulgarian, plain language, second person — the same register insight_config
-# uses and for the same reason. Forward-looking rather than backward-looking:
+# Bulgarian, plain language, second person — the same register the C#
+# backend's DiaryInsightsAnalyzer uses and for the same reason. Forward-looking
+# rather than backward-looking:
 # an insight reports what happened, a prediction says what is likely to and
 # offers something to do before it does.
 
@@ -165,8 +166,9 @@ TRIGGER_CORRELATION_STATEMENT: Final[str] = (
     "срещу {other_typical:.1f} в дните без него."
 )
 
-# Per-trigger strategies, keyed the same way insight_config.TRIGGER_STRATEGIES
-# is: the lowercased preset tags the diary screen offers. Phrased before the
+# Per-trigger strategies, keyed the same way the C# backend's
+# DiaryInsightsAnalyzer keys its own trigger strategies: the lowercased preset
+# tags the diary screen offers. Phrased before the
 # fact rather than after it, since this is a prediction rather than a
 # reflection — the point is to have a plan ready the next time the trigger
 # shows up, not to process the last time it did.

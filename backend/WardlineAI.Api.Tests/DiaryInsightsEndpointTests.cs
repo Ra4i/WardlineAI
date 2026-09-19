@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -9,13 +8,16 @@ namespace WardlineAI.Api.Tests;
 
 // Diary pattern analysis, from this backend's side of the line.
 //
-// What a given diary means is the AI service's decision, and its pytest suite is
-// where "three high Fridays produce a Friday insight" is proved. Nothing here
-// re-tests that. What is tested here is everything this backend owns: that a
-// fresh account is told there is not enough data rather than shown an invented
-// pattern, that a reading is stored and superseded rather than accumulated, that
-// analysis never delays a diary save, and that a failure over there leaves the
-// last good reading on someone's screen.
+// What a given diary means is DiaryInsightsAnalyzer's decision, and
+// DiaryInsightsAnalyzerTests is where "three high Fridays produce a Friday
+// insight" is proved directly against the pure function, with a synthetic
+// history built the way a real diary would look. Nothing here re-tests that
+// — the histories seeded below exist only to give a real, deterministic
+// reading for the storage/scheduling assertions to check against. What is
+// tested here is everything this backend owns: that a fresh account is told
+// there is not enough data rather than shown an invented pattern, that a
+// reading is stored and superseded rather than accumulated, and that
+// analysis never delays a diary save.
 //
 // The sweep and the queue are driven directly rather than by waiting for 4am or
 // for a background thread to get round to it. Both go through the same
@@ -39,6 +41,7 @@ public class DiaryInsightsEndpointTests(PostgresFixture fixture)
         Assert.Equal(DiaryInsightStatuses.NotEnoughData, insights.Status);
         Assert.Empty(insights.Insights);
         Assert.Equal(0, insights.EntryCount);
+        Assert.Equal(DiaryInsightsAnalyzer.MinimumEntries, insights.MinimumEntries);
         Assert.Null(insights.GeneratedAt);
     }
 
@@ -73,32 +76,31 @@ public class DiaryInsightsEndpointTests(PostgresFixture fixture)
 
     // ---- Storing a reading --------------------------------------------------
 
+    // The verification case: a synthetic three-week history with an obvious
+    // Friday craving spike yields a matching, numerically-grounded insight.
     [Fact]
     public async Task A_reading_is_stored_and_comes_back_whole()
     {
-        var ai = FakeAiService.Unreachable().ThenAnalysingDiary(
-            FakeAiService.AnalysingDiary(
-                21,
-                ("craving_day_spike", "В петък желанието е по-силно.", "Планирай петъка предварително.")));
-
-        using var factory = CreateFactory(ai);
+        using var factory = CreateFactory();
         var client = await SignedInAsync(factory);
+        var userId = await UserIdAsync(client);
 
-        await CreateEntryAsync(client);
-        await RefreshAsync(factory, await UserIdAsync(client));
+        await SeedFridaySpikeAsync(userId);
+        await RefreshAsync(factory, userId);
 
         var insights = await InsightsAsync(client);
 
         Assert.Equal(DiaryInsightStatuses.Ok, insights.Status);
         Assert.Equal(21, insights.EntryCount);
-        Assert.Equal(7, insights.MinimumEntries);
+        Assert.Equal(DiaryInsightsAnalyzer.MinimumEntries, insights.MinimumEntries);
         Assert.NotNull(insights.GeneratedAt);
 
         var insight = Assert.Single(insights.Insights);
 
-        Assert.Equal("craving_day_spike", insight.Kind);
-        Assert.Equal("В петък желанието е по-силно.", insight.Statement);
-        Assert.Equal("Планирай петъка предварително.", insight.Strategy);
+        Assert.Equal(DiaryInsightsAnalyzer.KindCravingDay, insight.Kind);
+        Assert.Contains("петък", insight.Statement, StringComparison.Ordinal);
+        Assert.Contains("8.0", insight.Statement, StringComparison.Ordinal);
+        Assert.False(string.IsNullOrWhiteSpace(insight.Strategy));
     }
 
     // Insights are a current reading, not a history: a second analysis replaces
@@ -107,14 +109,11 @@ public class DiaryInsightsEndpointTests(PostgresFixture fixture)
     [Fact]
     public async Task A_second_reading_supersedes_the_first_rather_than_accumulating()
     {
-        var ai = FakeAiService.Unreachable().ThenAnalysingDiary(
-            FakeAiService.AnalysingDiary(9, ("mood_trend", "Настроението спада.", "Кажи на един човек.")));
-
-        using var factory = CreateFactory(ai);
+        using var factory = CreateFactory();
         var client = await SignedInAsync(factory);
         var userId = await UserIdAsync(client);
 
-        await CreateEntryAsync(client);
+        await SeedFridaySpikeAsync(userId);
         await RefreshAsync(factory, userId);
 
         var first = await InsightsAsync(client);
@@ -136,14 +135,14 @@ public class DiaryInsightsEndpointTests(PostgresFixture fixture)
     [Fact]
     public async Task Finding_no_pattern_is_stored_as_ok_rather_than_as_missing_data()
     {
-        var ai = FakeAiService.Unreachable()
-            .ThenAnalysingDiary(FakeAiService.AnalysingDiaryWithNoPattern(21));
-
-        using var factory = CreateFactory(ai);
+        using var factory = CreateFactory();
         var client = await SignedInAsync(factory);
+        var userId = await UserIdAsync(client);
 
-        await CreateEntryAsync(client);
-        await RefreshAsync(factory, await UserIdAsync(client));
+        // Flat: the same mood and craving every day, nothing for any detector
+        // to find.
+        await SeedFlatWeeksAsync(userId, days: 21, mood: 3, craving: 3);
+        await RefreshAsync(factory, userId);
 
         var insights = await InsightsAsync(client);
 
@@ -152,86 +151,28 @@ public class DiaryInsightsEndpointTests(PostgresFixture fixture)
         Assert.Equal(21, insights.EntryCount);
     }
 
-    // A short diary comes back as not-enough-data from the AI service too, and
-    // the backend stores that rather than translating it into "no patterns".
+    // A short diary is stored as not-enough-data too, rather than translated
+    // into "no patterns".
     [Fact]
     public async Task A_short_diary_is_stored_as_not_enough_data()
     {
-        var ai = FakeAiService.Unreachable()
-            .ThenAnalysingDiary(FakeAiService.AnalysingDiaryAsTooShort(3));
-
-        using var factory = CreateFactory(ai);
+        using var factory = CreateFactory();
         var client = await SignedInAsync(factory);
+        var userId = await UserIdAsync(client);
 
-        await CreateEntryAsync(client);
-        await RefreshAsync(factory, await UserIdAsync(client));
+        await SeedFlatWeeksAsync(userId, days: 3, mood: 3, craving: 3);
+        await RefreshAsync(factory, userId);
 
         var insights = await InsightsAsync(client);
 
         Assert.Equal(DiaryInsightStatuses.NotEnoughData, insights.Status);
         Assert.Equal(3, insights.EntryCount);
-        Assert.Equal(7, insights.MinimumEntries);
 
         // And the threshold is carried through, so the screen can say how much
-        // more is needed without keeping its own copy of a number it does not own.
+        // more is needed without keeping its own copy of a number it does not
+        // own.
+        Assert.Equal(DiaryInsightsAnalyzer.MinimumEntries, insights.MinimumEntries);
         Assert.Empty(insights.Insights);
-    }
-
-    // ---- What goes over the wire --------------------------------------------
-
-    [Fact]
-    public async Task The_entries_themselves_are_forwarded_not_a_reference_to_them()
-    {
-        var ai = FakeAiService.Unreachable()
-            .ThenAnalysingDiary(FakeAiService.AnalysingDiaryWithNoPattern(1));
-
-        using var factory = CreateFactory(ai);
-        var client = await SignedInAsync(factory);
-
-        await CreateEntryAsync(client, new
-        {
-            mood = 2,
-            craving = 9,
-            usedToday = true,
-            triggers = new[] { "стрес" },
-            whatHelped = new[] { "разходка" },
-        });
-
-        await RefreshAsync(factory, await UserIdAsync(client));
-
-        var sent = JsonDocument.Parse(ai.DiaryRequests[^1]).RootElement;
-        var entry = sent.GetProperty("entries")[0];
-
-        Assert.Equal(2, entry.GetProperty("mood").GetInt32());
-        Assert.Equal(9, entry.GetProperty("craving").GetInt32());
-        Assert.True(entry.GetProperty("usedToday").GetBoolean());
-        Assert.Equal("стрес", entry.GetProperty("triggers")[0].GetString());
-        Assert.Equal("разходка", entry.GetProperty("whatHelped")[0].GetString());
-    }
-
-    // The note is the diary's free-text half. Nothing analyses it, and the way
-    // that guarantee is kept is that it never leaves the database.
-    [Fact]
-    public async Task The_note_is_never_sent_to_the_ai_service()
-    {
-        var ai = FakeAiService.Unreachable()
-            .ThenAnalysingDiary(FakeAiService.AnalysingDiaryWithNoPattern(1));
-
-        using var factory = CreateFactory(ai);
-        var client = await SignedInAsync(factory);
-
-        await CreateEntryAsync(client, new
-        {
-            mood = 3,
-            craving = 3,
-            usedToday = false,
-            note = "Пиша неща, които не казвам на никого.",
-        });
-
-        await RefreshAsync(factory, await UserIdAsync(client));
-
-        Assert.DoesNotContain("не казвам на никого", ai.DiaryRequests[^1]);
-        Assert.DoesNotContain("\"note\"", ai.DiaryRequests[^1]);
     }
 
     // Only the caller's own diary. Sending someone else's would be the worst
@@ -239,40 +180,34 @@ public class DiaryInsightsEndpointTests(PostgresFixture fixture)
     [Fact]
     public async Task Only_the_users_own_entries_are_analysed()
     {
-        var ai = FakeAiService.Unreachable()
-            .ThenAnalysingDiary(FakeAiService.AnalysingDiaryWithNoPattern(1));
-
-        using var factory = CreateFactory(ai);
+        using var factory = CreateFactory();
 
         var stranger = await SignedInAsync(factory);
-        await CreateEntryAsync(stranger, new
-        {
-            mood = 1,
-            craving = 10,
-            usedToday = true,
-            triggers = new[] { "нещо-което-не-е-мое" },
-        });
+        await SeedFridaySpikeAsync(await UserIdAsync(stranger));
 
         var client = await SignedInAsync(factory);
-        await CreateEntryAsync(client, new { mood = 4, craving = 1, usedToday = false });
+        var userId = await UserIdAsync(client);
+        await SeedFlatWeeksAsync(userId, days: 21, mood: 3, craving: 3);
 
-        await RefreshAsync(factory, await UserIdAsync(client));
+        await RefreshAsync(factory, userId);
 
-        var sent = JsonDocument.Parse(ai.DiaryRequests[^1]).RootElement;
+        var insights = await InsightsAsync(client);
 
-        Assert.Equal(1, sent.GetProperty("entries").GetArrayLength());
-        Assert.DoesNotContain("нещо-което-не-е-мое", ai.DiaryRequests[^1]);
+        // This account's own flat diary: enough entries, no pattern in
+        // them — never the stranger's Friday spike.
+        Assert.Equal(DiaryInsightStatuses.Ok, insights.Status);
+        Assert.Equal(21, insights.EntryCount);
+        Assert.Empty(insights.Insights);
     }
 
     // ---- Analysis never gets in the diary's way -----------------------------
 
-    // The hard requirement of this feature: writing an entry must not wait on a
-    // fortnight of analysis and a call to another service. With the AI service
-    // hanging up on every request, a save still succeeds.
+    // The hard requirement of this feature: writing an entry must not wait on
+    // analysing a fortnight of diary.
     [Fact]
-    public async Task Saving_an_entry_succeeds_while_the_ai_service_is_down()
+    public async Task Saving_an_entry_succeeds_without_waiting_on_analysis()
     {
-        using var factory = CreateFactory(FakeAiService.Unreachable());
+        using var factory = CreateFactory();
         var client = await SignedInAsync(factory);
 
         var response = await client.PostAsJsonAsync(
@@ -286,7 +221,7 @@ public class DiaryInsightsEndpointTests(PostgresFixture fixture)
     [Fact]
     public async Task Diary_crud_is_untouched_by_insights()
     {
-        using var factory = CreateFactory(FakeAiService.Unreachable());
+        using var factory = CreateFactory();
         var client = await SignedInAsync(factory);
 
         var created = await CreateEntryAsync(client, new { mood = 5, craving = 0, usedToday = false });
@@ -302,7 +237,7 @@ public class DiaryInsightsEndpointTests(PostgresFixture fixture)
     [Fact]
     public async Task Storing_an_entry_asks_for_a_refresh()
     {
-        using var factory = CreateFactory(FakeAiService.Unreachable());
+        using var factory = CreateFactory();
         var client = await SignedInAsync(factory);
         var userId = await UserIdAsync(client);
 
@@ -322,7 +257,7 @@ public class DiaryInsightsEndpointTests(PostgresFixture fixture)
     [Fact]
     public async Task A_retried_write_does_not_ask_for_a_second_refresh()
     {
-        using var factory = CreateFactory(FakeAiService.Unreachable());
+        using var factory = CreateFactory();
         var client = await SignedInAsync(factory);
         var userId = await UserIdAsync(client);
 
@@ -339,82 +274,6 @@ public class DiaryInsightsEndpointTests(PostgresFixture fixture)
         Assert.Single(await DrainAsync(queue), userId);
     }
 
-    // ---- When the AI service is unavailable ---------------------------------
-
-    // The last good reading stands. There is deliberately no local fallback: an
-    // insight this backend invented would be a claim about someone's own weeks
-    // made by code that has never read their diary.
-    [Fact]
-    public async Task An_unreachable_ai_service_leaves_the_stored_reading_alone()
-    {
-        var working = FakeAiService.Unreachable().ThenAnalysingDiary(
-            FakeAiService.AnalysingDiary(21, ("trigger_frequency", "«стрес» се повтаря.", "Опитай разходка.")));
-
-        using var factory = CreateFactory(working);
-        var client = await SignedInAsync(factory);
-        var userId = await UserIdAsync(client);
-
-        await CreateEntryAsync(client);
-        await RefreshAsync(factory, userId);
-
-        var stored = await InsightsAsync(client);
-
-        // A second factory over the same database, with analysis now failing.
-        using var broken = CreateFactory(
-            FakeAiService.Unreachable().ThenAnalysingDiary(FakeAiService.Unreachable()));
-
-        await RefreshAsync(broken, userId, force: true);
-
-        var after = await InsightsAsync(client);
-
-        Assert.Equal(stored.GeneratedAt, after.GeneratedAt);
-        Assert.Equal("«стрес» се повтаря.", Assert.Single(after.Insights).Statement);
-    }
-
-    // A status this backend has never heard of must not be written into a row
-    // and read back later by a screen with no idea what to render for it.
-    [Fact]
-    public async Task An_unknown_status_is_refused_rather_than_stored()
-    {
-        var ai = FakeAiService.Unreachable()
-            .ThenAnalysingDiary(FakeAiService.AnalysingDiaryWithAnUnknownStatus());
-
-        using var factory = CreateFactory(ai);
-        var client = await SignedInAsync(factory);
-        var userId = await UserIdAsync(client);
-
-        await CreateEntryAsync(client);
-
-        Assert.False(await RefreshAsync(factory, userId));
-
-        await using var context = fixture.CreateContext();
-
-        Assert.False(await context.DiaryInsights.AnyAsync(row => row.UserId == userId));
-    }
-
-    // A statement with nothing to do about it is dropped rather than shown. An
-    // observation about someone's worst days, handed over with no strategy, is a
-    // burden rather than an insight.
-    [Fact]
-    public async Task An_insight_with_no_strategy_is_dropped()
-    {
-        var ai = FakeAiService.Unreachable().ThenAnalysingDiary(
-            FakeAiService.AnalysingDiary(
-                21,
-                ("trigger_frequency", "«стрес» се повтаря.", "   "),
-                ("mood_trend", "Настроението се подобрява.", "Продължавай.")));
-
-        using var factory = CreateFactory(ai);
-        var client = await SignedInAsync(factory);
-
-        await CreateEntryAsync(client);
-        await RefreshAsync(factory, await UserIdAsync(client));
-
-        var insight = Assert.Single((await InsightsAsync(client)).Insights);
-
-        Assert.Equal("mood_trend", insight.Kind);
-    }
-
     // ---- The nightly sweep --------------------------------------------------
 
     // The catch-up path, for someone who wrote for weeks and then stopped: their
@@ -423,14 +282,11 @@ public class DiaryInsightsEndpointTests(PostgresFixture fixture)
     [Fact]
     public async Task The_nightly_sweep_analyses_a_diary_nobody_has_asked_about()
     {
-        var ai = FakeAiService.Unreachable().ThenAnalysingDiary(
-            FakeAiService.AnalysingDiary(21, ("helped_repeat", "«разходка» помага.", "Включвай я и в добрите дни.")));
-
-        using var factory = CreateFactory(ai);
+        using var factory = CreateFactory();
         var client = await SignedInAsync(factory);
         var userId = await UserIdAsync(client);
 
-        await CreateEntryAsync(client);
+        await SeedFridaySpikeAsync(userId);
 
         var swept = await factory.Services
             .GetRequiredService<DailyDiaryInsightsJob>()
@@ -450,21 +306,17 @@ public class DiaryInsightsEndpointTests(PostgresFixture fixture)
     [Fact]
     public async Task A_current_reading_is_not_retaken()
     {
-        var ai = FakeAiService.Unreachable()
-            .ThenAnalysingDiary(FakeAiService.AnalysingDiaryWithNoPattern(1));
-
-        using var factory = CreateFactory(ai);
+        using var factory = CreateFactory();
         var client = await SignedInAsync(factory);
         var userId = await UserIdAsync(client);
 
-        await CreateEntryAsync(client);
+        await SeedFlatWeeksAsync(userId, days: 21, mood: 3, craving: 3);
 
         Assert.True(await RefreshAsync(factory, userId));
 
-        var calls = ai.DiaryCalls;
-
+        // Nothing new has been written since, and the reading is not stale
+        // yet, so a second refresh (without forcing it) does nothing.
         Assert.False(await RefreshAsync(factory, userId));
-        Assert.Equal(calls, ai.DiaryCalls);
     }
 
     // ---- Access -------------------------------------------------------------
@@ -482,13 +334,10 @@ public class DiaryInsightsEndpointTests(PostgresFixture fixture)
     [Fact]
     public async Task One_persons_insights_are_not_another_persons()
     {
-        var ai = FakeAiService.Unreachable().ThenAnalysingDiary(
-            FakeAiService.AnalysingDiary(21, ("mood_trend", "Настроението спада.", "Кажи на един човек.")));
-
-        using var factory = CreateFactory(ai);
+        using var factory = CreateFactory();
 
         var writer = await SignedInAsync(factory);
-        await CreateEntryAsync(writer);
+        await SeedFridaySpikeAsync(await UserIdAsync(writer));
         await RefreshAsync(factory, await UserIdAsync(writer));
 
         var stranger = await SignedInAsync(factory);
@@ -501,8 +350,7 @@ public class DiaryInsightsEndpointTests(PostgresFixture fixture)
 
     // ---- Helpers ------------------------------------------------------------
 
-    private WardlineApiFactory CreateFactory(FakeAiService? ai = null) =>
-        new(connectionString: fixture.ConnectionString, aiHandler: ai);
+    private WardlineApiFactory CreateFactory() => new(connectionString: fixture.ConnectionString);
 
     private static DiaryInsightsQueue Queue(WardlineApiFactory factory) =>
         factory.Services.GetRequiredService<DiaryInsightsQueue>();
@@ -590,5 +438,74 @@ public class DiaryInsightsEndpointTests(PostgresFixture fixture)
             new AuthenticationHeaderValue("Bearer", session!.SessionToken);
 
         return client;
+    }
+
+    private static DateOnly Today() => DateOnly.FromDateTime(DateTime.UtcNow);
+
+    // Twenty-one days ending today, one entry each, all the same mood and
+    // craving — nothing for any detector to find, but enough to look at.
+    private async Task SeedFlatWeeksAsync(Guid userId, int days, int mood, int craving)
+    {
+        var start = Today().AddDays(-(days - 1));
+
+        await SeedAsync(userId, Enumerable.Range(0, days).Select(day => (start.AddDays(day), mood, craving)));
+    }
+
+    // Three weeks ending today in which Fridays run noticeably harder than the
+    // rest — the pattern the task names. Not flat otherwise: the other days
+    // vary between 2 and 4, so the detector has to find the day rather than the
+    // one number that differs. Mirrors DiaryInsightsAnalyzerTests.FridayHistory.
+    private async Task SeedFridaySpikeAsync(Guid userId)
+    {
+        var start = Today().AddDays(-20);
+
+        var ordinary = new Dictionary<DayOfWeek, int>
+        {
+            [DayOfWeek.Monday] = 3,
+            [DayOfWeek.Tuesday] = 2,
+            [DayOfWeek.Wednesday] = 3,
+            [DayOfWeek.Thursday] = 4,
+            [DayOfWeek.Saturday] = 3,
+            [DayOfWeek.Sunday] = 2,
+        };
+
+        var rows = Enumerable.Range(0, 21).Select(day =>
+        {
+            var date = start.AddDays(day);
+            var craving = date.DayOfWeek == DayOfWeek.Friday ? 8 : ordinary[date.DayOfWeek];
+
+            return (date, Mood: 3, craving);
+        });
+
+        await SeedAsync(userId, rows);
+    }
+
+    // Written directly rather than through repeated POSTs: these tests are
+    // about what DiaryInsightsService does with a window of diary already in
+    // place, not about the entry-creation endpoint, which DiaryEntriesEndpointTests
+    // already covers on its own.
+    private async Task SeedAsync(Guid userId, IEnumerable<(DateOnly Date, int Mood, int Craving)> rows)
+    {
+        await using var context = fixture.CreateContext();
+
+        var now = DateTimeOffset.UtcNow;
+
+        foreach (var (date, mood, craving) in rows)
+        {
+            context.JournalEntries.Add(new JournalEntry
+            {
+                UserId = userId,
+                EntryDate = date,
+                Mood = mood,
+                Craving = craving,
+                UsedToday = false,
+                Triggers = DiaryTags.Empty,
+                WhatHelped = DiaryTags.Empty,
+                CreatedAt = now,
+                UpdatedAt = now,
+            });
+        }
+
+        await context.SaveChangesAsync();
     }
 }

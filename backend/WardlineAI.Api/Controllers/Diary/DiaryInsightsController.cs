@@ -5,7 +5,7 @@ using WardlineAI.Api.Services.Diary;
 
 namespace WardlineAI.Api.Controllers.Diary;
 
-// What the AI service last noticed in the caller's diary.
+// What DiaryInsightsAnalyzer last noticed in the caller's diary.
 //
 // Reads a stored row and nothing else. Analysis is deliberately asynchronous to
 // everything the diary does — a save must never wait on it, and neither must a
@@ -58,11 +58,10 @@ public class DiaryInsightsController(
                 [],
                 entryCount: 0,
 
-                // Zero rather than a guess at the AI service's threshold. Nobody
-                // has asked it yet, and this backend does not own that number —
-                // inventing one here would be a promise about how much more
-                // diary is needed that nothing has actually made.
-                minimumEntries: 0,
+                // The real threshold, not a guess: DiaryInsightsAnalyzer is
+                // this backend's own code now, so there is no longer a
+                // second service's number to avoid presuming.
+                minimumEntries: DiaryInsightsAnalyzer.MinimumEntries,
                 generatedAt: null)
             : new DiaryInsightsResponse(
                 current.Status,

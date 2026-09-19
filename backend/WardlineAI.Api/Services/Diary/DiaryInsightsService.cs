@@ -5,14 +5,15 @@ using WardlineAI.Api.Data;
 
 namespace WardlineAI.Api.Services.Diary;
 
-// Gathers a person's recent diary, asks the AI service what is in it, and
-// stores the answer.
+// Gathers a person's recent diary, works out what is in it, and stores the
+// answer.
 //
-// The split, once more: this reads the rows, sends them, and writes back what
-// came home. It does not decide what counts as a pattern, how strong one has to
-// be, or how many entries are enough — all of that is the pure function in the
-// AI service's app/insights.py, which is why that behaviour is tested over there
-// against synthetic histories rather than through a database here.
+// The split, once more: this reads the rows, computes over them, and writes
+// back the answer. It does not decide what counts as a pattern, how strong
+// one has to be, or how many entries are enough — all of that is the pure
+// function in DiaryInsightsAnalyzer, which is why that behaviour is
+// unit-tested directly against synthetic histories rather than through a
+// database here.
 //
 // Called from three places, all through RefreshAsync: the worker draining the
 // queue after a diary save, the nightly sweep, and the on-demand path when
@@ -20,7 +21,6 @@ namespace WardlineAI.Api.Services.Diary;
 // they pass for `force`.
 public sealed class DiaryInsightsService(
     WardlineDbContext database,
-    AiServiceClient aiService,
     IOptions<DiaryInsightsOptions> options,
     TimeProvider clock,
     ILogger<DiaryInsightsService> logger)
@@ -30,10 +30,10 @@ public sealed class DiaryInsightsService(
     // Recomputes one person's insights, if they are due. True if a new reading
     // was actually stored.
     //
-    // Every reason not to recompute is an ordinary state rather than a failure:
-    // the reading is an hour old, nothing new has been written since, they have
-    // no diary at all, the AI service is unavailable. All of them leave whatever
-    // is stored in place, which is what the screen keeps showing.
+    // Every reason not to recompute is an ordinary state rather than a
+    // failure: the reading is an hour old, nothing new has been written
+    // since, or they have no diary at all. All of them leave whatever is
+    // stored in place, which is what the screen keeps showing.
     public async Task<bool> RefreshAsync(
         Guid userId,
         bool force = false,
@@ -67,16 +67,7 @@ public sealed class DiaryInsightsService(
 
         var entries = await WindowForAsync(userId, from, cancellationToken);
 
-        var analysis = await aiService.AnalyzeDiaryAsync(entries, cancellationToken);
-
-        if (analysis is null)
-        {
-            // AiServiceClient has already logged why. Nothing is stored, so
-            // GeneratedAt is not moved forward: the next sweep treats this
-            // person as still owed a reading rather than as one who has had
-            // their turn.
-            return false;
-        }
+        var analysis = DiaryInsightsAnalyzer.Analyze(entries);
 
         Store(existing, userId, analysis, now);
 
@@ -221,11 +212,11 @@ public sealed class DiaryInsightsService(
         ];
     }
 
-    // The trailing window that goes over the wire.
+    // The trailing window DiaryInsightsAnalyzer reads.
     //
     // Newest first and then capped, so a person who writes several entries a day
     // through a bad fortnight sends that fortnight rather than the oldest days
-    // of the month. The AI service sorts by date itself, so the order this
+    // of the month. DiaryInsightsAnalyzer sorts by date itself, so the order this
     // returns in does not affect the answer — only which entries are in it.
     //
     // The note is not selected. It is the diary's free-text half, nothing

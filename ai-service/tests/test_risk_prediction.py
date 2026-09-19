@@ -1,10 +1,10 @@
 """``predict_risk`` against synthetic multi-week histories.
 
 What a given bundle of diary, chat and task history yields is proved here,
-against the pure function itself — the same split ``test_insights.py`` keeps
-with ``analyze_diary``. The wire contract around it — field names, aliases,
-that a bundle too thin to forecast from comes back as a result rather than an
-error — is tested separately in ``test_predict_risk_endpoint.py``.
+against the pure function itself. The wire contract around it — field names,
+aliases, that a bundle too thin to forecast from comes back as a result
+rather than an error — is tested separately in
+``test_predict_risk_endpoint.py``.
 """
 
 from datetime import date, timedelta

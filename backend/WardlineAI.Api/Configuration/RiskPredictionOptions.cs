@@ -9,8 +9,8 @@ namespace WardlineAI.Api.Configuration;
 // person's forecast may be retaken. What counts as a correlation worth
 // naming is the AI service's decision, tuned in its own
 // risk_prediction_config.py; nothing in this file influences it. The same
-// split DiaryInsightsOptions keeps against insight_config.py, for the same
-// reason.
+// split DiaryInsightsOptions keeps against DiaryInsightsAnalyzer, for the
+// same reason.
 public class RiskPredictionOptions
 {
     public const string SectionName = "RiskPrediction";
