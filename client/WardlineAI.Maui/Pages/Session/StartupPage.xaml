@@ -2,7 +2,6 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="WardlineAI.Maui.Pages.Session.StartupPage"
-             ControlTemplate="{x:Null}"
              Shell.NavBarIsVisible="False"
              Shell.TabBarIsVisible="False">
 
@@ -26,6 +25,16 @@
             FontSize="12"
             FontFamily="Monospace"
             HorizontalTextAlignment="Center" />
+
+        <!-- Hidden until a start attempt fails — lets a launch that failed
+             offline recover once connectivity returns, without forcing a
+             force-stop + relaunch to try again. -->
+        <Button
+            x:Name="RetryButton"
+            Text="Опитай отново"
+            Clicked="OnRetryClicked"
+            IsVisible="False"
+            HorizontalOptions="Center" />
     </VerticalStackLayout>
 
 </ContentPage>
