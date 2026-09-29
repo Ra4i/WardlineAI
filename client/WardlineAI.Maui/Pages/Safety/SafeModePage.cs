@@ -186,7 +186,12 @@ public sealed class SafeModePage : ContentPage
         if (_availableContacts.Count == 0)
         {
             RevertToggle(false);
-            ShowMessage(SafetyLabels.SafeModeNeedsContact);
+
+            // Deferred so it lands after any stray re-entrant OnToggled from
+            // RevertToggle's native flip has run and been ignored — otherwise
+            // that re-entrant call's own ShowMessage(null) can win the race
+            // and silently wipe this message.
+            Dispatcher.Dispatch(() => ShowMessage(SafetyLabels.SafeModeNeedsContact));
             return;
         }
 
@@ -264,7 +269,12 @@ public sealed class SafeModePage : ContentPage
         }
         finally
         {
-            _binding = false;
+            // Android's native Switch can raise its own Toggled event
+            // asynchronously, after this call already returns — re-entering
+            // OnToggled as though the user had tapped it. Clearing the guard
+            // on the next UI loop tick, rather than immediately, keeps that
+            // stray event ignored instead of being treated as a real toggle.
+            Dispatcher.Dispatch(() => _binding = false);
         }
     }
 
