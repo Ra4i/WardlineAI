@@ -1,19 +1,21 @@
+using System.Text;
+
 namespace WardlineAI.Maui.Pages.Chat;
 
-// The 24/7 companion chat. The page is deliberately thin, the same way
-// DiaryPage is: what a reply says and which options follow it lives in the
-// AI service's guided flow, reached through ChatService and, past that, the
-// hub — this file renders whatever comes back and collects taps.
+// The 24/7 companion chat. The page is deliberately thin: what a reply says
+// lives in the backend's own dialogue engine, reached through ChatService
+// and, past that, the hub — this file renders whatever comes back and
+// collects what the person types. Free text only — there is no guided,
+// button-driven flow: the backend answers from a curated reply bank chosen
+// by an emotion classifier (TASK-034), not a decision tree with fixed next
+// steps to offer.
 //
 // One page, two personas — the same shape DashboardPage gives the three
 // dashboards: the mode changes only the title and the small avatar header,
-// never the mechanics of a turn. Which persona the AI service actually
-// answers with is resolved server-side from the account's own mode
-// (TASK-020's own requirement), not by anything this page sends — mode here
-// is cosmetic, matching what the hub has already decided on its own.
-//
-// DOES NOT IMPLEMENT: the full emotion taxonomy (TASK-019) — this screen
-// speaks to one person, in one voice, whichever persona that voice is.
+// never the mechanics of a turn. Which persona the backend actually answers
+// with is resolved server-side from the account's own mode (TASK-020's own
+// requirement), not by anything this page sends — mode here is cosmetic,
+// matching what the hub has already decided on its own.
 public abstract class ChatPage : ContentPage
 {
     private readonly ChatService _chat;
@@ -23,9 +25,6 @@ public abstract class ChatPage : ContentPage
     private readonly Entry _input = new() { Placeholder = ChatLabels.InputPlaceholder };
     private readonly Button _send = new() { Text = ChatLabels.Send };
 
-    // The current turn's tappable options, rendered as their own row so the
-    // next turn can remove exactly this and nothing else.
-    private View? _optionsRow;
     private bool _busy;
 
     protected ChatPage(AppMode mode, ChatService chat)
@@ -77,42 +76,24 @@ public abstract class ChatPage : ContentPage
         await LoadConversationAsync();
     }
 
-    // Loads whatever the caller's own conversation already holds, then reads
-    // where the guided flow currently stands so the right options appear
-    // beneath it. A conversation with no history yet has nothing stored to
-    // show, so the flow's own opening line is rendered straight from that
-    // second read instead — it is not persisted until the person actually
-    // sends something.
+    // Loads whatever the caller's own conversation already holds, oldest
+    // first. A conversation with no history yet shows the empty-state
+    // message rather than any kind of opening line — the dialogue engine
+    // only ever answers something the person sent, it does not speak first.
     private async Task LoadConversationAsync()
     {
         _messages.Clear();
-        ClearOptions();
         _messages.Add(new ActivityIndicator { IsRunning = true, HorizontalOptions = LayoutOptions.Start });
 
         try
         {
             var history = await _chat.GetHistoryAsync();
-            var current = await _chat.GetCurrentTurnAsync();
 
             _messages.Clear();
-
-            if (history.Count == 0 && current.IsError)
-            {
-                _messages.Add(Muted(ChatLabels.HistoryFailed));
-                AddRetry();
-                await ScrollToEndAsync();
-
-                return;
-            }
 
             if (history.Count == 0)
             {
                 _messages.Add(Muted(ChatLabels.EmptyHistory));
-
-                if (!current.IsError && current.ReplyText is { } opening)
-                {
-                    _messages.Add(Bubble(ChatRoles.Assistant, opening));
-                }
             }
             else
             {
@@ -120,15 +101,6 @@ public abstract class ChatPage : ContentPage
                 {
                     _messages.Add(Bubble(message.Role, message.Content));
                 }
-            }
-
-            if (current.IsError)
-            {
-                _messages.Add(Muted(ChatLabels.ReplyFailed));
-            }
-            else
-            {
-                ShowOptions(current.Options);
             }
         }
         catch (Exception)
@@ -161,36 +133,51 @@ public abstract class ChatPage : ContentPage
 
         _input.Text = string.Empty;
 
-        await SendAsync(text, optionId: null);
+        await SendAsync(text);
     }
 
-    private Task SendOptionAsync(ChatOption option) =>
-        _busy ? Task.CompletedTask : SendAsync(option.Label, option.Id);
-
-    // One turn: shows what the person said, asks the flow engine what comes
-    // next, and shows its reply and the options that follow it. optionId is
-    // set only for a tapped option — everything else about a free-text turn
-    // and an option turn is handled identically from here on.
-    private async Task SendAsync(string text, string? optionId)
+    // One turn: shows what the person said, then streams the reply into its
+    // own bubble as it arrives — created on the first chunk, appended to on
+    // every one after, the same word-by-word effect the backend's dialogue
+    // engine produces server-side. A turn that fails outright, or that never
+    // started actually being answered, shows the calm ReplyFailed message
+    // instead of a bubble with nothing in it.
+    private async Task SendAsync(string text)
     {
         _busy = true;
         _send.IsEnabled = false;
         _input.IsEnabled = false;
-        ClearOptions();
 
         _messages.Add(Bubble(ChatRoles.User, text));
         await ScrollToEndAsync();
 
-        var turn = await _chat.SendMessageAsync(text, optionId);
+        var reply = new StringBuilder();
+        Border? replyBubble = null;
+        Label? replyLabel = null;
 
-        if (turn.IsError || turn.ReplyText is not { } replyText)
+        var turn = await _chat.SendMessageAsync(text, delta =>
         {
+            reply.Append(delta);
+
+            if (replyBubble is null)
+            {
+                replyLabel = new Label();
+                replyBubble = BubbleContainer(ChatRoles.Assistant, replyLabel);
+                _messages.Add(replyBubble);
+            }
+
+            replyLabel!.Text = reply.ToString();
+            _ = ScrollToEndAsync();
+        });
+
+        if (turn.IsError || replyBubble is null)
+        {
+            if (replyBubble is not null)
+            {
+                _messages.Remove(replyBubble);
+            }
+
             _messages.Add(Muted(ChatLabels.ReplyFailed));
-        }
-        else
-        {
-            _messages.Add(Bubble(ChatRoles.Assistant, replyText));
-            ShowOptions(turn.Options);
         }
 
         _busy = false;
@@ -198,41 +185,6 @@ public abstract class ChatPage : ContentPage
         _input.IsEnabled = true;
 
         await ScrollToEndAsync();
-    }
-
-    private void ShowOptions(IReadOnlyList<ChatOption> options)
-    {
-        ClearOptions();
-
-        if (options.Count == 0)
-        {
-            return;
-        }
-
-        var row = new FlexLayout { Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap };
-
-        foreach (var option in options)
-        {
-            var button = new Button { Text = option.Label, Margin = new Thickness(0, 0, 8, 8) };
-
-            button.Clicked += (_, _) => _ = SendOptionAsync(option);
-
-            row.Children.Add(button);
-        }
-
-        _optionsRow = row;
-        _messages.Add(row);
-    }
-
-    private void ClearOptions()
-    {
-        if (_optionsRow is null)
-        {
-            return;
-        }
-
-        _messages.Remove(_optionsRow);
-        _optionsRow = null;
     }
 
     // ---- Layout helpers -----------------------------------------------------

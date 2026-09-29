@@ -1,71 +1,41 @@
 namespace WardlineAI.Maui.Services.Chat;
 
-// Mirrors the hub's wire contracts — see the backend's ChatOptionResponse,
-// ChatTurnResponse and MessageResponse.
+// Mirrors the hub's wire contracts — see the backend's ChatStreamChunk and
+// MessageResponse. There is no guided-options concept any more: the
+// companion chat is free text only, answered by an in-house dialogue engine
+// rather than a decision tree (see the backend's DialogueEngineService), so
+// the old ChatOption/optionId turn shape this file used to carry is gone.
 
-// One button the person can tap to continue the guided conversation.
-public sealed class ChatOption : IEquatable<ChatOption>
-{
-    public string Id { get; init; }
-    public string Label { get; init; }
-
-    public ChatOption(string id, string label)
-    {
-        Id = id;
-        Label = label;
-    }
-
-    public bool Equals(ChatOption? other) =>
-        other is not null
-        && EqualityComparer<string>.Default.Equals(Id, other.Id)
-        && EqualityComparer<string>.Default.Equals(Label, other.Label);
-
-    public override bool Equals(object? obj) => Equals(obj as ChatOption);
-
-    public override int GetHashCode() => HashCode.Combine(Id, Label);
-
-    public override string ToString() => $"ChatOption {{ Id = {Id}, Label = {Label} }}";
-
-    public static bool operator ==(ChatOption? left, ChatOption? right) =>
-        ReferenceEquals(left, right) || (left is not null && left.Equals(right));
-
-    public static bool operator !=(ChatOption? left, ChatOption? right) => !(left == right);
-}
-
-// One turn of the guided conversation — GetCurrentTurn's answer, and
-// SendMessage's. ReplyText and Options are null/empty exactly when IsError
-// is true, which is the hub's signal that the AI service could not answer —
-// the wording shown for that is this app's own, never the server's.
+// One turn's outcome, once its streamed reply has finished arriving. The
+// reply text itself is not carried here — see ChatService.SendMessageAsync,
+// which delivers it incrementally through a callback as chunks stream in,
+// the same word-by-word effect the backend's ChatTurnOrchestrator produces.
 public sealed class ChatTurn : IEquatable<ChatTurn>
 {
-    public string? ReplyText { get; init; }
-    public IReadOnlyList<ChatOption> Options { get; init; }
     public bool CrisisFlag { get; init; }
     public bool IsError { get; init; }
 
-    public ChatTurn(string? replyText, IReadOnlyList<ChatOption> options, bool crisisFlag, bool isError)
+    public ChatTurn(bool crisisFlag, bool isError)
     {
-        ReplyText = replyText;
-        Options = options;
         CrisisFlag = crisisFlag;
         IsError = isError;
     }
 
-    public static ChatTurn Error() => new(null, [], false, true);
+    // A failure — the connection itself, or the hub reporting the turn could
+    // not complete — surfaces as a ChatTurn with IsError rather than a
+    // thrown exception reaching the caller mid-render, so the screen can
+    // show its own calm wording and the crisis-resources link in exactly the
+    // same place a real reply would have appeared.
+    public static ChatTurn Error() => new(crisisFlag: false, isError: true);
 
     public bool Equals(ChatTurn? other) =>
-        other is not null
-        && EqualityComparer<string?>.Default.Equals(ReplyText, other.ReplyText)
-        && EqualityComparer<IReadOnlyList<ChatOption>>.Default.Equals(Options, other.Options)
-        && EqualityComparer<bool>.Default.Equals(CrisisFlag, other.CrisisFlag)
-        && EqualityComparer<bool>.Default.Equals(IsError, other.IsError);
+        other is not null && CrisisFlag == other.CrisisFlag && IsError == other.IsError;
 
     public override bool Equals(object? obj) => Equals(obj as ChatTurn);
 
-    public override int GetHashCode() => HashCode.Combine(ReplyText, Options, CrisisFlag, IsError);
+    public override int GetHashCode() => HashCode.Combine(CrisisFlag, IsError);
 
-    public override string ToString() =>
-        $"ChatTurn {{ ReplyText = {ReplyText}, Options = {Options}, CrisisFlag = {CrisisFlag}, IsError = {IsError} }}";
+    public override string ToString() => $"ChatTurn {{ CrisisFlag = {CrisisFlag}, IsError = {IsError} }}";
 
     public static bool operator ==(ChatTurn? left, ChatTurn? right) =>
         ReferenceEquals(left, right) || (left is not null && left.Equals(right));

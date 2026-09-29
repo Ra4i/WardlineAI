@@ -2,6 +2,7 @@
 <Shell xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
        xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
        xmlns:pages="clr-namespace:WardlineAI.Maui.Pages"
+       xmlns:gamification="clr-namespace:WardlineAI.Maui.Pages.Gamification"
        xmlns:services="clr-namespace:WardlineAI.Maui.Services"
        xmlns:chat="clr-namespace:WardlineAI.Maui.Services.Chat"
        x:Class="WardlineAI.Maui.AppShell"
@@ -78,7 +79,7 @@
 
             <ShellContent Route="problem-gamification"
                           Title="{x:Static services:ScreenLabels.Gamification}"
-                          ContentTemplate="{DataTemplate pages:GamificationPage}" />
+                          ContentTemplate="{DataTemplate gamification:GamificationPage}" />
         </Tab>
     </TabBar>
 

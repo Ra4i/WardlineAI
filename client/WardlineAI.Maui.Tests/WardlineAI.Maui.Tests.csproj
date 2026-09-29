@@ -24,6 +24,8 @@
     <Compile Include="..\WardlineAI.Maui\Services\AppMode.cs" Link="Services\AppMode.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\AppRoutes.cs" Link="Services\AppRoutes.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Chat\ChatLabels.cs" Link="Services\Chat\ChatLabels.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Chat\FriendChatLabels.cs" Link="Services\Chat\FriendChatLabels.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Chat\FriendChatPanel.cs" Link="Services\Chat\FriendChatPanel.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Dashboard\DashboardCard.cs" Link="Services\Dashboard\DashboardCard.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Dashboard\DashboardPresenter.cs" Link="Services\Dashboard\DashboardPresenter.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Diary\DiaryDraft.cs" Link="Services\Diary\DiaryDraft.cs" />
@@ -48,7 +50,11 @@
     <Compile Include="..\WardlineAI.Maui\Services\Gamification\BadgeAward.cs" Link="Services\Gamification\BadgeAward.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Gamification\GamificationService.cs" Link="Services\Gamification\GamificationService.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Gamification\GamificationCelebration.cs" Link="Services\Gamification\GamificationCelebration.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Gamification\GamificationLabels.cs" Link="Services\Gamification\GamificationLabels.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Gamification\GamificationPanel.cs" Link="Services\Gamification\GamificationPanel.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Gamification\ISeenBadgesStore.cs" Link="Services\Gamification\ISeenBadgesStore.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Guidance\GuidanceLabels.cs" Link="Services\Guidance\GuidanceLabels.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Guidance\GuidancePanel.cs" Link="Services\Guidance\GuidancePanel.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Session\ISessionStore.cs" Link="Services\Session\ISessionStore.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\ModeLabels.cs" Link="Services\ModeLabels.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\PickerGuard.cs" Link="Services\PickerGuard.cs" />
