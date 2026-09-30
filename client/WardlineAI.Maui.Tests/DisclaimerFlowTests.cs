@@ -1,15 +1,7 @@
 namespace WardlineAI.Maui.Tests;
 
-// TASK-006a: the platform disclaimer is shown before anything else, on every
-// launch until it is accepted, and never again after that — the same
-// once-then-never shape ModeSelectionTests proves for mode selection, which
-// it now also gates.
 public class DisclaimerFlowTests
 {
-    // ClientHarness.Create() defaults to an already-accepted device, since
-    // that is what almost every other test file wants. Here the point is the
-    // gate itself, so these tests build their own harness with a fresh,
-    // unaccepted store instead.
     private static ClientHarness UnacceptedHarness() =>
         new(new FakeSessionApi(), new FakeSessionStore(), new FakeDisclaimerConsentStore(accepted: false));
 
@@ -31,7 +23,6 @@ public class DisclaimerFlowTests
 
         await services.Router.ResolveStartRouteAsync();
 
-        // What DisclaimerPage's accept button does, in order.
         harness.Disclaimer.MarkAccepted();
         var route = await services.Router.ResolveAfterDisclaimerAsync();
 
@@ -46,8 +37,6 @@ public class DisclaimerFlowTests
         await harness.Launch().Router.ResolveStartRouteAsync();
         harness.Disclaimer.MarkAccepted();
 
-        // New services over the same keystore, like a relaunch — the same
-        // pattern ModeSelectionTests uses for mode surviving a restart.
         var second = await harness.Launch().Router.ResolveStartRouteAsync();
         var third = await harness.Launch().Router.ResolveStartRouteAsync();
 

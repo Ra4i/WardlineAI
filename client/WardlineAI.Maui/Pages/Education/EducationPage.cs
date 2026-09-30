@@ -1,14 +1,5 @@
 namespace WardlineAI.Maui.Pages.Education;
 
-// The content library, browsed as a list grouped by category — TASK-029.
-// One class shared by all three modes: what differs between them is only
-// which mode string the API is asked to filter by, the same reasoning
-// DashboardPage's own mode split follows, so there is no reason for the
-// screen kind itself to differ.
-//
-// Built in code rather than XAML, the same reasoning ActionPlanPage and
-// TrustedContactsPage give: the list is rebuilt per load, so bindings would
-// be more machinery than the screen contains.
 public abstract class EducationPage : ContentPage
 {
     private readonly AppMode _mode;
@@ -31,7 +22,6 @@ public abstract class EducationPage : ContentPage
         {
             Content = new VerticalStackLayout
             {
-                // Clears the floating SOS button, which sits over every page.
                 Padding = new Thickness(24, 24, 24, 112),
                 Children = { _list },
             },
@@ -40,9 +30,6 @@ public abstract class EducationPage : ContentPage
         ShowLoading();
     }
 
-    // Reloaded every time the screen is shown, the same reasoning
-    // DashboardPage gives: these tab pages are singletons, so a stale list
-    // from a previous visit would otherwise outlive whatever changed it.
     protected override async void OnAppearing()
     {
         base.OnAppearing();
@@ -73,8 +60,6 @@ public abstract class EducationPage : ContentPage
             _busy = false;
         }
     }
-
-    // ---- The states ---------------------------------------------------------
 
     private void ShowLoading() =>
         Show(new ActivityIndicator { IsRunning = true, HorizontalOptions = LayoutOptions.Center });

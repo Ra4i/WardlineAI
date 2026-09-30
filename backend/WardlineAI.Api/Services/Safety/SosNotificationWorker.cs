@@ -3,10 +3,6 @@ using WardlineAI.Api.Configuration;
 
 namespace WardlineAI.Api.Services.Safety;
 
-// Drains SosNotificationQueue — the other half of keeping delivery off the
-// SOS request path. Same shape as DiaryInsightsWorker: one reader, its own
-// scope per event, and a failure that logs and moves on rather than taking
-// the worker down for everyone.
 public sealed class SosNotificationWorker(
     IServiceScopeFactory scopeFactory,
     SosNotificationQueue queue,
@@ -31,10 +27,6 @@ public sealed class SosNotificationWorker(
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
-            // Shutdown. Whatever is still queued stays Pending; there is no
-            // nightly sweep to pick it up, unlike diary insights — an SOS
-            // event is a one-time trigger, not a reading that goes stale and
-            // is worth retaking.
         }
     }
 

@@ -1,17 +1,6 @@
 
 namespace WardlineAI.Maui.Pages.RiskAssessment;
 
-// The multi-step risk questionnaire: one question at a time, a progress bar, and
-// Back to change an answer already given.
-//
-// The page knows nothing about the questions — not their wording, not their
-// number, not what they measure. All of it comes from the API, so the bank is
-// editable in the database without touching this file. QuestionnaireFlow holds
-// the step state; this draws it.
-//
-// Built in code rather than XAML like the dashboards, and for the same reason:
-// the layout is redrawn per step anyway, so a binding-and-triggers version would
-// be more machinery than the screen contains.
 public sealed class RiskAssessmentPage : ContentPage
 {
     private const string Title_ = "Оценка на риска";
@@ -24,8 +13,6 @@ public sealed class RiskAssessmentPage : ContentPage
     private bool _loaded;
     private bool _busy;
 
-    // Set once the answers are stored. Retrying the score needs the id, and
-    // having it is also what stops a retry from re-submitting the questionnaire.
     private string? _assessmentId;
 
     public RiskAssessmentPage(RiskAssessmentService assessments, ActionPlanService plans)
@@ -40,7 +27,6 @@ public sealed class RiskAssessmentPage : ContentPage
         {
             Content = new VerticalStackLayout
             {
-                // Clears the floating SOS button, which sits over every page.
                 Padding = new Thickness(24, 24, 24, 112),
                 Children = { _body },
             },
@@ -73,8 +59,6 @@ public sealed class RiskAssessmentPage : ContentPage
         {
             var questions = await _assessments.GetQuestionsAsync();
 
-            // An empty bank is an error, not an empty questionnaire: submitting
-            // nothing would store an assessment that measured nothing.
             if (questions.Count == 0)
             {
                 ShowError("Въпросникът не е наличен в момента.");
@@ -87,8 +71,6 @@ public sealed class RiskAssessmentPage : ContentPage
         }
         catch (Exception)
         {
-            // Retry-able, never a blank screen — the same rule the dashboards
-            // follow for a failed load.
             ShowError("Няма връзка със сървъра.");
         }
         finally
@@ -125,9 +107,6 @@ public sealed class RiskAssessmentPage : ContentPage
         }
         catch (Exception)
         {
-            // The answers are still in _flow, so retrying costs the user
-            // nothing — which is the whole reason a failed submit does not
-            // clear the page.
             ShowSubmitFailed();
         }
         finally
@@ -136,9 +115,6 @@ public sealed class RiskAssessmentPage : ContentPage
         }
     }
 
-    // Retries scoring an assessment whose answers are already stored. Failing
-    // here changes nothing the user owns: they stay on the same screen, still
-    // able to try again.
     private async Task RetryScoreAsync()
     {
         if (_busy || _assessmentId is not { } assessmentId)
@@ -170,8 +146,6 @@ public sealed class RiskAssessmentPage : ContentPage
             _busy = false;
         }
     }
-
-    // ---- The states ---------------------------------------------------------
 
     private void ShowLoading() =>
         Show(new ActivityIndicator { IsRunning = true, HorizontalOptions = LayoutOptions.Center });
@@ -212,9 +186,6 @@ public sealed class RiskAssessmentPage : ContentPage
 
     private void ShowDone(SubmittedAssessmentResponse submitted)
     {
-        // A level the client does not recognise is treated as no result at all
-        // rather than printed raw: the user would have no way to read it, and
-        // guessing at what it means is not the client's call to make.
         if (!submitted.Scored || RiskLevels.LabelFor(submitted.Level) is not { } label)
         {
             ShowPendingScore();
@@ -245,9 +216,6 @@ public sealed class RiskAssessmentPage : ContentPage
             },
             new Button
             {
-                // The point of the whole flow: nobody leaves the questionnaire
-                // holding a bare score. The plan is generated here and the user
-                // is taken straight to it.
                 Text = "Виж какво можеш да направиш",
                 AutomationId = "assessment:see-plan",
                 HorizontalOptions = LayoutOptions.Center,
@@ -255,11 +223,6 @@ public sealed class RiskAssessmentPage : ContentPage
             });
     }
 
-    // Generates the plan for the assessment just submitted, then opens it.
-    //
-    // A failure here costs the user nothing they have earned: the answers and
-    // the score are already stored, and the plan screen generates on its own
-    // terms too, so the fallback is simply to go there.
     private async Task ShowPlanAsync()
     {
         if (_busy || _assessmentId is not { } assessmentId)
@@ -322,9 +285,6 @@ public sealed class RiskAssessmentPage : ContentPage
                 Command = new Command(async () => await AppNavigator.GoBackAsync()),
             });
 
-    // The answers are stored; only the score is missing. Saying exactly that,
-    // with a way to try again — rather than showing a number nobody calculated,
-    // or implying the questionnaire has to be taken again.
     private void ShowPendingScore() =>
         Show(
             new Label
@@ -392,8 +352,6 @@ public sealed class RiskAssessmentPage : ContentPage
                 Text = option.Label,
                 AutomationId = $"option:{question.Id}:{value}",
 
-                // The selected answer is filled, the rest outlined. Going back
-                // to a question shows what was picked rather than a blank slate.
                 BorderWidth = isSelected ? 0 : 1,
                 BorderColor = Color.FromArgb("#40808080"),
                 Opacity = isSelected ? 1 : 0.85,
@@ -402,9 +360,6 @@ public sealed class RiskAssessmentPage : ContentPage
                 {
                     _flow.Select(value);
 
-                    // Redrawn rather than advanced automatically: on a
-                    // questionnaire about drug use and depression, a tap that
-                    // both answers and moves on makes a mis-tap expensive.
                     ShowQuestion();
                 }),
             });
@@ -436,8 +391,6 @@ public sealed class RiskAssessmentPage : ContentPage
             Text = flow.IsOnLastQuestion ? "Изпрати" : "Напред",
             AutomationId = flow.IsOnLastQuestion ? "assessment:submit" : "assessment:forward",
 
-            // Unanswered means no way forward: the API rejects a submission
-            // with a gap, so allowing a skip would only produce a 400 later.
             IsEnabled = flow.IsOnLastQuestion ? flow.IsComplete : flow.CanGoForward,
             Command = new Command(async () =>
             {
@@ -479,8 +432,6 @@ public sealed class RiskAssessmentPage : ContentPage
 
 file static class GridExtensions
 {
-    // Grid.SetColumn as something that chains, so the two-button row reads as
-    // one expression rather than three statements and a local.
     public static Grid Place(this Grid grid, View child, int column)
     {
         Grid.SetColumn(child, column);

@@ -1,7 +1,5 @@
 namespace WardlineAI.Maui.Services;
 
-// Mirrors WardlineAI.Api.Entities.UserMode. A closed set, not a string:
-// dashboards, navigation and the AI persona all branch on it.
 public enum AppMode
 {
     Problem,
@@ -25,9 +23,6 @@ public static class AppModes
         _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unknown mode."),
     };
 
-    // The position a mode sits at in All, or -1 for no mode at all. Mirrors
-    // Languages.IndexOf and exists for the same caller: a picker that has to
-    // show "nothing selected" rather than guess when there is no mode yet.
     public static int IndexOf(AppMode? mode)
     {
         if (mode is not { } value)

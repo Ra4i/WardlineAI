@@ -1,8 +1,5 @@
 namespace WardlineAI.Maui.Tests;
 
-// The client's half of TASK-023's retention rule: while stopped, the timer
-// makes no calls at all, and once Stop completes, none arrive later either —
-// not paused, not queued, nothing left to send.
 public class SafeModeLocationTimerTests
 {
     private static readonly TimeSpan ShortInterval = TimeSpan.FromMilliseconds(30);

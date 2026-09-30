@@ -1,8 +1,5 @@
 namespace WardlineAI.Maui.Services.Safety;
 
-// TrustedContactsPage, TrustedContactConsentPage and SafeModePage's wording,
-// in Bulgarian like the rest of the UI — same arrangement as SettingsLabels,
-// for the same reason: one source a test can read without a device.
 public static class SafetyLabels
 {
     public const string ContactsTitle = "Доверени контакти";
@@ -22,8 +19,6 @@ public static class SafetyLabels
     public const string Cancel = "Отказ";
     public const string Save = "Запази";
 
-    // The consent screen. Plain language, stating exactly what adding a
-    // contact enables and nothing more — see TASK-022.
     public const string ConsentTitle = "Преди да добавиш доверен контакт";
     public const string ConsentBody =
         "Доверен контакт ще бъде уведомен, ако използваш SOS. "

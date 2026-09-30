@@ -2,15 +2,6 @@ using WardlineAI.Maui.Controls.Charts;
 
 namespace WardlineAI.Maui.Pages.Progress;
 
-// The recovery diary and the plan turned into pictures: how long since the
-// last use, how mood has moved, how much of the plan is getting done, and —
-// once something populates them — sleep and activity.
-//
-// The page is deliberately thin, the same way DiaryPage is: what counts as a
-// streak, which days belong on the mood trend, which days earn a completion
-// bar are all in ProgressCalculations, where a test can reach them without a
-// device. This file only asks for a range, draws whatever came back, and
-// says plainly when there is not enough of it yet.
 public sealed class ProgressPage : ContentPage
 {
     private readonly ProgressService _progress;
@@ -35,8 +26,6 @@ public sealed class ProgressPage : ContentPage
         {
             Content = new VerticalStackLayout
             {
-                // Clears the floating SOS button, which sits over the bottom
-                // right of every screen.
                 Padding = new Thickness(16, 16, 16, 112),
                 Spacing = 20,
                 Children = { _rangeRow, _body },
@@ -44,9 +33,6 @@ public sealed class ProgressPage : ContentPage
         };
     }
 
-    // Reloaded on every appearance, like the dashboards: a plan finished or a
-    // diary entry written on another screen should be reflected the moment
-    // someone comes back to look at their progress, not only on cold start.
     protected override async void OnAppearing()
     {
         base.OnAppearing();
@@ -132,8 +118,6 @@ public sealed class ProgressPage : ContentPage
 
                 return;
 
-            // The ordinary state for a new account. Never rendered as an empty
-            // or broken chart — the message is the whole of what is shown.
             case ProgressPanel.PanelState.Empty:
                 _body.Add(Muted(ProgressLabels.NotEnoughHistory));
 
@@ -146,9 +130,6 @@ public sealed class ProgressPage : ContentPage
         _body.Add(MoodSection(snapshots));
         _body.Add(CompletionSection(snapshots));
 
-        // Hidden entirely rather than shown empty — see
-        // ProgressCalculations.HasSleepActivityData for why this is expected
-        // to be the common case today.
         if (ProgressCalculations.HasSleepActivityData(snapshots))
         {
             _body.Add(SleepActivitySection(snapshots));
@@ -176,9 +157,6 @@ public sealed class ProgressPage : ContentPage
         });
     }
 
-    // At least two points before this draws a line: one point is a fact, not
-    // yet a trend, and the honest thing to say about one day's mood is the
-    // same "not enough yet" the screen says about no days at all.
     private static Border MoodSection(IReadOnlyList<ProgressSnapshot> snapshots)
     {
         var segments = ProgressCalculations.MoodSegments(snapshots);

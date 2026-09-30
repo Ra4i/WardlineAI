@@ -2,9 +2,6 @@ using System.Text.Json;
 
 namespace WardlineAI.Maui.Tests;
 
-// The quiz's stepping and scoring, as logic: the viewer draws this and adds
-// nothing to it, so everything worth asserting about a quiz is here — the
-// same reasoning QuestionnaireFlowTests gives for the risk questionnaire.
 public class EducationQuizFlowTests
 {
     [Fact]
@@ -25,10 +22,6 @@ public class EducationQuizFlowTests
         Assert.Throws<ArgumentException>(() => new EducationQuizFlow([]));
     }
 
-    // The rule the Next button enforces: an unanswered question blocks
-    // moving on, the same rule QuestionnaireFlow enforces for the
-    // questionnaire and for the same reason — a skip should not be possible
-    // to reach the end with.
     [Fact]
     public void An_unanswered_question_blocks_moving_on()
     {
@@ -55,8 +48,6 @@ public class EducationQuizFlowTests
         Assert.Equal(0, flow.CurrentIndex);
     }
 
-    // Re-answering replaces the previous choice rather than adding to it —
-    // what makes going back and changing an answer work.
     [Fact]
     public void Re_answering_a_question_replaces_the_previous_choice()
     {
@@ -95,17 +86,14 @@ public class EducationQuizFlowTests
         Assert.True(flow.IsComplete);
     }
 
-    // The scoring rule: every answer that matches its own question's
-    // correct option counts, wrong ones do not, and an unanswered question
-    // never accidentally counts as right.
     [Fact]
     public void Correct_count_matches_only_the_right_answers()
     {
         var flow = Flow();
 
-        flow.Select(0); // q1's correct index is 0 — right.
+        flow.Select(0);
         flow.Forward();
-        flow.Select(0); // q2's correct index is 1 — wrong.
+        flow.Select(0);
 
         Assert.Equal(1, flow.CorrectCount());
     }
@@ -123,14 +111,12 @@ public class EducationQuizFlowTests
     {
         var flow = Flow();
 
-        flow.Select(0); // correct
+        flow.Select(0);
         flow.Forward();
-        flow.Select(1); // correct
+        flow.Select(1);
 
         Assert.Equal(2, flow.CorrectCount());
     }
-
-    // ---- Parsing the raw body -------------------------------------------
 
     [Fact]
     public void Parses_every_well_formed_question_from_the_bodys_json()
@@ -146,9 +132,6 @@ public class EducationQuizFlowTests
         Assert.Equal(0, questions[0].CorrectIndex);
     }
 
-    // A body that does not match the documented quiz shape must not throw —
-    // the viewer falls back to an "unavailable" state instead of crashing,
-    // and an empty result is what tells it to.
     [Fact]
     public void A_missing_questions_property_parses_as_empty_rather_than_throwing()
     {
@@ -175,8 +158,6 @@ public class EducationQuizFlowTests
         Assert.Single(questions);
         Assert.Equal("Good one", questions[0].Prompt);
     }
-
-    // ---- Helpers ------------------------------------------------------------
 
     private static EducationQuizFlow Flow() => new(
     [

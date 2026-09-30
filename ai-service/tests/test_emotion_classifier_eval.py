@@ -16,11 +16,9 @@ from app.emotion_classifier import EmotionClassifier
 from app.emotion_labels import CRISIS_RISK_TAG, EMOTION_TAGS
 from training.train_emotion_classifier import MINIMUM_CRISIS_RECALL, load_dataset, split_dataset
 
-
 @pytest.fixture(scope="module")
 def classifier() -> EmotionClassifier:
     return EmotionClassifier()
-
 
 @pytest.fixture(scope="module")
 def test_split() -> tuple[list[str], list[str]]:
@@ -29,18 +27,13 @@ def test_split() -> tuple[list[str], list[str]]:
 
     return test
 
-
 @pytest.fixture(scope="module")
 def predictions(
     classifier: EmotionClassifier, test_split: tuple[list[str], list[str]]
 ) -> list[str]:
     test_texts, _test_labels = test_split
 
-    # Through the same decision rule the endpoint uses — classify(), not a
-    # raw argmax — so this evaluates exactly what a caller of
-    # /classify-emotion actually receives.
     return [classifier.classify(text).tag for text in test_texts]
-
 
 def test_crisis_risk_recall_clears_the_documented_minimum(
     predictions: list[str], test_split: tuple[list[str], list[str]]
@@ -52,7 +45,6 @@ def test_crisis_risk_recall_clears_the_documented_minimum(
     )
 
     assert recall >= MINIMUM_CRISIS_RECALL
-
 
 def test_every_tag_in_the_taxonomy_gets_a_score(
     predictions: list[str], test_split: tuple[list[str], list[str]]
@@ -69,16 +61,10 @@ def test_every_tag_in_the_taxonomy_gets_a_score(
         assert 0.0 <= report[tag]["recall"] <= 1.0
         assert 0.0 <= report[tag]["f1-score"] <= 1.0
 
-
 def test_every_prediction_is_a_tag_from_the_fixed_taxonomy(predictions: list[str]):
     assert predictions
     assert all(tag in EMOTION_TAGS for tag in predictions)
 
-
-# The test split itself must actually contain crisis-risk examples, or the
-# recall assertion above would trivially pass on zero support. Guards
-# against a future change to split_dataset or the dataset silently emptying
-# this class out of the test slice.
 def test_the_test_split_has_enough_crisis_risk_examples_to_mean_something(
     test_split: tuple[list[str], list[str]],
 ):

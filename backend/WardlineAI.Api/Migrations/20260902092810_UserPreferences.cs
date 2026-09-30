@@ -8,8 +8,6 @@ namespace WardlineAI.Api.Migrations
     {
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            // Must come first: SET NOT NULL fails outright if any row still
-            // holds null, and Npgsql does not backfill on its own.
             migrationBuilder.Sql(
                 """
                 UPDATE users
@@ -28,7 +26,6 @@ namespace WardlineAI.Api.Migrations
                 oldNullable: true);
         }
 
-        /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.AlterColumn<string>(

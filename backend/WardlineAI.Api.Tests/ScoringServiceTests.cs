@@ -2,14 +2,6 @@ using WardlineAI.Api.Services.RiskAssessment;
 
 namespace WardlineAI.Api.Tests;
 
-// The scoring method itself, tested as a pure function against
-// ScoringService directly — no HTTP, no database.
-//
-// Ported from the Python AI service's test_scoring.py (TASK-011), which
-// covered this exact method before it moved to this backend. These assert
-// behaviour a clinician could argue with — that more use scores higher, that
-// the weights are the ones documented, that a missing dimension is not read
-// as safety — rather than pinning arbitrary numbers.
 public class ScoringServiceTests
 {
     private static readonly IReadOnlyList<string> AllDimensions = [.. ScoringService.DimensionWeights.Keys];
@@ -23,8 +15,6 @@ public class ScoringServiceTests
                 .SelectMany(dimension => Enumerable.Range(0, perDimension)
                     .Select(_ => new StoredAnswer(Guid.NewGuid().ToString(), dimension, value, "answer"))),
         ];
-
-    // ---- The three levels ---------------------------------------------------
 
     [Fact]
     public void The_best_possible_answers_score_zero_and_read_low()
@@ -66,8 +56,6 @@ public class ScoringServiceTests
         Assert.Equal(scores.Count, scores.Distinct().Count());
     }
 
-    // ---- Determinism and explainability -------------------------------------
-
     [Fact]
     public void The_same_answers_always_score_the_same()
     {
@@ -107,8 +95,6 @@ public class ScoringServiceTests
             Assert.Equal(2, detail.Answered);
             Assert.Equal(4, detail.RawScore);
             Assert.Equal(2 * ScoringService.AnswerScaleMax, detail.MaxScore);
-            // ScoringService rounds a reported ratio to 4 places — see its
-            // own comments — so the comparison matches that precision.
             Assert.Equal(2.0 / 3.0, detail.Ratio!.Value, precision: 4);
             Assert.Equal((double)ScoringService.DimensionWeights[dimension], detail.ConfiguredWeight);
         }
@@ -120,11 +106,8 @@ public class ScoringServiceTests
         var result = _scoring.Score(AnswersAt(2));
         var total = result.Breakdown!.Values.Sum(detail => detail.Contribution);
 
-        // Equal to the reported score up to the documented half-up rounding.
         Assert.True(Math.Abs(total - result.Score) <= 0.5);
     }
-
-    // ---- The weights ----------------------------------------------------------
 
     [Fact]
     public void The_documented_weights_form_a_whole() =>
@@ -136,7 +119,6 @@ public class ScoringServiceTests
             new HashSet<string>(RiskDimensions.All, StringComparer.Ordinal),
             new HashSet<string>(ScoringService.DimensionWeights.Keys, StringComparer.Ordinal));
 
-    // The heaviest dimension is the behaviour being measured, not a correlate.
     [Fact]
     public void Frequency_of_use_moves_the_score_more_than_any_context_dimension()
     {
@@ -173,9 +155,6 @@ public class ScoringServiceTests
         }
     }
 
-    // ---- A questionnaire that does not cover every dimension -----------------
-
-    // The bank is editable, so a dimension can go missing. Silence is not safety.
     [Fact]
     public void An_unasked_dimension_is_not_counted_as_no_risk()
     {
@@ -183,8 +162,6 @@ public class ScoringServiceTests
 
         var partial = _scoring.Score(AnswersAt(ScoringService.AnswerScaleMax, asked));
 
-        // Every dimension answered at its worst, so the score is full marks
-        // even though four dimensions were never put to the user.
         Assert.Equal(ScoringService.ScoreMax, partial.Score);
         Assert.Equal(RiskLevels.High, partial.Level);
     }
@@ -200,13 +177,11 @@ public class ScoringServiceTests
         Assert.NotNull(asked.Ratio);
         Assert.Equal(1.0, asked.EffectiveWeight, precision: 6);
 
-        // Distinguishable from a dimension answered "never", which has ratio 0.0.
         Assert.Null(unasked.Ratio);
         Assert.Equal(0, unasked.Answered);
         Assert.Equal(0.0, unasked.EffectiveWeight);
     }
 
-    // Adding questions to the bank must not shift what a score means.
     [Fact]
     public void Asking_a_dimension_more_often_does_not_inflate_it()
     {
@@ -215,8 +190,6 @@ public class ScoringServiceTests
 
         Assert.Equal(twice, fiveTimes);
     }
-
-    // ---- Answer sets that cannot be scored -----------------------------------
 
     [Fact]
     public void No_answers_is_an_error_rather_than_a_score_of_zero()
@@ -246,8 +219,6 @@ public class ScoringServiceTests
 
         Assert.Contains("outside the", error.Message, StringComparison.Ordinal);
     }
-
-    // ---- The level bands --------------------------------------------------
 
     [Fact]
     public void Every_score_in_the_range_has_a_level() =>

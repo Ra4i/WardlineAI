@@ -5,14 +5,6 @@ using System.Text.Json;
 
 namespace WardlineAI.Api.Tests;
 
-// The bearer pipeline. Most of this needs no database — rejecting a
-// malformed, expired or forged token never touches one, since all three are
-// refused by JWT validation itself, before OnTokenValidated (see
-// AddWardlineAuthentication) ever runs. The two "a valid token authenticates"
-// cases are the exception: TASK-031 makes a token's validity depend on its
-// subject still being a live, non-deleted account, which is a real database
-// question — so those two now need a real signed-in user rather than a bare
-// Guid.NewGuid() with no row behind it.
 [Collection(nameof(PostgresCollection))]
 public class AuthenticationTests(PostgresFixture fixture)
 {
@@ -132,7 +124,6 @@ public class AuthenticationTests(PostgresFixture fixture)
         return await client.GetAsync(path);
     }
 
-    // Never a 500, and always the same body shape as every other error.
     private static async Task AssertUnauthorizedShapeAsync(HttpResponseMessage response)
     {
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);

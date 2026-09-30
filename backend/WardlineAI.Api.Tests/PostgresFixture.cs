@@ -4,8 +4,6 @@ using WardlineAI.Api.Data;
 
 namespace WardlineAI.Api.Tests;
 
-
-// Throwaway PostgreSQL instance with migrations applied, shared by the schema tests.
 public class PostgresFixture : IAsyncLifetime
 {
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:16").Build();
@@ -19,7 +17,6 @@ public class PostgresFixture : IAsyncLifetime
         await using var context = CreateContext();
         await context.Database.MigrateAsync();
 
-        // Applying migrations again must be a no-op rather than an error.
         await context.Database.MigrateAsync();
     }
 

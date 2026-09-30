@@ -103,10 +103,6 @@ public class SchemaTests(PostgresFixture fixture)
         },
     };
 
-    // The column list above already pins the table exactly, but this failure
-    // reads as what it is — an anonymity regression — rather than as a diff.
-    // WardlineAI users have no name, email, phone, birth date or password, and
-    // the guarantee is that there is no column for one to be written to.
     [Fact]
     public async Task Users_table_has_no_identifying_columns()
     {
@@ -237,7 +233,6 @@ public class SchemaTests(PostgresFixture fixture)
         await using var command = new NpgsqlCommand(
             "INSERT INTO users (mode) VALUES ('sibling')", connection);
 
-        // Reaches the database even if the API layer is bypassed entirely.
         var exception = await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync());
         Assert.Equal("23514", exception.SqlState);
         Assert.Contains("ck_users_mode", exception.Message);

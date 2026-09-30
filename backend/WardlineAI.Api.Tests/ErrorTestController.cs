@@ -4,8 +4,6 @@ using WardlineAI.Api.Errors;
 
 namespace WardlineAI.Api.Tests;
 
-// Lives in the test assembly so the API ships no dummy endpoints, while still
-// exercising the conventions a real controller will inherit.
 [ApiController]
 [Route("test-errors")]
 public class ErrorTestController : ControllerBase

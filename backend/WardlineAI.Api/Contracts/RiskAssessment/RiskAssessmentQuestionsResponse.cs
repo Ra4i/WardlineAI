@@ -1,13 +1,7 @@
 namespace WardlineAI.Api.Contracts.RiskAssessment;
 
-// The questionnaire as the client renders it. The client holds no copy of the
-// wording, so editing the bank in the database changes the app without shipping
-// a new build — which is the whole point of storing it as data.
 public sealed class RiskAssessmentQuestionsResponse : IEquatable<RiskAssessmentQuestionsResponse>
 {
-    // What a submission for this set must satisfy: every one of these ids, and
-    // nothing else. Sent so the client can validate before it posts rather than
-    // discovering a gap in a 400.
     public IReadOnlyList<QuestionResponse> Questions { get; init; }
 
     public RiskAssessmentQuestionsResponse(IReadOnlyList<QuestionResponse> questions)

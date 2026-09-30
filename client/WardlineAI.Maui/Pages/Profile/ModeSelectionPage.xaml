@@ -8,8 +8,6 @@
 
     <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Fill" Spacing="16" Padding="32">
 
-        <!-- Every label is bound with x:Static rather than typed inline: the
-             spec wording lives in ModeLabels and is asserted by a test. -->
         <Button x:Name="ProblemButton"
                 Text="{x:Static services:ModeLabels.Problem}"
                 FontSize="20"

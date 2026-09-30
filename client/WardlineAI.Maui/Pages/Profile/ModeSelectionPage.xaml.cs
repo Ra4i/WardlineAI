@@ -1,9 +1,6 @@
 
 namespace WardlineAI.Maui.Pages.Profile;
 
-// Shown once, on the first launch where the account has no mode yet. Choosing
-// one is a PATCH to the API, so the choice survives a reinstall and not merely
-// a restart.
 public partial class ModeSelectionPage : ContentPage
 {
     private readonly ProfileService _profile;
@@ -27,13 +24,8 @@ public partial class ModeSelectionPage : ContentPage
 
         try
         {
-            // ProfileService returns the route, so this page never decides
-            // where a mode leads — Settings reuses the same call later.
             var route = await _profile.SetModeAsync(mode);
 
-            // Through AppNavigator rather than Shell directly: a route that
-            // does not resolve comes back as false instead of throwing out of
-            // an async continuation and taking the app down with it.
             if (!await AppNavigator.GoAsync(route))
             {
                 ShowError("Your choice was saved, but that screen could not be opened.");
@@ -41,8 +33,6 @@ public partial class ModeSelectionPage : ContentPage
         }
         catch (Exception)
         {
-            // Leaves the user on this screen with all three options still live:
-            // a failed PATCH means no mode was stored, so there is nowhere to go.
             ShowError("Could not save your choice. Please try again.");
         }
         finally

@@ -1,11 +1,6 @@
 
 namespace WardlineAI.Maui.Tests;
 
-// The plan screen's service and the rules the screen draws from it.
-//
-// ActionPlanPage itself is MAUI and needs a device; everything it decides —
-// what counts as today's work, what "no plan yet" means, what a failure does —
-// is here.
 public class ActionPlanTests
 {
     [Fact]
@@ -20,8 +15,6 @@ public class ActionPlanTests
         Assert.All(plan.Tasks, task => Assert.False(string.IsNullOrWhiteSpace(task.Title)));
     }
 
-    // The whole point of the feature: after the questionnaire the user has a
-    // list of things to do, not a number.
     [Fact]
     public async Task A_finished_questionnaire_leads_to_a_plan_rather_than_a_bare_score()
     {
@@ -51,8 +44,6 @@ public class ActionPlanTests
             current.Tasks.Select(task => task.TaskId));
     }
 
-    // Not an error state: someone who has not answered the questionnaire simply
-    // has no plan, and the screen says so with a way forward.
     [Fact]
     public async Task No_plan_yet_is_a_state_rather_than_a_failure()
     {
@@ -90,7 +81,6 @@ public class ActionPlanTests
         await Assert.ThrowsAsync<HttpRequestException>(
             () => services.Plans.GenerateAsync(assessmentId));
 
-        // And the retry works: nothing was lost by the failure.
         Assert.NotEmpty((await services.Plans.GenerateAsync(assessmentId)).Tasks);
     }
 
@@ -115,14 +105,11 @@ public class ActionPlanTests
         await first.Router.ResolveStartRouteAsync();
         await first.Plans.GenerateAsync(await AssessmentAsync(first));
 
-        // A different anonymous session on the same server.
         var second = ClientHarness.Create().Launch();
         await second.Router.ResolveStartRouteAsync();
 
         Assert.Null(await second.Plans.GetCurrentAsync());
     }
-
-    // ---- What the screen shows under "Днес" ---------------------------------
 
     [Fact]
     public async Task Todays_tasks_are_the_ones_due_today_or_already_past()
@@ -133,7 +120,6 @@ public class ActionPlanTests
         var today = DateOnly.FromDateTime(DateTime.Now);
         var todays = plan.Tasks.Where(task => task.IsForToday(today)).ToList();
 
-        // Something to do today, which is what makes the plan answerable.
         Assert.NotEmpty(todays);
         Assert.All(todays, task => Assert.True(task.DueDate <= today));
     }
@@ -152,8 +138,6 @@ public class ActionPlanTests
         Assert.Equal(expected, task.IsForToday(today));
     }
 
-    // A task whose day has passed is still the next small step, not something
-    // to hide — the alternative is a plan that silently empties itself.
     [Fact]
     public void An_overdue_task_stays_in_todays_list()
     {
@@ -162,15 +146,11 @@ public class ActionPlanTests
         Assert.True(Task_(today.AddDays(-5)).IsForToday(today));
     }
 
-    // An undated task is shown among the later ones rather than being claimed
-    // as due today.
     [Fact]
     public void An_undated_task_is_not_todays_work()
     {
         Assert.False(Task_(null).IsForToday(new DateOnly(2026, 9, 3)));
     }
-
-    // ---- Helpers ------------------------------------------------------------
 
     private static ActionPlanTask Task_(DateOnly? dueDate) =>
         new("task-1", "Говори с един човек днес", null, false, dueDate);

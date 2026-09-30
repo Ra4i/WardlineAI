@@ -33,7 +33,6 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
     {
         base.OnModelCreating(modelBuilder);
 
-        // Database-generated uuid primary keys for every entity.
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {
             var idProperty = entityType.FindProperty("Id");
@@ -50,22 +49,12 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
                 "ck_users_mode",
                 $"mode IS NULL OR mode IN ('{string.Join("', '", UserModes.All)}')"));
 
-            // No identity columns and no unique index over an address: see
-            // User, which has no such properties to configure.
-
-            // Stored as its wire spelling rather than an int, so the column
-            // stays readable and a CHECK constraint can pin the allowed values
-            // even for writes that do not go through EF.
             entity.Property(e => e.Mode)
                 .HasMaxLength(16)
                 .HasConversion(
                     mode => UserModes.ToWire(mode!.Value),
                     value => UserModes.Parse(value));
 
-            // jsonb on the way out, a typed record on the way in. The comparer
-            // is what makes EF notice a change: without one it would compare
-            // UserPreferences by reference rather than by value. The snapshot
-            // returns the same instance because the record is immutable.
             entity.Property(e => e.Preferences)
                 .HasColumnType("jsonb")
                 .HasDefaultValueSql($"'{UserPreferences.Default.ToJson()}'::jsonb")
@@ -90,7 +79,6 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
 
-            // Users are soft-deleted, never hard-deleted.
             entity.HasOne(e => e.User)
                 .WithMany(u => u.Conversations)
                 .HasForeignKey(e => e.UserId)
@@ -128,14 +116,8 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
 
         modelBuilder.Entity<RiskAssessmentQuestion>(entity =>
         {
-            // The question bank. Rows, not C#, so the questionnaire can be
-            // reworded or extended without redeploying anything.
             entity.ToTable("risk_assessment_questions", table =>
             {
-                // Same arrangement as ck_users_mode: the allowed values are
-                // pinned in the database too, so a question inserted by hand
-                // cannot carry a dimension the scoring service has never heard
-                // of, or a kind the client cannot render.
                 table.HasCheckConstraint(
                     "ck_risk_assessment_questions_dimension",
                     $"dimension IN ('{string.Join("', '", RiskDimensions.All)}')");
@@ -155,9 +137,6 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
 
             entity.Property(e => e.Kind).HasMaxLength(16).IsRequired();
 
-            // Same jsonb-with-a-comparer arrangement as users.preferences: the
-            // list is replaced wholesale rather than mutated, so comparing by
-            // serialised form is both correct and cheap.
             entity.Property(e => e.Options)
                 .HasColumnType("jsonb")
                 .IsRequired()
@@ -173,8 +152,6 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
 
-            // The order the questionnaire is served in, and the filter every
-            // read applies.
             entity.HasIndex(e => new { e.IsActive, e.DisplayOrder });
         });
 
@@ -192,16 +169,11 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
                 .HasForeignKey(e => e.RiskAssessmentId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            // Secondary path to users (the primary one runs through
-            // risk_assessments); kept non-cascading so there is only one
-            // cascade path into this table.
             entity.HasOne(e => e.User)
                 .WithMany(u => u.ActionPlans)
                 .HasForeignKey(e => e.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // Both reads this table gets: one user's current plan, and the
-            // nightly job's sweep of every plan due for adaptation.
             entity.HasIndex(e => new { e.UserId, e.Status });
             entity.HasIndex(e => new { e.Status, e.LastAdaptedAt });
         });
@@ -221,9 +193,6 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
                 .HasForeignKey(e => e.ActionPlanId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            // How adaptation reads a history: the user's tasks in the order
-            // they were due. Without it the nightly job scans every task row in
-            // the table once per plan.
             entity.HasIndex(e => new { e.ActionPlanId, e.DueDate });
         });
 
@@ -234,11 +203,6 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
 
-            // jsonb on the way out, a typed list on the way in — the same
-            // arrangement as users.preferences, and for the same reason: the
-            // comparer is what makes EF notice a change, since without one it
-            // would compare DiaryTags by reference. See DiaryTags for why the
-            // record spells out value equality over its list.
             foreach (var tags in new[]
                      {
                          entity.Property(e => e.Triggers),
@@ -263,13 +227,8 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
 
             entity.Property(e => e.ClientEntryId).HasMaxLength(64);
 
-            // How the diary is read: one user's entries, newest day first. Both
-            // the list endpoint and "today's entry" go through this.
             entity.HasIndex(e => new { e.UserId, e.EntryDate });
 
-            // What makes a retried write safe. Unique per user and filtered to
-            // rows that have one, so entries created without a client id — and
-            // every row written before this column existed — are unaffected.
             entity.HasIndex(e => new { e.UserId, e.ClientEntryId })
                 .IsUnique()
                 .HasFilter("client_entry_id IS NOT NULL");
@@ -283,9 +242,6 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
 
             entity.Property(e => e.Status).HasMaxLength(32).IsRequired();
 
-            // The same jsonb-with-a-comparer arrangement as journal_entries'
-            // tags and users' preferences: without the comparer EF would compare
-            // DiaryInsightSet by reference and never notice a new reading.
             entity.Property(e => e.Insights)
                 .HasColumnType("jsonb")
                 .HasDefaultValueSql($"'{DiaryInsightSet.Empty.ToJson()}'::jsonb")
@@ -301,19 +257,13 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
 
-            // Users are soft-deleted, never hard-deleted — the same restriction
-            // every other table under a user carries.
             entity.HasOne(e => e.User)
                 .WithOne(u => u.DiaryInsights)
                 .HasForeignKey<DiaryInsights>(e => e.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // One current reading per person, enforced rather than assumed: two
-            // analyses racing to store a first result would otherwise leave two
-            // rows and make "current insights" a question with two answers.
             entity.HasIndex(e => e.UserId).IsUnique();
 
-            // How the nightly sweep finds stale readings.
             entity.HasIndex(e => e.GeneratedAt);
         });
 
@@ -330,18 +280,13 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
 
-            // Users are soft-deleted, never hard-deleted — the same
-            // restriction diary_insights carries.
             entity.HasOne(e => e.User)
                 .WithOne(u => u.RiskPredictions)
                 .HasForeignKey<RiskPredictions>(e => e.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // One current forecast per person, enforced rather than assumed —
-            // the same reasoning as diary_insights' unique index.
             entity.HasIndex(e => e.UserId).IsUnique();
 
-            // How the nightly sweep finds stale forecasts.
             entity.HasIndex(e => e.GeneratedAt);
         });
 
@@ -357,10 +302,6 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
                 .HasForeignKey(e => e.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // What makes the nightly rollup idempotent: a rerun for a day it
-            // already wrote finds the row and updates it, and the index makes
-            // a second insert impossible even if that read-then-write ever
-            // raced itself.
             entity.HasIndex(e => new { e.UserId, e.SnapshotDate }).IsUnique();
         });
 
@@ -449,14 +390,8 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
                 .HasForeignKey(e => e.ChallengeTemplateId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // A template assigned to a user at most once per day — what makes
-            // both the nightly sweep and the on-demand fallback safe to run
-            // twice for the same day: the second attempt's insert is refused
-            // rather than doubling the card.
             entity.HasIndex(e => new { e.UserId, e.AssignedDate, e.ChallengeTemplateId }).IsUnique();
 
-            // How the day's read finds a user's rows, and how assignment finds
-            // yesterday's to avoid repeating them.
             entity.HasIndex(e => new { e.UserId, e.AssignedDate });
         });
 
@@ -502,12 +437,8 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
                 .HasForeignKey<SafeModeStatus>(e => e.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // One row per user, the same arrangement as diary_insights and
-            // risk_predictions.
             entity.HasIndex(e => e.UserId).IsUnique();
 
-            // How the inactivity sweep finds a breach without scanning every
-            // row: only active statuses, ordered by how overdue they are.
             entity.HasIndex(e => new { e.IsActive, e.LastActivityAt });
         });
 
@@ -521,16 +452,11 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
                 .HasForeignKey(e => e.SafeModeStatusId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            // The half of TASK-022's "cascade or null explicitly" rule that
-            // lives here: removing a trusted contact removes its Safe Mode
-            // designation with it, rather than leaving a row that names a
-            // contact which no longer exists.
             entity.HasOne(e => e.TrustedContact)
                 .WithMany()
                 .HasForeignKey(e => e.TrustedContactId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            // A contact can be designated for a Safe Mode status at most once.
             entity.HasIndex(e => new { e.SafeModeStatusId, e.TrustedContactId }).IsUnique();
         });
 
@@ -544,12 +470,9 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
                 .HasForeignKey<SafeModeLocation>(e => e.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // One cached point per user — see SafeModeLocation for why there is
-            // never a second row to index for a history query.
             entity.HasIndex(e => e.UserId).IsUnique();
         });
 
-        // Standalone reference tables: no foreign keys.
         modelBuilder.Entity<CrisisResource>(entity =>
         {
             entity.ToTable("crisis_resources");
@@ -583,10 +506,6 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
 
             entity.Property(e => e.Body).HasColumnType("jsonb").IsRequired();
 
-            // The same jsonb-with-a-comparer arrangement as journal_entries'
-            // tags and risk_assessment_questions' options: without the
-            // comparer EF would compare the list by reference and never
-            // notice a change.
             entity.Property(e => e.TargetModes)
                 .HasColumnType("jsonb")
                 .HasDefaultValueSql("'[]'::jsonb")

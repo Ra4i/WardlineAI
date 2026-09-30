@@ -4,18 +4,9 @@ using System.Net.Http.Json;
 
 namespace WardlineAI.Api.Tests;
 
-// TASK-029's own verification line: seeded content of each type renders
-// correctly per mode filter. What a client viewer does with a body is its
-// own concern — this is everything the backend owns: which rows a mode sees,
-// that an unrestricted row (an empty TargetModes list) reaches every mode,
-// that an unpublished row reaches none, and that the body comes back as
-// valid JSON rather than a double-encoded string.
 [Collection(nameof(PostgresCollection))]
 public class EducationalContentEndpointTests(PostgresFixture fixture)
 {
-    // Seeded in this task — see SeedData. video+story are problem-only,
-    // simulation is problem+parent, quiz is unrestricted, testimonial is
-    // parent+friend.
     private const string VideoSlug = "kakvo-e-triger";
     private const string StorySlug = "edin-truden-den";
     private const string SimulationSlug = "kak-da-reagirash-v-kriza";
@@ -85,9 +76,6 @@ public class EducationalContentEndpointTests(PostgresFixture fixture)
         Assert.DoesNotContain(VideoSlug, slugs);
     }
 
-    // An account that has not chosen a mode yet, and supplies none, has
-    // nothing to filter by — an empty library rather than a guess at what
-    // it should show.
     [Fact]
     public async Task An_account_with_no_mode_chosen_and_no_query_param_sees_nothing()
     {
@@ -138,9 +126,6 @@ public class EducationalContentEndpointTests(PostgresFixture fixture)
         Assert.DoesNotContain(content, item => item.Title == "Draft video");
     }
 
-    // The body comes back as real, nested JSON — not a JSON string
-    // containing escaped JSON — so the client can read it with an ordinary
-    // deserializer for whichever shape its ContentType implies.
     [Fact]
     public async Task The_body_comes_back_as_structured_json_matching_the_seeded_shape()
     {
@@ -165,8 +150,6 @@ public class EducationalContentEndpointTests(PostgresFixture fixture)
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
-
-    // ---- Helpers ------------------------------------------------------------
 
     private static async Task<List<EducationalContentResponse>> ForModeAsync(HttpClient client, string mode) =>
         (await client.GetFromJsonAsync<List<EducationalContentResponse>>($"/education?mode={mode}"))!;

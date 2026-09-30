@@ -3,25 +3,11 @@ namespace WardlineAI.Maui.Pages.ActionPlan;
 
 using ActionPlanModel = WardlineAI.Maui.Services.ActionPlan.ActionPlan;
 
-// The plan: a short list of concrete things to do, today's first.
-//
-// The screen holds no wording of its own beyond its headings — every task title
-// comes from the API, which is what lets the plan library be reworded without
-// shipping a build. It shows no score and no risk level: the point of this
-// feature is that a person leaves the questionnaire with something to do rather
-// than a number.
-//
-// Built in code rather than XAML like the questionnaire, and for the same
-// reason: the list is rebuilt per load, so bindings and triggers would be more
-// machinery than the screen contains.
 public sealed class ActionPlanPage : ContentPage
 {
     private readonly ActionPlanService _plans;
     private readonly VerticalStackLayout _body = new() { Spacing = 16 };
 
-    // The set of tasks currently being toggled, so a second tap on the same
-    // row while its request is in flight is ignored rather than firing a
-    // second, conflicting PATCH.
     private readonly HashSet<string> _togglingTaskIds = [];
 
     private ActionPlanModel? _plan;
@@ -38,7 +24,6 @@ public sealed class ActionPlanPage : ContentPage
         {
             Content = new VerticalStackLayout
             {
-                // Clears the floating SOS button, which sits over every page.
                 Padding = new Thickness(24, 24, 24, 112),
                 Children = { _body },
             },
@@ -47,8 +32,6 @@ public sealed class ActionPlanPage : ContentPage
         ShowLoading();
     }
 
-    // Reloaded every time the screen is shown rather than once: a plan
-    // generated after the questionnaire must appear here without a restart.
     protected override async void OnAppearing()
     {
         base.OnAppearing();
@@ -80,8 +63,6 @@ public sealed class ActionPlanPage : ContentPage
         }
         catch (Exception)
         {
-            // Retry-able, never a blank screen — the same rule the dashboards
-            // and the questionnaire follow for a failed load.
             ShowError();
         }
         finally
@@ -89,8 +70,6 @@ public sealed class ActionPlanPage : ContentPage
             _busy = false;
         }
     }
-
-    // ---- The states ---------------------------------------------------------
 
     private void ShowLoading() =>
         Show(new ActivityIndicator { IsRunning = true, HorizontalOptions = LayoutOptions.Center });
@@ -105,8 +84,6 @@ public sealed class ActionPlanPage : ContentPage
             },
             RetryButton("plan:retry"));
 
-    // Not an error: someone who has not answered the questionnaire has no plan
-    // yet, and saying so with a way forward beats an empty list.
     private void ShowNoPlanYet() =>
         Show(
             new Label
@@ -146,8 +123,6 @@ public sealed class ActionPlanPage : ContentPage
             },
         };
 
-        // Anything due today or earlier is today's work. A task whose day has
-        // passed is not hidden — it is still the next small step.
         var todays = plan.Tasks.Where(task => task.IsForToday(today)).ToList();
         var later = plan.Tasks.Where(task => !task.IsForToday(today)).ToList();
 
@@ -176,8 +151,6 @@ public sealed class ActionPlanPage : ContentPage
             Margin = new Thickness(0, 8, 0, 0),
         };
 
-    // One task, as a card. Tapping it toggles completion — a checkbox would
-    // say the same thing with an extra element to place and tap.
     private View TaskCard(ActionPlanTask task)
     {
         var lines = new VerticalStackLayout
@@ -192,8 +165,6 @@ public sealed class ActionPlanPage : ContentPage
                     FontSize = 17,
                     FontAttributes = FontAttributes.Bold,
 
-                    // A completed task stays on the list, struck through: the
-                    // point of a week of small steps is seeing them add up.
                     TextDecorations = task.IsCompleted
                         ? TextDecorations.Strikethrough
                         : TextDecorations.None,
@@ -222,11 +193,6 @@ public sealed class ActionPlanPage : ContentPage
         return card;
     }
 
-    // Completes or un-completes the tapped task, then re-renders from the
-    // server's answer rather than flipping the flag locally — the response
-    // carries whatever the server actually recorded (its own completion
-    // time, its own idempotency), which is what the strikethrough must
-    // reflect.
     private async Task ToggleAsync(ActionPlanTask task)
     {
         if (_plan is null || !_togglingTaskIds.Add(task.TaskId))

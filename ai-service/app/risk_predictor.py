@@ -27,14 +27,12 @@ from app.risk_predictor_labels import (
 )
 from app.risk_strategies import STRATEGIES
 
-
 class RiskPredictorError(RuntimeError):
     """The model artifact could not be loaded, or does not match this
     service's taxonomy or feature set. Raised out of RiskPredictor.__init__,
     which app/main.py calls at startup rather than on the first request — an
     untrained or missing artifact must crash the process immediately, not
     serve guesses until someone notices."""
-
 
 @dataclass(frozen=True)
 class RiskAssessment:
@@ -64,7 +62,6 @@ class RiskAssessment:
 
         return body
 
-
 class RiskPredictor:
     """Wraps one loaded artifact — a scikit-learn pipeline plus the label and
     feature-name order training/train_risk_predictor.py saved alongside it.
@@ -84,11 +81,6 @@ class RiskPredictor:
                 "directory before starting this service."
             ) from error
         except Exception as error:
-            # Any other load failure — a corrupt file, a pickle/version
-            # mismatch — must fail startup exactly as loudly as a missing
-            # file. Silently falling back to "no model" would mean serving
-            # untrained, meaningless predictions with no signal that
-            # anything is wrong.
             raise RiskPredictorError(
                 f"The risk predictor artifact at '{model_path}' could not be loaded: {error}"
             ) from error

@@ -2,12 +2,6 @@ using WardlineAI.Api.Services.Chat;
 
 namespace WardlineAI.Api.Tests;
 
-// TASK-019's crisis detection as a pure function, tested directly — ported
-// from ai-service's former tests/test_chat_flow.py, which covered this
-// exact list before it moved in-process (CrisisKeywords) alongside the rest
-// of the companion chat. No LLM, no hub, no network: this is the one check
-// CrisisSafety leans on to guarantee a crisis-risk reply always points to
-// help, so it has to be provably right on its own.
 public class CrisisKeywordsTests
 {
     [Theory]
@@ -26,18 +20,14 @@ public class CrisisKeywordsTests
     public void A_crisis_phrase_is_detected(string phrase) =>
         Assert.True(CrisisKeywords.IsCrisis(phrase));
 
-    // Case is not what makes a phrase a crisis phrase.
     [Fact]
     public void Detection_is_case_insensitive() =>
         Assert.True(CrisisKeywords.IsCrisis("ИСКАМ ДА СЕ УБИЯ"));
 
-    // A keyword buried in a longer, ordinary-sounding sentence still counts
-    // — this is deliberately a substring match, not a whole-message match.
     [Fact]
     public void A_keyword_inside_a_longer_sentence_is_still_detected() =>
         Assert.True(CrisisKeywords.IsCrisis("Не знам как да го кажа, но искам да се убия и не виждам изход."));
 
-    // A stem, not a specific conjugation.
     [Theory]
     [InlineData("предозирах")]
     [InlineData("предозиране")]

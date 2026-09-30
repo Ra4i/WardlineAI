@@ -4,8 +4,6 @@ using WardlineAI.Api.Services.RiskPrediction;
 
 namespace WardlineAI.Api.Services;
 
-// Typed client for the Python AI service. Registered through
-// IHttpClientFactory — never construct an HttpClient directly.
 public sealed class AiServiceClient(HttpClient httpClient, ILogger<AiServiceClient> logger)
 {
     public async Task<bool> IsHealthyAsync(CancellationToken cancellationToken = default)
@@ -14,21 +12,14 @@ public sealed class AiServiceClient(HttpClient httpClient, ILogger<AiServiceClie
         return response.IsSuccessStatusCode;
     }
 
-    // Forecasts risk from a bundle of diary, chat and task history using the
-    // trained model (TASK-036/042), or returns null if it could not be asked.
-    //
-    // Null rather than an exception, as with every other call this client
-    // makes, and the consequence here is mild: the stored forecast stands
-    // and the screen shows what it showed at the last nightly run. There is
-    // deliberately no local fallback — a prediction this backend invented
-    // would be a claim about a person's own days made by code that has
-    // never looked at them, which is worse than showing nothing.
     public async Task<RiskPredictionResult?> PredictRiskAsync(
         IReadOnlyList<PredictRiskDiaryEntry> diary,
         IReadOnlyList<PredictRiskChatSignal> chat,
         IReadOnlyList<PredictRiskTaskSignal> tasks,
         CancellationToken cancellationToken = default)
     {
+        // Null means "no usable answer": callers keep the last stored forecast
+        // instead of failing, so a flaky ai-service never breaks the app.
         var request = new PredictRiskRequest(diary, chat, tasks);
 
         try
@@ -50,9 +41,6 @@ public sealed class AiServiceClient(HttpClient httpClient, ILogger<AiServiceClie
 
             if (result is null || !RiskPredictionStatuses.IsKnown(result.Status))
             {
-                // A status this backend does not recognise would otherwise be
-                // written into the row and read back by a screen that has no
-                // idea what to render for it.
                 logger.LogError(
                     "The AI service returned an unusable risk prediction status '{Status}'. "
                     + "The stored forecast stands.",
@@ -61,15 +49,12 @@ public sealed class AiServiceClient(HttpClient httpClient, ILogger<AiServiceClie
                 return null;
             }
 
+            // Validate the payload here so nothing malformed reaches the database.
             if (result.Status == RiskPredictionStatuses.Ok
                 && (!RiskPredictionCategories.IsKnown(result.Prediction)
                     || result.Confidence is null
                     || string.IsNullOrWhiteSpace(result.Strategy)))
             {
-                // An "ok" reading is a promise of all three together — see
-                // RiskPredictionResult's own header. Getting one without them
-                // means something over there is wrong, so it is refused
-                // rather than stored as a category nobody can act on.
                 logger.LogError(
                     "The AI service returned an unusable risk prediction '{Prediction}'.",
                     result.Prediction);
@@ -77,14 +62,12 @@ public sealed class AiServiceClient(HttpClient httpClient, ILogger<AiServiceClie
                 return null;
             }
 
-            // Not-enough-data with no prediction attached is NOT an error
-            // here, the same as an empty insight list is not one for diary
-            // analysis: a diary too thin to forecast from is the ordinary
-            // case for a new account.
             return result;
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
+            // TaskCanceledException is also how HttpClient reports a timeout;
+            // only rethrow when the caller actually cancelled.
             if (cancellationToken.IsCancellationRequested)
             {
                 throw;
@@ -98,12 +81,6 @@ public sealed class AiServiceClient(HttpClient httpClient, ILogger<AiServiceClie
         }
     }
 
-    // Tags one message with the trained emotion classifier (TASK-034), or
-    // null if it could not be classified. Null rather than an exception, as
-    // with every other call this client makes — ChatTurnOrchestrator's job
-    // on a null is to fall back to a neutral tag (and so the neutral
-    // dialogue response bank) rather than let a raw exception stop the turn
-    // before a reply is even selected.
     public async Task<string?> ClassifyEmotionAsync(string message, CancellationToken cancellationToken = default)
     {
         var request = new ClassifyEmotionRequest(message);

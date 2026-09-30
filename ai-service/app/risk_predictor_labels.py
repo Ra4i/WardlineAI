@@ -17,62 +17,22 @@ from typing import Final
 
 from app.emotion_labels import EMOTION_TAGS
 
-# ---------------------------------------------------------------------------
-# The taxonomy this predictor scores against
-# ---------------------------------------------------------------------------
-
-# Ordered low to high — training/train_risk_predictor.py and app/risk_predictor.py
-# both check the artifact's saved label order against this tuple exactly, so
-# the meaning of "class 0" can never silently drift between a training run
-# and the process serving it.
 RISK_CATEGORIES: Final[tuple[str, ...]] = ("stable", "elevated_risk", "high_risk")
 
 STATUS_OK: Final[str] = "ok"
 STATUS_NOT_ENOUGH_DATA: Final[str] = "not_enough_data"
 
-# ---------------------------------------------------------------------------
-# Where the trained artifact lives by default
-# ---------------------------------------------------------------------------
-
 DEFAULT_MODEL_PATH: Final[Path] = (
     Path(__file__).resolve().parent.parent / "models" / "risk_predictor.joblib"
 )
 
-# ---------------------------------------------------------------------------
-# How much diary is enough
-# ---------------------------------------------------------------------------
-
-# Fewer diary days than this and no feature below means anything — a trend
-# slope over three days is noise, not a pattern. Mirrors
-# risk_prediction_config.MINIMUM_DIARY_ENTRIES's two-week bar for the same
-# reason a forecast is a stronger claim than an observation — but is its own
-# constant rather than an import from there: the two features happen to look
-# at some of the same rows today and are free to diverge tomorrow.
 MINIMUM_DIARY_DAYS: Final[int] = 14
 
-# The most diary days one assessment reads, for the same reason
-# risk_prediction_config caps the rule-based predictor's window: a very long
-# history sent by mistake should not turn one request into unbounded work,
-# and what someone is like now matters more than what they were like months
-# ago.
 MAXIMUM_DIARY_DAYS: Final[int] = 200
 
-# ---------------------------------------------------------------------------
-# Emotion tags that count as "negative" for the deterioration signal below
-# ---------------------------------------------------------------------------
-
-# Every tag in the fixed taxonomy except the two that read as neutral-or-better.
-# crisis-risk is included on purpose: it is the single worst tag in the
-# taxonomy and must weigh at least as heavily toward "negative" as the others,
-# never less.
 NEGATIVE_EMOTION_TAGS: Final[tuple[str, ...]] = tuple(
     tag for tag in EMOTION_TAGS if tag not in ("neutral", "hopeful")
 )
-
-# ---------------------------------------------------------------------------
-# The feature set — small and explainable on purpose (see
-# training/train_risk_predictor.py's docstring)
-# ---------------------------------------------------------------------------
 
 FEATURE_NAMES: Final[tuple[str, ...]] = (
     "mean_craving",
@@ -84,7 +44,6 @@ FEATURE_NAMES: Final[tuple[str, ...]] = (
     "completion_rate",
     "completion_trend",
 )
-
 
 def _slope(values: list[float]) -> float:
     """Least-squares slope of ``values`` against its own index — points per
@@ -106,7 +65,6 @@ def _slope(values: list[float]) -> float:
     denominator = sum((x - x_mean) ** 2 for x in xs)
 
     return numerator / denominator if denominator else 0.0
-
 
 def build_features(
     craving: list[int],
@@ -147,7 +105,6 @@ def build_features(
         "completion_rate": completion_rate,
         "completion_trend": completion_trend,
     }
-
 
 def feature_vector(features: dict[str, float]) -> list[float]:
     """``features`` (as ``build_features`` returns it) in the fixed column

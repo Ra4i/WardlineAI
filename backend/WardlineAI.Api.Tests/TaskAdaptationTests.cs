@@ -7,29 +7,9 @@ using WardlineAI.Api.Services.ActionPlan;
 
 namespace WardlineAI.Api.Tests;
 
-// The nightly sweep, and the trigger that does not wait for it.
-//
-// What the next tasks should be is TaskAdaptationLogic's decision, and
-// TaskAdaptationLogicTests is where "a high-completion history earns a
-// harder batch" is proved directly against the pure function. Nothing here
-// re-tests that. What is tested here is everything this service owns: that
-// the job appends rows at all, that the history it reads is built correctly
-// from the stored rows, and that it stops when it should.
-//
-// The sweep is driven through RunOnceAsync rather than by waiting for 3am. It is
-// the same code path the schedule takes — the timer is the only thing skipped —
-// which is what makes the behaviour testable at all.
-//
-// One consequence of the shared container: a sweep is global, so it also picks
-// up plans left behind by the other tests in this collection. Every assertion
-// below is therefore about a named plan's own rows rather than about how many
-// plans the sweep touched, which would depend on what ran before it.
 [Collection(nameof(PostgresCollection))]
 public class TaskAdaptationTests(PostgresFixture fixture)
 {
-    // ---- The job appends tasks ----------------------------------------------
-
-    // The spec's backend requirement, stated as plainly as it can be.
     [Fact]
     public async Task The_scheduled_job_appends_tasks_to_an_active_plan()
     {
@@ -43,14 +23,9 @@ public class TaskAdaptationTests(PostgresFixture fixture)
 
         var tasks = await TasksAsync(plan.PlanId);
 
-        // A fresh low-risk, problem-mode plan grows by TASK-013's configured
-        // batch size for that level — which exact templates land is
-        // TaskAdaptationLogicTests' job, proved against the pure function.
         Assert.Equal(plan.Tasks.Count + TaskAdaptationLogic.TasksPerAdaptation[RiskLevels.Low], tasks.Count);
     }
 
-    // Appended rows are ordinary task rows: their own id, not complete, and
-    // carrying what they came from so the next adaptation can read them back.
     [Fact]
     public async Task Appended_tasks_are_rows_like_any_other()
     {
@@ -77,9 +52,6 @@ public class TaskAdaptationTests(PostgresFixture fixture)
         });
     }
 
-    // A batch extends the plan rather than piling onto days that already have
-    // something on them — otherwise a nightly job would turn today into a wall
-    // of homework, which is what spreading tasks out exists to avoid.
     [Fact]
     public async Task Appended_tasks_are_dated_after_the_plans_last_task()
     {
@@ -112,25 +84,12 @@ public class TaskAdaptationTests(PostgresFixture fixture)
         Assert.NotNull((await PlanRowAsync(plan.PlanId)).LastAdaptedAt);
     }
 
-    // ---- What the batch is chosen from ---------------------------------------
-    //
-    // What TaskAdaptationLogic does with a given level, mode and history is
-    // TaskAdaptationLogicTests' job, proved directly against the pure
-    // function. What belongs here is that TaskAdaptationService reads the
-    // right level, mode and history out of the database in the first place.
-
-    // Driven through the on-demand trigger: appended tasks must come from the
-    // candidate pool for the plan owner's own mode and risk level, never from
-    // another one's.
     [Fact]
     public async Task The_users_level_and_mode_shape_which_tasks_get_appended()
     {
         using var factory = CreateFactory();
         var client = await SignedInAsync(factory, UserModes.Parent);
 
-        // Answered at every question's worst option, so the real
-        // ScoringService genuinely reads this assessment as high, and that is
-        // what ends up stored on the row adaptation reads.
         var plan = await WorstPlanAsync(client);
 
         await AdaptAsync(client);
@@ -152,9 +111,6 @@ public class TaskAdaptationTests(PostgresFixture fixture)
         Assert.All(appended, task => Assert.Contains(task.TemplateId!, allowed));
     }
 
-    // The history is the whole input. A completion the service failed to read
-    // is a task adaptation treats as missed, which is precisely the reading
-    // that makes the next batch easier when it should not be.
     [Fact]
     public async Task Completed_tasks_are_read_into_the_history_as_completed()
     {
@@ -162,7 +118,6 @@ public class TaskAdaptationTests(PostgresFixture fixture)
         var client = await SignedInAsync(factory);
         var plan = await PlanAsync(client);
 
-        // Only day 0 has arrived, so it is the only task in the history.
         var today = plan.Tasks.Single(task => task.DueDate == Today());
 
         await CompleteAsync(client, today.TaskId);
@@ -171,16 +126,11 @@ public class TaskAdaptationTests(PostgresFixture fixture)
 
         var record = Assert.Single(history);
 
-        // The real PlanGeneratorService's first task for a low-risk, problem-
-        // mode plan with no dimension standing out — see PlanGeneratorServiceTests
-        // for why this is deterministically what ranks first.
         Assert.True(record.Completed);
         Assert.Equal("talk-to-one-person", record.TemplateId);
         Assert.Equal("connection", record.Tag);
     }
 
-    // A plan's unstarted days are not misses. Counting them would report
-    // someone who is merely early as someone who is failing.
     [Fact]
     public async Task Tasks_whose_day_has_not_arrived_are_left_out_of_the_history()
     {
@@ -190,16 +140,11 @@ public class TaskAdaptationTests(PostgresFixture fixture)
 
         var history = await HistoryForAsync(factory, plan.PlanId);
 
-        // Several tasks in the plan, spread one per day starting today —
-        // only today's has arrived, so only it is history.
         Assert.True(plan.Tasks.Count > 1);
         Assert.Single(history);
         Assert.False(history[0].Completed);
     }
 
-    // Oldest first, because that is the only notion of time TaskAdaptationLogic
-    // has: it reads "most recent" off the end of the list rather than from a
-    // date.
     [Fact]
     public async Task The_history_arrives_oldest_first()
     {
@@ -207,8 +152,6 @@ public class TaskAdaptationTests(PostgresFixture fixture)
         var client = await SignedInAsync(factory);
         var plan = await PlanAsync(client);
 
-        // Backdate the plan's tasks so all of them count as history, in a
-        // known order, without waiting days for it.
         await BackdateAsync(plan.PlanId);
 
         var expected = (await TasksAsync(plan.PlanId))
@@ -222,9 +165,6 @@ public class TaskAdaptationTests(PostgresFixture fixture)
         Assert.Equal(expected, history.Select(record => record.TemplateId));
     }
 
-    // A second questionnaire supersedes a plan but does not reset the person:
-    // a fortnight of missed tasks is still the truest thing known about what
-    // they can take on this week.
     [Fact]
     public async Task History_spans_the_users_earlier_plans_too()
     {
@@ -242,8 +182,6 @@ public class TaskAdaptationTests(PostgresFixture fixture)
         Assert.Equal(first.Tasks.Count + second.Tasks.Count, history.Count);
     }
 
-    // ---- When the job leaves a plan alone -----------------------------------
-
     [Fact]
     public async Task A_plan_is_not_adapted_twice_in_one_night()
     {
@@ -258,7 +196,6 @@ public class TaskAdaptationTests(PostgresFixture fixture)
 
         Assert.True(afterFirst > plan.Tasks.Count, "the first sweep appended nothing");
 
-        // A retried deployment, or the job coming round again an hour later.
         await SweepAsync(factory);
 
         Assert.Equal(afterFirst, (await TasksAsync(plan.PlanId)).Count);
@@ -283,8 +220,6 @@ public class TaskAdaptationTests(PostgresFixture fixture)
         Assert.True((await TasksAsync(plan.PlanId)).Count > afterFirst);
     }
 
-    // The ceiling that keeps a plan from outrunning its owner. Without it a
-    // nightly job adds days faster than they pass.
     [Fact]
     public async Task A_plan_already_dated_past_the_horizon_is_left_alone()
     {
@@ -319,22 +254,14 @@ public class TaskAdaptationTests(PostgresFixture fixture)
 
         await SweepAsync(factory);
 
-        // Its tasks are a record of what someone was asked to do; nothing is
-        // added to a list they have moved on from.
         Assert.Equal(first.Tasks.Count, (await TasksAsync(first.PlanId)).Count);
     }
 
-    // ---- When adaptation cannot run ------------------------------------------
-
-    // One plan's problem is not the rest of the night's.
     [Fact]
     public async Task A_plan_that_cannot_be_adapted_does_not_cost_everyone_else_theirs()
     {
         using var factory = CreateFactory();
 
-        // A plan whose owner has no mode. Adapting it would mean guessing who
-        // the tasks are for, which is how a parent gets handed tasks meant for
-        // their child — so it is skipped, and the sweep carries on.
         var stalled = await PlanAsync(await SignedInAsync(factory));
         await ClearModeAsync(stalled.PlanId);
 
@@ -346,8 +273,6 @@ public class TaskAdaptationTests(PostgresFixture fixture)
         Assert.True((await TasksAsync(adaptable.PlanId)).Count > adaptable.Tasks.Count);
     }
 
-    // An assessment that never scored has no level, and adapting toward a level
-    // nobody measured would be a guess dressed as advice.
     [Fact]
     public async Task A_plan_from_an_unscored_assessment_is_left_alone()
     {
@@ -370,8 +295,6 @@ public class TaskAdaptationTests(PostgresFixture fixture)
         Assert.Null((await PlanRowAsync(plan.PlanId)).LastAdaptedAt);
     }
 
-    // ---- The on-demand trigger ----------------------------------------------
-
     [Fact]
     public async Task The_trigger_grows_the_plan_now_and_returns_the_whole_thing()
     {
@@ -384,13 +307,11 @@ public class TaskAdaptationTests(PostgresFixture fixture)
         Assert.Equal(plan.PlanId, adapted.PlanId);
         Assert.Equal(plan.Tasks.Count + 2, adapted.Tasks.Count);
 
-        // Still ordered by the day they are for, so the list opens with today.
         Assert.Equal(
             adapted.Tasks.Select(task => task.DueDate).Order(),
             adapted.Tasks.Select(task => task.DueDate));
     }
 
-    // Someone who asked for this is not the nightly sweep coming round twice.
     [Fact]
     public async Task The_trigger_is_not_held_back_by_the_nightly_interval()
     {
@@ -444,8 +365,6 @@ public class TaskAdaptationTests(PostgresFixture fixture)
         Assert.True((await TasksAsync(strangersPlan.PlanId)).Count > strangersPlan.Tasks.Count);
     }
 
-    // ---- Helpers ------------------------------------------------------------
-
     private const string Title = "Първата крачка: седмица с малки промени";
 
     private static FakeAiService Plan() =>
@@ -455,11 +374,6 @@ public class TaskAdaptationTests(PostgresFixture fixture)
             ("Раздвижи се 20 минути", 1),
             ("Запиши три реда в дневника", 2));
 
-    // One handler for the routes still reached over HTTP during a plan's
-    // life. Scoring and plan generation are kept only as legacy chaining
-    // points — see FakeAiService's header comment — and adaptation is
-    // computed in-process by TaskAdaptationLogic, so nothing in a plan's
-    // life reaches this handler for it any more.
     private static FakeAiService Chain(FakeAiService? scoring = null) =>
         (scoring ?? FakeAiService.Scoring(45, RiskLevels.Moderate))
             .ThenPlanning(Plan());
@@ -467,10 +381,6 @@ public class TaskAdaptationTests(PostgresFixture fixture)
     private WardlineApiFactory CreateFactory(HttpMessageHandler? ai = null) =>
         new(connectionString: fixture.ConnectionString, aiHandler: ai ?? Chain());
 
-    // The history TaskAdaptationService would read for a plan's owner right
-    // now — resolved from a fresh DI scope, the same way the sweep resolves
-    // TaskAdaptationService for itself, so a test can assert on the query's
-    // own output rather than inferring it from what got appended.
     private async Task<List<TaskCompletionRecord>> HistoryForAsync(WardlineApiFactory factory, string planId)
     {
         var userId = (await PlanRowAsync(planId)).UserId;
@@ -481,11 +391,8 @@ public class TaskAdaptationTests(PostgresFixture fixture)
         return await adaptation.HistoryForAsync(userId, Today(), CancellationToken.None);
     }
 
-    // One sweep, through the same method the schedule calls.
     private static async Task<int> SweepAsync(WardlineApiFactory factory)
     {
-        // CreateClient first: the host is built lazily, and the job is resolved
-        // from the running application rather than a separate container.
         factory.CreateClient();
 
         return await factory.Services
@@ -511,7 +418,6 @@ public class TaskAdaptationTests(PostgresFixture fixture)
         return await context.ActionPlans.SingleAsync(plan => plan.Id == Guid.Parse(planId));
     }
 
-    // Leaves the plan's owner with no mode chosen.
     private async Task ClearModeAsync(string planId)
     {
         await using var context = fixture.CreateContext();
@@ -534,8 +440,6 @@ public class TaskAdaptationTests(PostgresFixture fixture)
         await context.SaveChangesAsync();
     }
 
-    // Moves a plan's tasks into the past so they all count as history, keeping
-    // their order. Faster and steadier than waiting three days for it.
     private async Task BackdateAsync(string planId)
     {
         await using var context = fixture.CreateContext();
@@ -599,8 +503,6 @@ public class TaskAdaptationTests(PostgresFixture fixture)
         return (await generated.Content.ReadFromJsonAsync<ActionPlanResponse>())!;
     }
 
-    // Every question answered at its highest (most concerning) option, so the
-    // real ScoringService reads this assessment as high, deterministically.
     private static async Task<ActionPlanResponse> WorstPlanAsync(HttpClient client)
     {
         var questions = await client.GetFromJsonAsync<RiskAssessmentQuestionsResponse>(

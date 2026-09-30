@@ -37,7 +37,6 @@ public class ErrorShapeTests
     {
         using var factory = new WardlineApiFactory();
 
-        // Name is missing and Amount is outside the allowed range.
         var payload = new StringContent(
             """{"amount": 99}""",
             Encoding.UTF8,

@@ -7,11 +7,6 @@ using WardlineAI.Api.Configuration;
 
 namespace WardlineAI.Api.Authentication;
 
-// Issues the bearer tokens returned by /session.
-//
-// The claim set is deliberately minimal: the user's GUID, a token id, and the
-// standard timing claims. Adding anything derived from user content here would
-// leak it, because a JWT payload is only signed, not encrypted.
 public sealed class SessionTokenService(IOptions<JwtOptions> options, TimeProvider timeProvider)
 {
     private readonly JwtOptions _options = options.Value;

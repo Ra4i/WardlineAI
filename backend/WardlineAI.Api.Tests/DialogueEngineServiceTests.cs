@@ -3,12 +3,6 @@ using WardlineAI.Api.Services.Chat;
 
 namespace WardlineAI.Api.Tests;
 
-// The rule-based dialogue engine that replaced LlmChatService: no model, no
-// network call, just a curated reply bank (see ResponseBankRepository) and a
-// tracker that keeps it from repeating itself (see ResponseVariantTracker).
-// Resolved straight out of a bare WardlineApiFactory — the same pattern
-// AiServiceClientTests uses — since these are singletons with no DbContext
-// or other per-request state behind them; nothing here touches a database.
 public class DialogueEngineServiceTests
 {
     [Fact]
@@ -20,9 +14,6 @@ public class DialogueEngineServiceTests
         Assert.NotSame(banks.ForMode(UserMode.Parent), banks.ForMode(UserMode.Problem));
     }
 
-    // TASK-020 only ever added a parent persona — friend mode and an unset
-    // mode both fall back to the psychologist bank, the same fallback
-    // ChatSystemPrompts' retired LLM system prompt used to document.
     [Fact]
     public void Friend_mode_and_an_unset_mode_reuse_the_psychologist_bank()
     {
@@ -48,11 +39,6 @@ public class DialogueEngineServiceTests
             Assert.True(bank.TryGetValue(tag, out var variants) && variants.Count > 0, $"missing variants for '{tag}'"));
     }
 
-    // ---- Persona (TASK-018/020) --------------------------------------------
-
-    // Every parent.json variant deliberately names the child or the parent's
-    // own role — see that file's own header comment — so this is a genuine
-    // content check, not a coincidence of whichever variant got picked.
     [Theory]
     [InlineData(EmotionTags.Neutral)]
     [InlineData(EmotionTags.Sad)]
@@ -94,11 +80,6 @@ public class DialogueEngineServiceTests
         }
     }
 
-    // ---- No immediate repeat -----------------------------------------------
-
-    // The verification case: across many turns with the same detected
-    // emotion in the same conversation, no variant is ever selected twice in
-    // a row.
     [Fact]
     public void The_same_variant_is_never_selected_twice_in_a_row()
     {
@@ -117,8 +98,6 @@ public class DialogueEngineServiceTests
         }
     }
 
-    // A different conversation's history has no bearing on this one — the
-    // tracker is keyed per conversation, not globally.
     [Fact]
     public void Different_conversations_have_independent_no_repeat_tracking()
     {
@@ -128,19 +107,10 @@ public class DialogueEngineServiceTests
         var first = engine.SelectReply(UserMode.Problem, EmotionTags.Hopeful, Guid.NewGuid());
         var second = engine.SelectReply(UserMode.Problem, EmotionTags.Hopeful, Guid.NewGuid());
 
-        // Both draws are independent and unconstrained — this only proves
-        // neither conversation throws or otherwise misbehaves when a fresh
-        // conversation id is used; it is not itself an assertion that they
-        // differ.
         Assert.False(string.IsNullOrWhiteSpace(first));
         Assert.False(string.IsNullOrWhiteSpace(second));
     }
 
-    // ---- Fallback -----------------------------------------------------------
-
-    // Defensive: no known input reaches this once ResponseBankRepository has
-    // validated every bank at startup, but a tag the bank has no entry for
-    // must still resolve to something rather than throw.
     [Fact]
     public void An_unrecognised_tag_falls_back_to_the_neutral_bank()
     {

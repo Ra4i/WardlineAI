@@ -1,16 +1,6 @@
 
 namespace WardlineAI.Maui.Pages.Diary;
 
-// The recovery diary: how the day felt, how strong the urge was, whether they
-// used, what set it off, and what helped.
-//
-// The page is deliberately thin. What a draft is, when it may be sent, what a
-// failure means and what survives a crash all live in DiaryDraft and
-// DiaryDraftSync, where a test can reach them without a device — this file
-// renders those decisions and collects taps.
-//
-// Every change to the form is written to local storage as it happens, so the
-// answer to "the app was killed mid-entry" is that nothing was in memory only.
 public sealed class DiaryPage : ContentPage
 {
     private readonly DiaryService _diary;
@@ -18,14 +8,10 @@ public sealed class DiaryPage : ContentPage
     private readonly DiaryDraftSync _sync;
     private readonly TimeProvider _clock;
 
-    // What the AI service noticed in the last few weeks. The panel decides what
-    // is said in each state; this file only draws it.
     private readonly DiaryInsightsPanel _panel = new();
 
     private DiaryDraft _draft = new();
 
-    // The entry being corrected, when the user opened one of today's from the
-    // history rather than starting a new one. Null while writing a new entry.
     private DiaryEntry? _editing;
 
     private readonly HorizontalStackLayout _moodButtons = new() { Spacing = 8 };
@@ -60,9 +46,6 @@ public sealed class DiaryPage : ContentPage
 
     private bool _busy;
 
-    // Set while the form is being filled in from a draft. Assigning a Slider's
-    // Value raises the same event a drag does, and without this the restore
-    // would mark an untouched scale as answered.
     private bool _binding;
 
     public DiaryPage(
@@ -103,8 +86,6 @@ public sealed class DiaryPage : ContentPage
         {
             Content = new VerticalStackLayout
             {
-                // Clears the floating SOS button, which sits over the bottom
-                // right of every screen.
                 Padding = new Thickness(16, 16, 16, 112),
                 Spacing = 20,
                 Children =
@@ -123,11 +104,6 @@ public sealed class DiaryPage : ContentPage
                     _save,
                     _status,
 
-                    // Between the form and the history: someone opens this
-                    // screen to write, so what they came for stays at the top,
-                    // and what the app has noticed sits where they will meet it
-                    // on the way down rather than instead of the thing they came
-                    // to do.
                     new Label { Text = DiaryLabels.Insights, FontSize = 18, FontAttributes = FontAttributes.Bold },
                     _insightCards,
 
@@ -142,8 +118,6 @@ public sealed class DiaryPage : ContentPage
     {
         base.OnAppearing();
 
-        // Anything finished but unsent goes first, so a queue that built up
-        // offline clears the moment the screen is opened with signal.
         var result = await _sync.SyncAsync();
 
         _draft = await _sync.CurrentDraftAsync();
@@ -167,15 +141,6 @@ public sealed class DiaryPage : ContentPage
         await LoadInsightsAsync();
     }
 
-    // ---- Insights -----------------------------------------------------------
-
-    // Read, never computed here and never waited on.
-    //
-    // The API answers with whatever reading it has stored and refreshes in the
-    // background, so this is one small request against a screen the user is
-    // already looking at. An entry saved a moment ago may not be reflected yet;
-    // that is the trade that keeps saving instant, and it costs a person nothing
-    // they can see.
     private async Task LoadInsightsAsync()
     {
         _panel.Loading();
@@ -187,10 +152,6 @@ public sealed class DiaryPage : ContentPage
         }
         catch (Exception)
         {
-            // Its own error state with its own retry. A failure here must not
-            // touch the form or the history — someone whose insights will not
-            // load can still write today's entry, which is what the screen is
-            // for.
             _panel.Failed();
         }
 
@@ -229,9 +190,6 @@ public sealed class DiaryPage : ContentPage
         }
     }
 
-    // A statement and the thing to try about it, always together. The strategy
-    // is not decoration: an observation about someone's own worst days, handed
-    // over with nothing to do about it, is a burden rather than an insight.
     private static Border InsightCard(DiaryInsight insight) =>
         new()
         {
@@ -250,12 +208,8 @@ public sealed class DiaryPage : ContentPage
             },
         };
 
-    // ---- Answering ----------------------------------------------------------
-
     private void BuildMoodButtons()
     {
-        // Buttons rather than a slider, because a five-point scale has no
-        // default worth offering: every value here is one the person chose.
         for (var value = DiaryScales.MoodMin; value <= DiaryScales.MoodMax; value++)
         {
             var mood = value;
@@ -298,9 +252,6 @@ public sealed class DiaryPage : ContentPage
 
     private async void AddTag(List<string> tags, Entry input, Action render)
     {
-        // Leaves the box alone when the tag was not added — a duplicate, a full
-        // list, or something too long. Clearing it would swallow what they
-        // typed without saying why.
         if (!DiaryDraft.TryAddTag(tags, input.Text))
         {
             return;
@@ -320,15 +271,7 @@ public sealed class DiaryPage : ContentPage
         await PersistAsync();
     }
 
-    // Every change goes to disk as it happens, and every handler above awaits
-    // this rather than firing it and moving on — a change that only started a
-    // save and never waited for it could still be mid-write when the app is
-    // killed, which is how an earlier field ended up surviving a kill while a
-    // later one silently did not. This is the whole of "killing the app
-    // mid-entry recovers the draft".
     private Task PersistAsync() => _sync.SaveDraftAsync(_draft, _clock.GetUtcNow());
-
-    // ---- Saving -------------------------------------------------------------
 
     private async Task SaveAsync()
     {
@@ -368,9 +311,6 @@ public sealed class DiaryPage : ContentPage
 
         if (result.Sent > 0)
         {
-            // Stored. A fresh draft, so the next entry is not a continuation of
-            // this one — multiple entries a day are allowed, and a second
-            // craving is its own event.
             _draft = new DiaryDraft();
 
             BindDraft();
@@ -379,8 +319,6 @@ public sealed class DiaryPage : ContentPage
             return;
         }
 
-        // Not sent, and not lost either: it is on disk, queued, and the next
-        // open of this screen tries again.
         ShowStatus(result.NeedsAttention > 0 ? DiaryLabels.NeedsAttention : DiaryLabels.QueuedOffline);
     }
 
@@ -408,22 +346,13 @@ public sealed class DiaryPage : ContentPage
         }
         catch (DiaryUnreachableException)
         {
-            // Nothing reached the server, so the offline wording is the truth.
-            // Listed first and narrowly, because it is the only failure allowed
-            // to produce it.
             ShowStatus(DiaryLabels.QueuedOffline);
         }
         catch (Exception)
         {
-            // The day closed, a value is out of range, the token was refused,
-            // something broke on the server. All of them are real errors the
-            // person has to see — an edit is not something to retry silently
-            // against a day that has moved on, and none of them mean "offline".
             ShowStatus(DiaryLabels.NeedsAttention);
         }
     }
-
-    // ---- History ------------------------------------------------------------
 
     private async Task LoadHistoryAsync()
     {
@@ -489,9 +418,6 @@ public sealed class DiaryPage : ContentPage
             body.Add(Muted(entry.Note));
         }
 
-        // Only today's entry offers an edit, because only today's will be
-        // accepted — the API says which, and the button follows it rather than
-        // working the day out again.
         if (entry.IsEditable)
         {
             var edit = new Button { Text = DiaryLabels.Update, HorizontalOptions = LayoutOptions.Start };
@@ -511,11 +437,6 @@ public sealed class DiaryPage : ContentPage
         };
     }
 
-    // Loads an existing entry into the form for a same-day correction.
-    //
-    // The draft is not persisted as a new entry: an edit targets a row that
-    // already exists, so queuing it as a fresh draft would store the day twice
-    // if the connection dropped.
     private void BeginEdit(DiaryEntry entry)
     {
         _editing = entry;
@@ -534,8 +455,6 @@ public sealed class DiaryPage : ContentPage
         BindDraft();
         ShowStatus(null);
     }
-
-    // ---- Rendering ----------------------------------------------------------
 
     private void BindDraft()
     {
@@ -567,9 +486,6 @@ public sealed class DiaryPage : ContentPage
         {
             if (_moodButtons[index] is Button button)
             {
-                // Chosen reads as chosen; the rest recede. Opacity rather than a
-                // colour, because the app has no palette to pick a highlight
-                // from yet.
                 button.Opacity = _draft.Mood == index + DiaryScales.MoodMin ? 1 : 0.45;
             }
         }
@@ -618,8 +534,6 @@ public sealed class DiaryPage : ContentPage
         _status.Text = message;
         _status.IsVisible = message is not null;
     }
-
-    // ---- Layout helpers -----------------------------------------------------
 
     private static VerticalStackLayout Section(string title, Label? value, params IView[] content)
     {
@@ -674,12 +588,6 @@ public sealed class DiaryPage : ContentPage
         var add = new Button { Text = DiaryLabels.AddTag, HorizontalOptions = LayoutOptions.Start };
         add.Clicked += (_, _) => AddTag(tags(), input, render);
 
-        // Stacked rather than side-by-side: a Grid with the button in the Auto
-        // column pins it flush against the screen's right edge, which is
-        // exactly where the floating SOS button sits on every page, leaving
-        // the two fighting for the same touch target. Putting the button on
-        // its own row below the entry, left-aligned, keeps it clear of the
-        // SOS button regardless of screen width.
         var entryRow = new VerticalStackLayout { Spacing = 8, Children = { input, add } };
 
         return Section(
@@ -690,7 +598,6 @@ public sealed class DiaryPage : ContentPage
             entryRow);
     }
 
-    // Horizontal scroll, so a long row of tags never squeezes the form.
     private static ScrollView Scroller(IView content) =>
         new()
         {

@@ -8,7 +8,6 @@ public class Badge
     public string? Description { get; set; }
     public string? IconUrl { get; set; }
 
-    // JSONB.
     public string? Conditions { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }

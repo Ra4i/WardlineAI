@@ -5,10 +5,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace WardlineAI.Api.Tests;
 
-// The sweep is driven through RunOnceAsync rather than by waiting for the
-// timer — the same arrangement TaskAdaptationTests uses for the nightly job.
-// SafeModeOptions.Enabled is false in appsettings.Test.json, so nothing here
-// races a real background loop.
 [Collection(nameof(PostgresCollection))]
 public class SafeModeInactivityJobTests(PostgresFixture fixture)
 {
@@ -30,8 +26,6 @@ public class SafeModeInactivityJobTests(PostgresFixture fixture)
         Assert.Equal(1, alerted);
         Assert.Equal([userId], alerts.InactivityAlerts);
 
-        // A second sweep before anything changes must not alert again — the
-        // whole point of LastAlertSentAt.
         var secondSweep = await SweepAsync(factory);
 
         Assert.Equal(0, secondSweep);
@@ -75,8 +69,6 @@ public class SafeModeInactivityJobTests(PostgresFixture fixture)
         Assert.Empty(alerts.InactivityAlerts);
     }
 
-    // Activity resuming after an alert clears the "already alerted" flag, so a
-    // second breach of the same session is not silently swallowed forever.
     [Fact]
     public async Task Resumed_activity_after_an_alert_allows_a_later_breach_to_alert_again()
     {
@@ -93,10 +85,8 @@ public class SafeModeInactivityJobTests(PostgresFixture fixture)
 
         Assert.Single(alerts.InactivityAlerts);
 
-        // Activity resumes...
         await client.PostAsJsonAsync("/safe-mode/location", new { latitude = 1.0, longitude = 1.0 });
 
-        // ...then goes quiet again.
         await BackdateLastActivityAsync(userId, TimeSpan.FromMinutes(10));
         var secondAlerted = await SweepAsync(factory);
 
@@ -104,24 +94,9 @@ public class SafeModeInactivityJobTests(PostgresFixture fixture)
         Assert.Equal(2, alerts.InactivityAlerts.Count);
     }
 
-    // ---- Real delivery, not just the seam being called -----------------------
-    //
-    // The tests above drive the sweep with a SpyAlertService, which is the
-    // right tool for proving SafeModeInactivityService's own gating logic
-    // (exactly once, never while inactive, resets on resumed activity) in
-    // isolation. These two use the real, DI-registered IAlertService —
-    // SafeModeAlertService — to prove a breach actually reaches the same
-    // tracked SMS/email path SOS notifications use, rather than the log-only
-    // dead end this replaced.
-
     [Fact]
     public async Task A_breach_produces_a_tracked_delivery_attempt_rather_than_silence()
     {
-        // No alertService/smsSender override: the real SafeModeAlertService
-        // and the real LoggingSmsSender/LoggingEmailSender, exactly as
-        // production has them wired until a provider is chosen — see those
-        // classes for why they honestly report failure rather than
-        // pretending to send.
         using var factory = new WardlineApiFactory(connectionString: fixture.ConnectionString);
 
         var client = await SignedInAsync(factory);
@@ -136,11 +111,6 @@ public class SafeModeInactivityJobTests(PostgresFixture fixture)
 
         var sosEvent = await SosEventForBreachAsync(userId);
 
-        // A real, honestly-tracked attempt — not the silent log line the
-        // stub left behind. LoggingSmsSender/LoggingEmailSender both report
-        // failure, so the aggregate status is Failed rather than Sent, but
-        // Failed is the truth about an attempt that happened, not an absence
-        // of one.
         Assert.Equal(SosEventSources.SafeModeInactivity, sosEvent.Details);
         Assert.Equal(SosNotificationStatuses.Failed, sosEvent.NotificationStatus);
         Assert.True(sosEvent.NotificationAttempts > 0);
@@ -167,14 +137,6 @@ public class SafeModeInactivityJobTests(PostgresFixture fixture)
         Assert.Equal(1, sms.Attempts);
     }
 
-    // No trusted contact at all: the same NotApplicable rule
-    // SosEventsController applies to a manual SOS press applies here too —
-    // nothing to notify is not a delivery failure.
-    // Safe Mode activation itself requires at least one trusted contact (see
-    // SafeModeEndpointTests.Activating_requires_at_least_one_trusted_contact),
-    // so this case cannot arise through the HTTP endpoints — it is exercised
-    // by calling SafeModeAlertService directly, the same way a breach found
-    // by the real sweep would.
     [Fact]
     public async Task A_breach_with_no_trusted_contact_is_not_applicable_rather_than_failed()
     {
@@ -194,8 +156,6 @@ public class SafeModeInactivityJobTests(PostgresFixture fixture)
         Assert.Equal(SosNotificationStatuses.NotApplicable, sosEvent.NotificationStatus);
         Assert.Equal(0, sosEvent.NotificationAttempts);
     }
-
-    // ---- Helpers ------------------------------------------------------------
 
     private async Task<SosEvent> SosEventForBreachAsync(Guid userId)
     {

@@ -1,8 +1,5 @@
 namespace WardlineAI.Maui.Services.Education;
 
-// The education screens' wording, in Bulgarian like the rest of the UI. Same
-// arrangement as DiaryLabels and SafetyLabels: one source, bound from the
-// page, asserted by a test.
 public static class EducationLabels
 {
     public const string LoadFailed = "Материалите не можаха да се заредят.";
@@ -10,9 +7,6 @@ public static class EducationLabels
     public const string Empty = "Засега няма материали за този режим.";
     public const string Uncategorised = "Друго";
 
-    // Shown instead of a crash when a body does not match the shape its own
-    // ContentType promises, or when the viewer is reached with nothing
-    // selected — see EducationSelection and EducationItemPage.
     public const string Unavailable = "Материалът не е наличен.";
 
     public const string OpenVideo = "Отвори видеото";

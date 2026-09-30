@@ -11,13 +11,8 @@ public class ActionPlan
     public string Title { get; set; } = null!;
     public string Status { get; set; } = null!;
 
-    // JSONB.
     public string? Structure { get; set; }
 
-    // When adaptation last appended tasks to this plan, or null if it never
-    // has. What keeps the nightly job from appending a second batch when it is
-    // run twice in a night — a retried deployment, or a manual trigger an hour
-    // after the schedule.
     public DateTimeOffset? LastAdaptedAt { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }

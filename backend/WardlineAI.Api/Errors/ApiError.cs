@@ -1,6 +1,5 @@
 namespace WardlineAI.Api.Errors;
 
-// Every error response body: {"error":{"code":"...","message":"..."}}.
 public sealed class ApiError : IEquatable<ApiError>
 {
     public ApiErrorBody Error { get; init; }

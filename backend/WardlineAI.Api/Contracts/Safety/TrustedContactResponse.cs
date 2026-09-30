@@ -1,7 +1,5 @@
 namespace WardlineAI.Api.Contracts.Safety;
 
-// Decrypted for the caller who owns the row. Name, phone and email never
-// appear anywhere else on the wire in plaintext — see TrustedContactsController.
 public sealed class TrustedContactResponse : IEquatable<TrustedContactResponse>
 {
     public string Id { get; init; }

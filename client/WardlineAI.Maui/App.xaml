@@ -11,29 +11,10 @@
             <Color x:Key="Sos">#C62828</Color>
             <Color x:Key="SafeModeBanner">#2E7D32</Color>
 
-            <!-- The SOS entry point.
-
-                 It lives in a ControlTemplate applied to every ContentPage by
-                 the implicit style below, rather than in each page or in a
-                 toolbar, and that is the only way the "reachable from EVERY
-                 screen, any mode, any depth" requirement actually holds: no
-                 page opts in, so no page — including ones added years from now
-                 — can forget. A ToolbarItem would have needed repeating per
-                 page and would vanish wherever the navigation bar is hidden.
-
-                 It navigates by pushing "sos" onto the current stack, so it
-                 never unwinds where the user was. -->
             <ControlTemplate x:Key="SosOverlayTemplate">
                 <Grid>
                     <ContentPresenter />
 
-                    <!-- Safe Mode's status indicator (TASK-023): "clearly
-                         visible whenever on" from any screen, the same
-                         reasoning that puts the SOS button here rather than
-                         on each page. Bound to the one shared instance in
-                         SafeModeIndicator rather than to this page's own
-                         BindingContext, which the ControlTemplate does not
-                         otherwise touch. -->
                     <Border BackgroundColor="{StaticResource SafeModeBanner}"
                             IsVisible="{Binding Source={x:Static safety:SafeModeIndicator.Instance}, Path=IsActive}"
                             HorizontalOptions="Fill"
@@ -63,11 +44,6 @@
                 </Grid>
             </ControlTemplate>
 
-            <!-- Implicit and ApplyToDerivedTypes: this reaches every page in
-                 the app without being named anywhere, which is the only way the
-                 "every screen" requirement can hold for screens not yet
-                 written. The single opt-out is SosPage, which clears its own
-                 ControlTemplate — a local value, which outranks a style setter. -->
             <Style TargetType="ContentPage" ApplyToDerivedTypes="True">
                 <Setter Property="ControlTemplate" Value="{StaticResource SosOverlayTemplate}" />
             </Style>

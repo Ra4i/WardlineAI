@@ -12,10 +12,6 @@ just to see what the seven tags are.
 from pathlib import Path
 from typing import Final
 
-# The seven tags every part of the classifier agrees on — the training
-# script's label mapping targets these, the saved artifact's ``labels`` entry
-# must match them exactly (see EmotionClassifier), and the endpoint can only
-# ever return one of these strings.
 EMOTION_TAGS: Final[tuple[str, ...]] = (
     "neutral",
     "sad",
@@ -26,18 +22,11 @@ EMOTION_TAGS: Final[tuple[str, ...]] = (
     "crisis-risk",
 )
 
-# The one tag false negatives on are worse than false positives on — see
-# apply_crisis_threshold below and the trade-off documented in
-# train_emotion_classifier.py.
 CRISIS_RISK_TAG: Final[str] = "crisis-risk"
 
-# Where the trained artifact lives by default. A single constant rather than
-# a literal repeated in the training script, the Settings default and the
-# inference module, so the three can never quietly point at different files.
 DEFAULT_MODEL_PATH: Final[Path] = (
     Path(__file__).resolve().parent.parent / "models" / "emotion_classifier.joblib"
 )
-
 
 def apply_crisis_threshold(
     class_probabilities: dict[str, float], crisis_threshold: float

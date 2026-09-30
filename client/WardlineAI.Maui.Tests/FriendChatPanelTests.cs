@@ -1,7 +1,5 @@
 namespace WardlineAI.Maui.Tests;
 
-// Friend-mode chat has no persona or flow of its own yet, and no owning
-// task to credit for one — see FriendChatPanel's own header.
 public class FriendChatPanelTests
 {
     [Fact]

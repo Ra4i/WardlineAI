@@ -6,20 +6,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace WardlineAI.Api.Tests;
 
-// TASK-016's backend half: the nightly rollup, and GET /progress.
-//
-// What a chart does with a snapshot is TASK-017's concern. What is tested here
-// is everything this backend owns: that a rerun for a day it already wrote
-// updates rather than duplicates, that a missing signal is a null column
-// rather than a skipped row or a fabricated zero, and that a range only ever
-// returns the caller's own days within it.
 [Collection(nameof(PostgresCollection))]
 public class ProgressRollupTests(PostgresFixture fixture)
 {
-    // ---- Idempotency ---------------------------------------------------------
-
-    // The spec's verification case, stated plainly: the rollup run twice for
-    // one day leaves exactly one row.
     [Fact]
     public async Task Rolling_up_the_same_day_twice_leaves_exactly_one_row()
     {
@@ -39,9 +28,6 @@ public class ProgressRollupTests(PostgresFixture fixture)
             .ToListAsync());
     }
 
-    // A rerun does not just avoid a duplicate — it reflects what changed since
-    // the first run, which is the whole point of an idempotent update rather
-    // than an idempotent no-op.
     [Fact]
     public async Task A_rerun_updates_the_existing_row_rather_than_ignoring_new_data()
     {
@@ -64,8 +50,6 @@ public class ProgressRollupTests(PostgresFixture fixture)
         Assert.Equal(1, secondPass.TasksCompleted);
         Assert.Equal(firstPass.Id, secondPass.Id);
     }
-
-    // ---- Missing signals are nulls, not skipped rows or fabricated zeros ----
 
     [Fact]
     public async Task A_day_with_only_a_diary_entry_has_null_task_figures()
@@ -106,9 +90,6 @@ public class ProgressRollupTests(PostgresFixture fixture)
         Assert.NotNull(snapshot.TasksTotal);
     }
 
-    // A user with neither a diary entry nor a task due that day gets no row at
-    // all — there is nothing this app expected of them that day to leave a
-    // gap in.
     [Fact]
     public async Task A_user_with_no_signal_that_day_gets_no_row()
     {
@@ -123,9 +104,6 @@ public class ProgressRollupTests(PostgresFixture fixture)
         Assert.False(await context.ProgressSnapshots.AnyAsync(row => row.UserId == userId));
     }
 
-    // usedToday is true the moment any entry that day used, regardless of what
-    // the rest of the day's entries say — a streak breaks on the event, not on
-    // the average.
     [Fact]
     public async Task Any_entry_reporting_use_marks_the_day_as_used()
     {
@@ -142,13 +120,10 @@ public class ProgressRollupTests(PostgresFixture fixture)
 
         Assert.True(snapshot.UsedToday);
 
-        // And still an honest average of the two entries' scales.
         Assert.Equal(3, snapshot.Mood);
         Assert.Equal(5, snapshot.Craving);
     }
 
-    // Task totals count every plan a user has had, not only the active one —
-    // a superseded plan's tasks were real homework on the day they were due.
     [Fact]
     public async Task Tasks_due_under_a_superseded_plan_still_count()
     {
@@ -158,8 +133,6 @@ public class ProgressRollupTests(PostgresFixture fixture)
 
         await PlanAsync(client);
 
-        // A second questionnaire supersedes the first plan but does not erase
-        // what was due today under it.
         await PlanAsync(client);
 
         await RollUpAsync(factory, Today());
@@ -168,8 +141,6 @@ public class ProgressRollupTests(PostgresFixture fixture)
 
         Assert.Equal(2, snapshot.TasksTotal);
     }
-
-    // ---- GET /progress ---------------------------------------------------------
 
     [Fact]
     public async Task Progress_requires_a_session()
@@ -203,8 +174,6 @@ public class ProgressRollupTests(PostgresFixture fixture)
         Assert.Equal(ProgressRanges.ThirtyDays, progress.Range);
     }
 
-    // The verification case: a 7-day window returns exactly the snapshots that
-    // fall inside the last seven days, none from outside it.
     [Fact]
     public async Task A_seven_day_range_returns_the_correct_day_count()
     {
@@ -212,12 +181,9 @@ public class ProgressRollupTests(PostgresFixture fixture)
         var client = await SignedInAsync(factory);
         var userId = await UserIdAsync(client);
 
-        // Inside the window: today and six days ago (the window is inclusive of
-        // today, so this is exactly seven days).
         await WriteSnapshotAsync(userId, Today());
         await WriteSnapshotAsync(userId, Today().AddDays(-6));
 
-        // Outside it.
         await WriteSnapshotAsync(userId, Today().AddDays(-7));
         await WriteSnapshotAsync(userId, Today().AddDays(-30));
 
@@ -261,8 +227,6 @@ public class ProgressRollupTests(PostgresFixture fixture)
             progress.Snapshots.Select(snapshot => snapshot.Date));
     }
 
-    // A day with no snapshot row is simply absent — not sent back as a row of
-    // nulls padded in to fill the window.
     [Fact]
     public async Task Days_with_no_snapshot_are_absent_rather_than_padded()
     {
@@ -292,11 +256,6 @@ public class ProgressRollupTests(PostgresFixture fixture)
         Assert.Empty(progress.Snapshots);
     }
 
-    // ---- Helpers ---------------------------------------------------------------
-
-    // Plan generation calls /score-risk and then /generate-plan even when
-    // nothing in a test cares what either answers — a fake stands in for both
-    // so PlanAsync succeeds without reaching the real AI service.
     private WardlineApiFactory CreateFactory() =>
         new(connectionString: fixture.ConnectionString, aiHandler: Chain());
 
@@ -327,8 +286,6 @@ public class ProgressRollupTests(PostgresFixture fixture)
             .SingleAsync(row => row.UserId == userId && row.SnapshotDate == day);
     }
 
-    // Writes a row directly, bypassing the rollup — what the range filter is
-    // tested against should not depend on the aggregation being correct too.
     private async Task WriteSnapshotAsync(Guid userId, DateOnly day)
     {
         await using var context = fixture.CreateContext();

@@ -1,21 +1,5 @@
 namespace WardlineAI.Maui.Pages.Safety;
 
-// The most safety-critical screen in the app. Two rules shape it entirely:
-//
-//   It must render even with nothing else set up — no trusted contact, no
-//   Safe Mode, no network. Crisis resources are painted synchronously from
-//   the bundled fallback the moment this page is constructed, before any
-//   request has even started — see CrisisResourcesService.
-//
-//   Notification-trigger failure must never touch that display. Logging the
-//   trigger (POST /sos-events) and refreshing the crisis-resource list from
-//   the server both happen fire-and-forget in OnAppearing, fully independent
-//   of each other and of what is already on screen.
-//
-// No confirmation dialog and no extra navigation: reaching this page — by the
-// floating SOS button every screen carries — is the one tap TASK-024 asks
-// for, and this page shows something useful before its own OnAppearing has
-// even run.
 public sealed class SosPage : ContentPage
 {
     private readonly CrisisResourcesService _crisisResources;
@@ -30,9 +14,6 @@ public sealed class SosPage : ContentPage
         Title = ScreenLabels.Sos;
         Shell.SetNavBarIsVisible(this, true);
 
-        // This screen is the SOS button's own destination — drawing another
-        // one over it, via the shared ControlTemplate every other page gets,
-        // would help nobody. See App.xaml's SosOverlayTemplate.
         ControlTemplate = null;
 
         Content = new ScrollView
@@ -45,8 +26,6 @@ public sealed class SosPage : ContentPage
             },
         };
 
-        // Synchronous, at construction: the first frame this page ever draws
-        // already has crisis resources on it.
         Render(CrisisResourcesService.BundledFallback);
     }
 
@@ -54,17 +33,12 @@ public sealed class SosPage : ContentPage
     {
         base.OnAppearing();
 
-        // Neither awaited nor allowed to affect the other: a failed refresh
-        // leaves the bundled list on screen, and a failed log is simply a log
-        // that did not happen — see the class comment.
         _ = RefreshCrisisResourcesAsync();
         _ = LogTriggerAsync();
     }
 
     private async Task RefreshCrisisResourcesAsync()
     {
-        // CrisisResourcesService itself never throws and never returns
-        // empty — see its own comment — so there is nothing to catch here.
         Render(await _crisisResources.GetAsync());
     }
 
@@ -140,9 +114,6 @@ public sealed class SosPage : ContentPage
         };
     }
 
-    // The quick-dial itself. A phone that cannot place calls (a tablet, a
-    // simulator) has nothing to hand this to — caught rather than crashing
-    // the one screen that must never go down.
     private static async Task CallAsync(string phoneNumber)
     {
         try
@@ -151,8 +122,6 @@ public sealed class SosPage : ContentPage
         }
         catch (Exception)
         {
-            // Nothing useful to show on the one screen that must stay up no
-            // matter what — the number is still on screen to dial by hand.
         }
     }
 }

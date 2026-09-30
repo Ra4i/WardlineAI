@@ -2,25 +2,11 @@ using WardlineAI.Api.Services.ActionPlan;
 
 namespace WardlineAI.Api.Tests;
 
-// Daily adaptation as a pure function, tested against TaskAdaptationLogic
-// directly — no HTTP, no database, no scheduler.
-//
-// Ported from the Python AI service's former tests/test_adaptation.py
-// (TASK-013), which covered this exact method before it moved in-process.
-// The spec's completion check is that simulated high- and low-completion
-// histories produce visibly different next-task sets, so that is asserted
-// directly: not that particular titles come back, but that the two batches
-// differ and that they differ in the right direction.
 public class TaskAdaptationLogicTests
 {
     private static readonly IReadOnlyList<UserMode> Modes = [UserMode.Problem, UserMode.Parent, UserMode.Friend];
     private static readonly IReadOnlyList<string> Levels = RiskLevels.Scored;
 
-    // ---------------------------------------------------------------------
-    // Building histories
-    // ---------------------------------------------------------------------
-
-    // The templates the library would offer for this mode and level.
     private static List<TaskAdaptationLogic.TaskTemplate> Candidates(string level, UserMode mode)
     {
         var modeWire = UserModes.ToWire(mode);
@@ -33,14 +19,6 @@ public class TaskAdaptationLogicTests
         ];
     }
 
-    // A history of the library's own tasks, one per outcome, oldest first.
-    //
-    // Real tasks rather than invented ids, because what a person completed is
-    // what the effort reference is read from. Drawn from the gentle half of
-    // the pool, for two reasons: the library still has material the user has
-    // not seen — a history covering every template exhausts it, which is the
-    // "nothing new to generate" case and has its own tests below — and there
-    // is still something harder to advance to.
     private static List<TaskCompletionRecord> History(string level, UserMode mode, IReadOnlyList<bool> outcomes)
     {
         var pool = Candidates(level, mode);
@@ -55,13 +33,9 @@ public class TaskAdaptationLogicTests
         ];
     }
 
-    // Someone who does what the plan asks.
     private static List<TaskCompletionRecord> KeepingUp(string level, UserMode mode, int days = 8) =>
         History(level, mode, [.. Enumerable.Repeat(true, days)]);
 
-    // Someone who manages the first task and then very little. One completion
-    // rather than none on purpose: it gives the method a category that
-    // worked, which is what a reinforcing batch is supposed to return to.
     private static List<TaskCompletionRecord> FallingBehind(string level, UserMode mode, int days = 8) =>
         History(level, mode, [true, .. Enumerable.Repeat(false, days - 1)]);
 
@@ -70,10 +44,6 @@ public class TaskAdaptationLogicTests
 
     private static double MeanEffort(Adaptation adaptation) =>
         adaptation.Tasks.Average(task => task.Effort);
-
-    // ---------------------------------------------------------------------
-    // The completion check: high and low histories diverge
-    // ---------------------------------------------------------------------
 
     [Theory]
     [MemberData(nameof(LevelAndModeCases))]
@@ -85,7 +55,6 @@ public class TaskAdaptationLogicTests
         Assert.NotEqual(IdsOf(strong), IdsOf(weak));
     }
 
-    // The direction of change, which is the whole feature.
     [Theory]
     [MemberData(nameof(LevelAndModeCases))]
     public void Keeping_up_earns_a_harder_batch_than_falling_behind(string level, UserMode mode)
@@ -120,13 +89,6 @@ public class TaskAdaptationLogicTests
         Assert.Equal(1.0 / 8, weak.CompletionRate!.Value, precision: 10);
     }
 
-    // ---------------------------------------------------------------------
-    // Falling behind is never answered with more
-    // ---------------------------------------------------------------------
-
-    // The invariant the module exists to keep: a plan that escalates on
-    // someone who is already missing tasks is how it becomes one more thing
-    // they are failing at.
     [Theory]
     [MemberData(nameof(LevelAndModeCases))]
     public void Falling_behind_never_aims_above_what_was_managed(string level, UserMode mode)
@@ -136,9 +98,6 @@ public class TaskAdaptationLogicTests
         Assert.True(weak.TargetEffort <= weak.ManagedEffort);
     }
 
-    // The same invariant as reached rather than aimed at. Stated as "the
-    // gentlest available" rather than "never above what they managed"
-    // because a batch can be larger than the pool's gentle end.
     [Theory]
     [MemberData(nameof(LevelAndModeCases))]
     public void Falling_behind_gets_the_gentlest_tasks_the_library_holds(string level, UserMode mode)
@@ -175,11 +134,6 @@ public class TaskAdaptationLogicTests
         Assert.Equal(gentlest, weak.Tasks[0].Effort);
     }
 
-    // ---------------------------------------------------------------------
-    // Keeping up earns new material
-    // ---------------------------------------------------------------------
-
-    // Provided the library still has some, which the next test pins separately.
     [Theory]
     [MemberData(nameof(LevelAndModeCases))]
     public void Keeping_up_brings_tasks_the_user_has_not_had(string level, UserMode mode)
@@ -195,7 +149,6 @@ public class TaskAdaptationLogicTests
         Assert.Contains(strong.Tasks, task => !task.Repeated);
     }
 
-    // Varied, not just harder: four connection tasks do not earn a fifth.
     [Fact]
     public void Keeping_up_moves_off_a_category_just_used()
     {
@@ -206,7 +159,7 @@ public class TaskAdaptationLogicTests
             .Where(template => template.Tag == PlanGeneratorService.Tags.Connection)
             .ToList();
 
-        Assert.NotEmpty(connection); // the fixture assumes the library has connection tasks here
+        Assert.NotEmpty(connection);
 
         var done = connection
             .Select(template => new TaskCompletionRecord(true, template.Id, template.Tag))
@@ -217,19 +170,12 @@ public class TaskAdaptationLogicTests
         Assert.Contains(strong.Tasks, task => task.Tag != PlanGeneratorService.Tags.Connection);
     }
 
-    // ---------------------------------------------------------------------
-    // Nothing new to generate
-    // ---------------------------------------------------------------------
-
-    // The validation requirement: repetition, never an empty list.
     [Theory]
     [MemberData(nameof(LevelAndModeCases))]
     public void A_user_who_has_seen_everything_still_gets_a_batch(string level, UserMode mode)
     {
         var pool = Candidates(level, mode);
 
-        // Everything in the window seen and everything completed, so the
-        // advancing path is the one that runs out of material.
         var seenEverything = pool
             .Select(template => new TaskCompletionRecord(true, template.Id, template.Tag))
             .TakeLast(TaskAdaptationLogic.HistoryWindow)
@@ -241,8 +187,6 @@ public class TaskAdaptationLogicTests
         Assert.Equal(TaskAdaptationLogic.TasksPerAdaptation[level], adaptation.Tasks.Count);
     }
 
-    // The named fallback, on a mode and level whose library is small enough
-    // to exhaust.
     [Fact]
     public void Running_out_of_new_tasks_repeats_the_last_successful_category()
     {
@@ -251,7 +195,6 @@ public class TaskAdaptationLogicTests
 
         var pool = Candidates(level, mode);
 
-        // the fixture assumes the whole pool fits the window
         Assert.True(pool.Count <= TaskAdaptationLogic.HistoryWindow);
 
         var done = pool
@@ -264,11 +207,9 @@ public class TaskAdaptationLogicTests
         Assert.NotEmpty(adaptation.Tasks);
         Assert.All(adaptation.Tasks, task => Assert.True(task.Repeated));
 
-        // The category of the last thing they completed, come round again.
         Assert.Equal(pool[^1].Tag, adaptation.Tasks[0].Tag);
     }
 
-    // No successful category to repeat is not a reason to return an empty batch.
     [Fact]
     public void Running_out_with_nothing_ever_completed_still_returns_tasks()
     {
@@ -287,11 +228,6 @@ public class TaskAdaptationLogicTests
         Assert.All(adaptation.Tasks, task => Assert.True(task.Effort <= adaptation.ManagedEffort));
     }
 
-    // ---------------------------------------------------------------------
-    // A history with nothing in it
-    // ---------------------------------------------------------------------
-
-    // All of someone's days still ahead of them is not a fortnight of failure.
     [Theory]
     [MemberData(nameof(LevelAndModeCases))]
     public void A_plan_with_no_history_yet_gets_new_material_not_repeats(string level, UserMode mode)
@@ -303,10 +239,6 @@ public class TaskAdaptationLogicTests
         Assert.NotEmpty(adaptation.Tasks);
         Assert.All(adaptation.Tasks, task => Assert.False(task.Repeated));
     }
-
-    // ---------------------------------------------------------------------
-    // What a batch looks like
-    // ---------------------------------------------------------------------
 
     [Theory]
     [MemberData(nameof(LevelAndModeCases))]
@@ -369,11 +301,6 @@ public class TaskAdaptationLogicTests
             () => TaskAdaptationLogic.Adapt([], RiskLevels.Low, UserMode.Problem, count: 0));
     }
 
-    // ---------------------------------------------------------------------
-    // What the history is read as
-    // ---------------------------------------------------------------------
-
-    // An old bad fortnight is not held against someone forever.
     [Fact]
     public void Only_the_recent_window_counts()
     {
@@ -388,13 +315,11 @@ public class TaskAdaptationLogicTests
         Assert.Equal(1.0, adaptation.CompletionRate);
         Assert.Equal(TaskAdaptationLogic.Directions.Advance, adaptation.Direction);
 
-        // And the reverse: recent failures are not offset by an old good run.
         var reversedRun = TaskAdaptationLogic.Adapt([.. recentSuccesses, .. oldFailures], level, mode);
 
         Assert.Equal(TaskAdaptationLogic.Directions.Reinforce, reversedRun.Direction);
     }
 
-    // A row predating this feature carries no template id. It is still evidence.
     [Fact]
     public void A_task_whose_template_is_unknown_still_counts_toward_the_rate()
     {
@@ -408,13 +333,9 @@ public class TaskAdaptationLogicTests
         Assert.Equal(1.0, adaptation.CompletionRate);
         Assert.Equal(TaskAdaptationLogic.Directions.Advance, adaptation.Direction);
 
-        // Nothing is known about what they managed, so the batch does not
-        // escalate off the baseline — a plan must not get harder on evidence
-        // it cannot read.
         Assert.Equal(TaskAdaptationLogic.BaselineEffort, adaptation.ManagedEffort);
     }
 
-    // Being handed a hard task is not the same as having done one.
     [Fact]
     public void A_task_that_was_given_but_not_done_does_not_raise_the_reference()
     {
@@ -430,10 +351,6 @@ public class TaskAdaptationLogicTests
             TaskAdaptationLogic.Adapt(given, level, mode).ManagedEffort);
     }
 
-    // ---------------------------------------------------------------------
-    // Determinism, and the guarantees the library itself has to keep
-    // ---------------------------------------------------------------------
-
     [Theory]
     [MemberData(nameof(LevelAndModeCases))]
     public void The_same_history_always_produces_the_same_batch(string level, UserMode mode)
@@ -445,7 +362,6 @@ public class TaskAdaptationLogicTests
             IdsOf(TaskAdaptationLogic.Adapt(given, level, mode)));
     }
 
-    // Without two difficulties to choose between, adaptation would be a no-op.
     [Theory]
     [MemberData(nameof(LevelAndModeCases))]
     public void Adaptation_has_somewhere_to_move_for_every_mode_and_level(string level, UserMode mode)
@@ -475,10 +391,6 @@ public class TaskAdaptationLogicTests
         Assert.Throws<TaskAdaptationException>(
             () => TaskAdaptationLogic.Adapt([], "catastrophic", UserMode.Problem));
     }
-
-    // ---------------------------------------------------------------------
-    // Theory data
-    // ---------------------------------------------------------------------
 
     public static IEnumerable<object[]> LevelAndModeCases() =>
         from level in Levels from mode in Modes select new object[] { level, mode };

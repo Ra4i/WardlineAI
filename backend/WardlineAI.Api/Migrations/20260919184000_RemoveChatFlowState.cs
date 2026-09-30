@@ -4,10 +4,8 @@
 
 namespace WardlineAI.Api.Migrations
 {
-    /// <inheritdoc />
     public partial class RemoveChatFlowState : Migration
     {
-        /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropColumn(
@@ -15,7 +13,6 @@ namespace WardlineAI.Api.Migrations
                 table: "conversations");
         }
 
-        /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.AddColumn<string>(

@@ -7,16 +7,11 @@ using WardlineAI.Api.Errors;
 
 namespace WardlineAI.Api.Controllers.Preferences;
 
-// Stores and exposes preference values. Acting on them — actually sending a
-// notification, actually defaulting to safe mode — belongs to the features that
-// own those behaviours.
 [ApiController]
 [Route("preferences")]
 [Authorize(AuthorizationPolicies.AnonymousSession)]
 public class PreferencesController(WardlineDbContext database, ICurrentUser currentUser) : ControllerBase
 {
-    // Always the complete set, never a partial one: a caller reading a
-    // preference should not have to know what the defaults are.
     [HttpGet]
     [ProducesResponseType<UserPreferences>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -40,7 +35,6 @@ public class PreferencesController(WardlineDbContext database, ICurrentUser curr
         var user = await LoadAsync(cancellationToken);
         var current = user.Preferences;
 
-        // Absent means "leave alone", not "reset to default".
         user.Preferences = current with
         {
             NotificationsEnabled = request.NotificationsEnabled ?? current.NotificationsEnabled,
@@ -59,8 +53,6 @@ public class PreferencesController(WardlineDbContext database, ICurrentUser curr
     {
         var userId = currentUser.RequireUserId();
 
-        // A token can outlive the row it names — a purged account, or a
-        // database restored from before the session was issued.
         return await database.Users.SingleOrDefaultAsync(user => user.Id == userId, cancellationToken)
             ?? throw new UnauthorizedException();
     }

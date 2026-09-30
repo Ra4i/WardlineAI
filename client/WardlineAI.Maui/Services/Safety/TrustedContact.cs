@@ -1,8 +1,5 @@
 namespace WardlineAI.Maui.Services.Safety;
 
-// Mirrors the API's decrypted TrustedContactResponse. The client never sees,
-// stores or logs the encrypted bytes — decryption happens once, server side,
-// on the way into this response.
 public sealed class TrustedContact : IEquatable<TrustedContact>
 {
     public string Id { get; init; }
@@ -58,10 +55,6 @@ public sealed class TrustedContact : IEquatable<TrustedContact>
     public static bool operator !=(TrustedContact? left, TrustedContact? right) => !(left == right);
 }
 
-// What the create and update calls send. The same shape serves both, exactly
-// as CreateTrustedContactRequest and UpdateTrustedContactRequest do on the
-// API: for an update, a null field means "leave alone", and an empty string
-// for Email is the one documented way to clear it.
 public sealed class TrustedContactInput : IEquatable<TrustedContactInput>
 {
     public string? Name { get; init; }

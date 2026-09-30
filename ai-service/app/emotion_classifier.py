@@ -15,14 +15,12 @@ import joblib
 
 from app.emotion_labels import DEFAULT_MODEL_PATH, EMOTION_TAGS, apply_crisis_threshold
 
-
 class EmotionClassifierError(RuntimeError):
     """The model artifact could not be loaded, or does not match this
     service's taxonomy. Raised out of EmotionClassifier.__init__, which
     app/main.py calls at startup rather than on the first request — an
     untrained or missing artifact must crash the process immediately, not
     serve guesses until someone notices."""
-
 
 @dataclass(frozen=True)
 class EmotionResult:
@@ -31,7 +29,6 @@ class EmotionResult:
 
     def as_dict(self) -> dict[str, object]:
         return {"tag": self.tag, "confidence": round(self.confidence, 4)}
-
 
 class EmotionClassifier:
     """Wraps one loaded artifact — a scikit-learn pipeline plus the tuned
@@ -53,11 +50,6 @@ class EmotionClassifier:
                 "directory before starting this service."
             ) from error
         except Exception as error:
-            # Any other load failure — a corrupt file, a pickle/version
-            # mismatch — must fail startup exactly as loudly as a missing
-            # file. Silently falling back to "no model" would mean serving
-            # untrained, meaningless predictions with no signal that
-            # anything is wrong.
             raise EmotionClassifierError(
                 f"The emotion classifier artifact at '{model_path}' could not be "
                 f"loaded: {error}"

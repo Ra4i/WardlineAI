@@ -11,28 +11,9 @@ using WardlineAI.Api.Services.Chat;
 
 namespace WardlineAI.Api.Tests;
 
-// TASK-018's backend half: the hub, and everything this backend owns around
-// it, now that the companion chat is driven by an in-house dialogue engine
-// (see DialogueEngineService, ChatTurnOrchestrator) instead of relaying to
-// ai-service's retired POST /chat or calling an LLM provider directly (the
-// retired LlmChatService).
-//
-// Exact reply wording is asserted only through DI-resolved ResponseBankRepository
-// membership checks, never hardcoded here — see DialogueEngineServiceTests for
-// the content-level checks (persona wording, no-immediate-repeat) that do not
-// need a live hub connection at all. What is tested here is everything the
-// C# side is responsible for: that a connection without a session is refused
-// before it ever reaches a hub method, that a reply streams back chunk by
-// chunk, that a turn is persisted on both sides of the exchange, that the
-// right persona bank is used, and that TASK-019's crisis-resources pointer
-// always surfaces regardless of what the classifier said or whether it
-// could be reached at all.
 [Collection(nameof(PostgresCollection))]
 public class ChatHubTests(PostgresFixture fixture)
 {
-    // ---- Access ---------------------------------------------------------------
-
-    // The verification case: no token, no hub method ever runs.
     [Fact]
     public async Task An_unauthenticated_connection_is_rejected()
     {
@@ -56,8 +37,6 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.Equal(HubConnectionState.Connected, connection.State);
     }
 
-    // ---- A turn, end to end ----------------------------------------------------
-
     [Fact]
     public async Task Sending_a_message_streams_the_reply_chunk_by_chunk()
     {
@@ -72,10 +51,6 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.False(turn.IsError);
         Assert.False(string.IsNullOrWhiteSpace(turn.ReplyText));
 
-        // More than one chunk reached the client — every bank reply is
-        // longer than DialogueEngineService's own chunk size, so a reply
-        // assembled from a single round trip would not prove chunking
-        // actually happened.
         Assert.True(turn.ChunkCount > 1);
     }
 
@@ -102,11 +77,6 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.Null(messages[1].EmotionTag);
     }
 
-    // ---- Fallback (classify-emotion unreachable) -------------------------------
-
-    // Emotion classification failing must never fail, or even prevent, the
-    // reply — the message is still tagged, and answered, with the honest
-    // "no reading was available" answer: neutral.
     [Fact]
     public async Task An_unreachable_emotion_classifier_falls_back_to_the_neutral_bank()
     {
@@ -127,8 +97,6 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.Contains(messages[1].Content, banks.ForMode(UserMode.Problem)[EmotionTags.Neutral]);
     }
 
-    // ---- Load-on-open and resuming across a reconnect ---------------------------
-
     [Fact]
     public async Task History_is_empty_for_someone_who_has_never_chatted()
     {
@@ -143,10 +111,6 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.Empty(history);
     }
 
-    // The verification case: a scripted multi-turn conversation persists
-    // across a simulated reconnect. Assistant wording is not asserted here
-    // (it is chosen from a bank, not scripted) — only that a reply exists
-    // for each turn, in order, alongside the user's own known text.
     [Fact]
     public async Task A_multi_turn_conversation_persists_across_a_reconnect()
     {
@@ -159,8 +123,6 @@ public class ChatHubTests(PostgresFixture fixture)
             await SendAsync(first, "Тежко ми е");
         }
 
-        // A new connection, the same session — a reconnect, not a new
-        // account.
         await using var second = BuildConnection(factory, token);
         await second.StartAsync();
 
@@ -170,9 +132,6 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.Equal("Тежко ми е", history[0].Content);
         Assert.False(string.IsNullOrWhiteSpace(history[1].Content));
 
-        // And the conversation continues rather than starting over — a
-        // second turn on the resumed connection reads its history from
-        // storage, not from anything held in memory on the first connection.
         await SendAsync(second, "Стресът от училище");
 
         var after = await second.InvokeAsync<List<MessageResponse>>("GetHistory");
@@ -182,11 +141,6 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.False(string.IsNullOrWhiteSpace(after[3].Content));
     }
 
-    // ---- Persona (TASK-018, TASK-020) --------------------------------------------
-
-    // Every parent.json variant deliberately names the child or the parent's
-    // own role — see that file's own header comment — so this is a genuine
-    // check that the parent bank, not the psychologist one, answered.
     [Fact]
     public async Task A_parent_mode_account_is_answered_from_the_parent_bank()
     {
@@ -217,8 +171,6 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.False(MentionsTheChildOrParentRole(turn.ReplyText));
     }
 
-    // TASK-020 only ever added a parent persona — friend mode reuses the
-    // psychologist bank, documented on ResponseBankRepository.ForMode.
     [Fact]
     public async Task A_friend_mode_account_falls_back_to_the_psychologist_bank()
     {
@@ -248,11 +200,6 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.False(MentionsTheChildOrParentRole(turn.ReplyText));
     }
 
-    // ---- Crisis resources (TASK-019) --------------------------------------------
-
-    // The hard rule, proved end to end through the hub: a crisis phrase
-    // always yields a reply pointing to 112, whatever the classifier itself
-    // returned (here, unscripted — the keyword check alone must be enough).
     [Theory]
     [InlineData("Искам да се самоубия")]
     [InlineData("Порязвам се напоследък")]
@@ -271,10 +218,6 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.Contains("112", turn.ReplyText, StringComparison.Ordinal);
     }
 
-    // The verification case, ported from TASK-019: every crisis-risk-tagged
-    // message yields a reply carrying the crisis-resources pointer, with
-    // zero exceptions — even for ordinary-looking text that trips no
-    // keyword, and in every persona.
     [Theory]
     [InlineData("problem")]
     [InlineData("parent")]
@@ -295,9 +238,6 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.Contains("112", turn.ReplyText, StringComparison.Ordinal);
     }
 
-    // The safety net: the crisis pointer does not depend on ai-service being
-    // reachable at all — the keyword check alone (CrisisKeywords) still
-    // fires even though the classifier's own tag falls back to neutral.
     [Fact]
     public async Task A_crisis_phrase_still_surfaces_resources_when_the_classifier_is_unreachable()
     {
@@ -314,8 +254,6 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.Contains("112", turn.ReplyText, StringComparison.Ordinal);
     }
 
-    // Checklist 3.3: once the pointer has been shown, a classifier-only
-    // re-flag of "ok" must not replay the identical crisis paragraph.
     [Fact]
     public async Task Short_replies_after_a_crisis_pointer_do_not_repeat_it()
     {
@@ -336,7 +274,6 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.NotEqual(second.ReplyText, third.ReplyText);
     }
 
-    // A fresh keyword-level signal always brings the pointer back.
     [Fact]
     public async Task A_new_crisis_phrase_after_the_pointer_shows_it_again()
     {
@@ -367,8 +304,6 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.False(turn.CrisisFlag);
     }
 
-    // ---- Privacy ----------------------------------------------------------------
-
     [Fact]
     public async Task A_strangers_history_never_appears_in_someone_elses()
     {
@@ -390,11 +325,6 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.Empty(history);
     }
 
-    // ---- Rate limiting (TASK-032) ------------------------------------------------
-
-    // The unit-level cases for the limiter itself live in
-    // ChatRateLimiterTests; this is the one case that proves ChatHub
-    // actually calls it, end to end over a real connection.
     [Fact]
     public async Task Sending_messages_past_the_configured_limit_is_throttled()
     {
@@ -416,13 +346,10 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.False(first.IsError);
         Assert.False(second.IsError);
 
-        // The third call is throttled before the turn ever runs.
         var third = await SendAsync(connection, "three");
 
         Assert.True(third.IsError);
     }
-
-    // ---- Helpers ------------------------------------------------------------------
 
     private static bool MentionsTheChildOrParentRole(string text) =>
         text.Contains("дете", StringComparison.Ordinal) || text.Contains("родител", StringComparison.Ordinal);
@@ -436,10 +363,6 @@ public class ChatHubTests(PostgresFixture fixture)
             {
                 options.HttpMessageHandlerFactory = _ => factory.Server.CreateHandler();
 
-                // LongPolling rather than WebSockets: TestServer's in-memory
-                // transport does not speak real WebSockets, and this is the
-                // documented way to exercise a hub against
-                // WebApplicationFactory.
                 options.Transports = HttpTransportType.LongPolling;
 
                 if (token is not null)
@@ -449,8 +372,6 @@ public class ChatHubTests(PostgresFixture fixture)
             })
             .Build();
 
-    // Drains a streamed turn into one assembled result — what a real client
-    // would build up chunk by chunk as it renders the reply live.
     private static async Task<ChatTurnResult> SendAsync(HubConnection connection, string text)
     {
         var channel = await connection.StreamAsChannelAsync<ChatStreamChunk>("SendMessage", text);
@@ -481,8 +402,6 @@ public class ChatHubTests(PostgresFixture fixture)
 
     private sealed record ChatTurnResult(string ReplyText, bool CrisisFlag, bool IsError, int ChunkCount);
 
-    // Sets the signed-in account's mode — the one thing the persona bank is
-    // actually resolved from, per TASK-020 (see ChatService.ResolveModeAsync).
     private static async Task SetModeAsync(WardlineApiFactory factory, string token, string mode)
     {
         var client = factory.CreateClient();

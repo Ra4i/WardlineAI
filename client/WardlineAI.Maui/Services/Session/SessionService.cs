@@ -1,11 +1,5 @@
 namespace WardlineAI.Maui.Services.Session;
 
-// Owns the anonymous session: creates one on first launch, reuses the stored
-// one on every launch after that, and replaces it when the API stops accepting
-// it.
-//
-// The token is never written to a log or to Preferences — only to the platform
-// keystore, through ISessionStore.
 public sealed class SessionService(SessionClient client, ISessionStore store)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -13,9 +7,6 @@ public sealed class SessionService(SessionClient client, ISessionStore store)
 
     public string? UserId => _session?.UserId;
 
-    // Called once at launch. Reuses the stored token if the API still accepts
-    // it, taking the reissued token that GET /session hands back so a session
-    // that is used never expires.
     public async Task<StoredSession> InitializeAsync(CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken);
@@ -32,8 +23,6 @@ public sealed class SessionService(SessionClient client, ISessionStore store)
                     return await AdoptAsync(refreshed);
                 }
 
-                // The stored token was rejected: it expired, or the API's
-                // signing key changed. Either way it is dead, so drop it.
                 store.Clear();
             }
 
@@ -45,8 +34,6 @@ public sealed class SessionService(SessionClient client, ISessionStore store)
         }
     }
 
-    // The token to put on outgoing requests, creating a session if the app has
-    // never had one.
     public async Task<string> GetTokenAsync(CancellationToken cancellationToken = default)
     {
         if (_session is { } cached)
@@ -67,14 +54,11 @@ public sealed class SessionService(SessionClient client, ISessionStore store)
         }
     }
 
-    // Called when the API rejects the current token mid-session. Returns a
-    // freshly created one.
     public async Task<string> ReplaceAsync(string rejectedToken, CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            // Another request may have replaced it while this one waited.
             if (_session is { } current && current.Token != rejectedToken)
             {
                 return current.Token;

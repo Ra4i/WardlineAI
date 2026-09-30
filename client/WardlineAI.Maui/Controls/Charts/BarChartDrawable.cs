@@ -1,11 +1,5 @@
 namespace WardlineAI.Maui.Controls.Charts;
 
-// Draws one bar per point, scaled against a shared maximum — used for the
-// task-completion rate (max 1.0) and, once populated, sleep and activity.
-//
-// A day with nothing to plot is not in the list at all rather than a
-// zero-height bar — see ProgressCalculations.CompletionRatePoints — so every
-// bar this draws is a real reading, never a fabricated absence of one.
 public sealed class BarChartDrawable(IReadOnlyList<(DateOnly Date, double Value)> points, double max) : IDrawable
 {
     private const float Spacing = 4f;

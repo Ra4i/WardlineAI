@@ -5,21 +5,12 @@ using WardlineAI.Api.Services.RiskPrediction;
 
 namespace WardlineAI.Api.Controllers.RiskPrediction;
 
-// What the trained risk predictor last forecast from the caller's diary,
-// chat and task history.
-//
-// Reads a stored row and nothing else — unlike DiaryInsightsController, this
-// does not even ask for a background refresh: TASK-021 has no on-demand path
-// at all, only the nightly sweep, so a forecast is only ever as fresh as the
-// last time that ran. A reading that is missing or stale answers with what is
-// stored now, which for a new account is an honest "not enough data yet".
 [ApiController]
 [Route("risk-predictions")]
 [Authorize(AuthorizationPolicies.AnonymousSession)]
 public class RiskPredictionsController(RiskPredictionService predictions, ICurrentUser currentUser)
     : ControllerBase
 {
-    // Always 200, never 404 — the same reasoning as DiaryInsightsController.
     [HttpGet]
     [ProducesResponseType<RiskPredictionsResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -41,9 +32,6 @@ public class RiskPredictionsController(RiskPredictionService predictions, ICurre
                 strategy: null,
                 daysProvided: 0,
 
-                // Zero rather than a guess at the AI service's threshold —
-                // nobody has been forecast for yet, and this backend does not
-                // own that number.
                 minimumDays: 0,
                 generatedAt: null)
             : new RiskPredictionsResponse(

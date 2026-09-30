@@ -4,10 +4,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace WardlineAI.Api.Migrations
 {
-    /// <inheritdoc />
     public partial class AnonymousUsers : Migration
     {
-        /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.AlterColumn<string>(
@@ -31,11 +29,6 @@ namespace WardlineAI.Api.Migrations
                 oldMaxLength: 320);
         }
 
-        /// <inheritdoc />
-        // Reverting fills both columns with an empty string. That is fine on an
-        // empty database, but on one with more than one anonymous user it will
-        // fail on the unique index over email — as it should, since there is no
-        // identity to restore.
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.AlterColumn<string>(

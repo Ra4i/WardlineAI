@@ -18,17 +18,12 @@
             Text="Starting an anonymous session…"
             HorizontalTextAlignment="Center" />
 
-        <!-- Shows the anonymous id the API sees, so a relaunch can be checked
-             by eye: the same id means the stored token was reused. -->
         <Label
             x:Name="UserIdLabel"
             FontSize="12"
             FontFamily="Monospace"
             HorizontalTextAlignment="Center" />
 
-        <!-- Hidden until a start attempt fails — lets a launch that failed
-             offline recover once connectivity returns, without forcing a
-             force-stop + relaunch to try again. -->
         <Button
             x:Name="RetryButton"
             Text="Опитай отново"

@@ -8,15 +8,6 @@ using WardlineAI.Api.Errors;
 
 namespace WardlineAI.Api.Controllers.Progress;
 
-// Serves the rollups ProgressRollupService writes overnight — TASK-017's
-// charts, and the dashboard summary TASK-009 stubbed, read this and nothing
-// else.
-//
-// Nothing here aggregates on the fly. A request for ninety days of someone's
-// diary and task history, recomputed on every page load, is the kind of query
-// that is cheap in a demo and expensive at three years of daily use; the
-// nightly job already did the work once, and this endpoint's whole job is to
-// hand back what it wrote.
 [ApiController]
 [Route("progress")]
 [Authorize(AuthorizationPolicies.AnonymousSession)]

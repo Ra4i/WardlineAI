@@ -1,10 +1,5 @@
 namespace WardlineAI.Maui.Pages.Safety;
 
-// Shown before a person's first trusted contact can ever be saved — see
-// TrustedContactsFlow.RouteBeforeAdding, which is what sends someone here.
-// Plain language, stating exactly what adding a contact enables and nothing
-// more: notified on SOS, and able to see a location only while Safe Mode is
-// on — never a general "share your data" consent.
 public sealed class TrustedContactConsentPage : ContentPage
 {
     public TrustedContactConsentPage(IConsentStore consent)

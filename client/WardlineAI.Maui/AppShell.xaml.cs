@@ -35,10 +35,6 @@ public partial class AppShell : Shell
         ParentEducationContent.Content = parentEducation;
         FriendEducationContent.Content = friendEducation;
 
-        // Both halves of the route catalog, checked before the first frame:
-        // every detail route has a page, and every route the catalog says the
-        // shell declares is really in the XAML above. A mismatch is a dead
-        // button or a crash-on-navigate later, so it is worth failing here.
         RouteRegistrar.RegisterAll();
         RouteRegistrar.EnsureShellDeclares(this);
     }

@@ -1,12 +1,5 @@
 namespace WardlineAI.Maui.Pages.Safety;
 
-// Add, edit and remove the people who back Safe Mode and SOS. Built in code
-// rather than XAML, the same reasoning ActionPlanPage uses: the list is
-// rebuilt per load, so bindings would be more machinery than the screen
-// contains.
-//
-// Nothing here decides what a trusted contact is notified of or shown — that
-// is TASK-023 and TASK-024/025's — this screen only keeps the list correct.
 public sealed class TrustedContactsPage : ContentPage
 {
     private readonly TrustedContactsService _contacts;
@@ -43,9 +36,6 @@ public sealed class TrustedContactsPage : ContentPage
         ShowLoading();
     }
 
-    // Reloaded on every appearance so a contact added or removed elsewhere —
-    // including the consent screen sending someone back here — is reflected
-    // without a restart.
     protected override async void OnAppearing()
     {
         base.OnAppearing();
@@ -77,8 +67,6 @@ public sealed class TrustedContactsPage : ContentPage
         }
     }
 
-    // The rule TASK-022 asks for: consent is shown before the first contact
-    // can be saved, and only once. See TrustedContactsFlow.
     private async Task AddAsync()
     {
         var consentRoute = TrustedContactsFlow.RouteBeforeAdding(_consent.HasConsented);
@@ -144,11 +132,6 @@ public sealed class TrustedContactsPage : ContentPage
         }
     }
 
-    // Name and phone are required, so a cancelled prompt on either abandons
-    // the whole save rather than storing half a contact. Email and
-    // relationship follow the update contract exactly: cancelling one leaves
-    // it alone (null), confirming it blank clears it (""), typing something
-    // sets it — see TrustedContactInput.
     private async Task<TrustedContactInput?> PromptForContactAsync(TrustedContact? existing)
     {
         var name = await DisplayPromptAsync(
@@ -178,8 +161,6 @@ public sealed class TrustedContactsPage : ContentPage
         return new TrustedContactInput(
             name.Trim(), phoneNumber.Trim(), email?.Trim(), relationship?.Trim(), existing?.Priority);
     }
-
-    // ---- The states -----------------------------------------------------
 
     private void ShowLoading() =>
         Show(new ActivityIndicator { IsRunning = true, HorizontalOptions = LayoutOptions.Center });

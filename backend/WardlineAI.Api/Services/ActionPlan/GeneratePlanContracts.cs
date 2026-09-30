@@ -2,16 +2,6 @@ using System.Text.Json.Serialization;
 
 namespace WardlineAI.Api.Services.ActionPlan;
 
-// What PlanGeneratorService.Generate produces.
-//
-// This used to be the wire contract with the Python AI service's POST
-// /generate-plan; TASK-012's plan generation is now this backend's own
-// PlanGeneratorService, computed in-process. The JsonPropertyName attributes
-// stay because the shape is still what gets persisted — see
-// ActionPlansController.StoreAsync, which keeps this document whole on
-// action_plans.structure and also fans its tasks out into individual
-// action_plan_tasks rows: the rows are what TASK-013 tracks and adapts, the
-// document is the record of what was generated and why.
 public sealed class GeneratedPlan : IEquatable<GeneratedPlan>
 {
     [JsonPropertyName("title")] public string Title { get; init; }
@@ -58,7 +48,6 @@ public sealed class GeneratedPlanTask : IEquatable<GeneratedPlanTask>
     [JsonPropertyName("tag")] public string Tag { get; init; }
     [JsonPropertyName("dimension")] public string? Dimension { get; init; }
 
-    // Days from the start of the plan; 0 is today.
     [JsonPropertyName("dayOffset")] public int DayOffset { get; init; }
 
     public GeneratedPlanTask(string templateId, string title, string description, string tag, string? dimension, int dayOffset)

@@ -9,7 +9,6 @@ from app.risk_prediction import ChatSignal, DiarySignal, TaskSignal, predict_ris
 from app.risk_predictor import RiskPredictor
 from app.risk_predictor_labels import MAXIMUM_DIARY_DAYS
 
-
 class PredictRiskDiaryEntryRequest(BaseModel):
     """One diary entry's contribution to a risk forecast.
 
@@ -26,7 +25,6 @@ class PredictRiskDiaryEntryRequest(BaseModel):
     craving: int
     triggers: list[str] = Field(default_factory=list)
 
-
 class PredictRiskChatSignalRequest(BaseModel):
     """One chat turn's emotion tag, as TASK-019 attaches it to a stored message."""
 
@@ -34,7 +32,6 @@ class PredictRiskChatSignalRequest(BaseModel):
 
     entry_date: date = Field(alias="entryDate")
     emotion_tag: str = Field(alias="emotionTag")
-
 
 class PredictRiskTaskSignalRequest(BaseModel):
     """Whether one planned task was completed, on the day it was due."""
@@ -44,18 +41,12 @@ class PredictRiskTaskSignalRequest(BaseModel):
     entry_date: date = Field(alias="entryDate")
     completed: bool
 
-
 class PredictRiskRequest(BaseModel):
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
-    # All three default to empty: a bundle with none of one source is not a
-    # broken request, it is what a fresh account or a person who never opens
-    # chat looks like. predict_risk answers "not enough data" itself when the
-    # diary half in particular is too thin to forecast from.
     diary: list[PredictRiskDiaryEntryRequest] = Field(default_factory=list)
     chat: list[PredictRiskChatSignalRequest] = Field(default_factory=list)
     tasks: list[PredictRiskTaskSignalRequest] = Field(default_factory=list)
-
 
 class PredictRiskMlDiaryEntryRequest(BaseModel):
     """One diary entry's contribution to the trained risk predictor.
@@ -75,7 +66,6 @@ class PredictRiskMlDiaryEntryRequest(BaseModel):
     craving: int
     used_today: bool = Field(alias="usedToday")
 
-
 class PredictRiskMlChatSignalRequest(BaseModel):
     """One chat turn's emotion tag, as TASK-019 attaches it to a stored message."""
 
@@ -83,7 +73,6 @@ class PredictRiskMlChatSignalRequest(BaseModel):
 
     entry_date: date = Field(alias="entryDate")
     emotion_tag: str = Field(alias="emotionTag")
-
 
 class PredictRiskMlTaskSignalRequest(BaseModel):
     """Whether one planned task was completed, on the day it was due."""
@@ -93,18 +82,12 @@ class PredictRiskMlTaskSignalRequest(BaseModel):
     entry_date: date = Field(alias="entryDate")
     completed: bool
 
-
 class PredictRiskMlRequest(BaseModel):
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
-    # All three default to empty, the same reasoning as PredictRiskRequest:
-    # a bundle with none of one source is not a broken request. The trained
-    # predictor answers "not enough data" itself when the diary half in
-    # particular is too thin to score from.
     diary: list[PredictRiskMlDiaryEntryRequest] = Field(default_factory=list)
     chat: list[PredictRiskMlChatSignalRequest] = Field(default_factory=list)
     tasks: list[PredictRiskMlTaskSignalRequest] = Field(default_factory=list)
-
 
 class ClassifyEmotionRequest(BaseModel):
     """The one message POST /classify-emotion tags."""
@@ -113,7 +96,6 @@ class ClassifyEmotionRequest(BaseModel):
 
     message: str
 
-
 def create_app() -> FastAPI:
     settings = Settings.from_env()
     settings.validate()
@@ -121,32 +103,14 @@ def create_app() -> FastAPI:
     app = FastAPI(title="WardlineAI AI Service")
     app.state.settings = settings
 
-    # Loaded once, here, rather than on first request: an untrained or
-    # missing artifact must crash app startup immediately — see
-    # EmotionClassifier and training/train_emotion_classifier.py — not fail
-    # invisibly on whichever request happens to arrive first.
     app.state.emotion_classifier = EmotionClassifier(model_path=settings.emotion_model_path)
 
-    # Same reasoning as the emotion classifier just above: an untrained or
-    # missing artifact must crash app startup immediately — see RiskPredictor
-    # and training/train_risk_predictor.py — not fail invisibly on whichever
-    # request happens to arrive first.
     app.state.risk_predictor = RiskPredictor(model_path=settings.risk_model_path)
 
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    # Stateless, like every other endpoint here: three trailing signal windows
-    # arrive in the request and the forecasts go back in the response. Nothing
-    # is read from or written to a database, and this service has no idea
-    # whose diary, chat or plan it just looked at — the C# backend gathers the
-    # rows on a nightly schedule, never inline with a live chat turn or a
-    # diary save, and stores whatever comes back.
-    #
-    # No failure path worth a 422 here: a bundle too thin to forecast from is
-    # answered with "not enough data yet", which is a result rather than an
-    # error, and the client shows it as one.
     @app.post("/predict-risk")
     def predict_risk_endpoint(request: PredictRiskRequest) -> dict[str, object]:
         prediction = predict_risk(
@@ -170,22 +134,6 @@ def create_app() -> FastAPI:
 
         return prediction.as_dict()
 
-    # Pure ML inference, the same statelessness as /classify-emotion below:
-    # nothing is read from or written to a database, and no external model is
-    # ever called — the category comes from the artifact loaded once at
-    # startup. See app/risk_predictor.py and training/train_risk_predictor.py.
-    #
-    # A separate route from /predict-risk above rather than a replacement for
-    # it: that endpoint's rule-based correlation is still what the C# backend's
-    # scheduled job calls today, and this trained model is not wired into it
-    # yet — see training/train_risk_predictor.py's module docstring and
-    # ai-service/README.md's Model Limitations section for why that wiring is
-    # deliberately a separate, later step.
-    #
-    # No failure path worth a 422 here, for the same reason as /predict-risk:
-    # a bundle too thin to score from is answered with "not_enough_data",
-    # which is a result rather than an error, and the client shows it as one
-    # rather than a low-confidence guess dressed up as a fact.
     @app.post("/predict-risk-ml")
     def predict_risk_ml_endpoint(request: PredictRiskMlRequest) -> dict[str, object]:
         ordered_diary = sorted(request.diary, key=lambda entry: entry.entry_date)
@@ -203,10 +151,6 @@ def create_app() -> FastAPI:
 
         return assessment.as_dict()
 
-    # Pure ML inference, the same statelessness as every endpoint above:
-    # nothing is read from or written to a database, and no external model is
-    # ever called — the tag comes from the artifact loaded once at startup.
-    # See app/emotion_classifier.py and training/train_emotion_classifier.py.
     @app.post("/classify-emotion")
     def classify_emotion_endpoint(request: ClassifyEmotionRequest) -> dict[str, object]:
         if not request.message.strip():
@@ -220,6 +164,5 @@ def create_app() -> FastAPI:
         return result.as_dict()
 
     return app
-
 
 app = create_app()

@@ -2,13 +2,6 @@ namespace WardlineAI.Maui.Services.Safety;
 
 public sealed class DeviceGeolocationProvider : IGeolocationProvider
 {
-    // RULE (TASK-023): a denied permission must be handled gracefully, never
-    // crash the app. Permissions.CheckStatusAsync/RequestAsync do not only
-    // ever return Denied for "no" — a missing manifest entry, or a platform
-    // quirk on a given OEM build, surfaces as a thrown PermissionException
-    // instead, and an unhandled exception here takes down the whole app the
-    // instant someone taps the Safe Mode switch. Both paths mean the same
-    // thing to the caller: permission is not available right now.
     public async Task<bool> RequestPermissionAsync()
     {
         try
@@ -39,9 +32,6 @@ public sealed class DeviceGeolocationProvider : IGeolocationProvider
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested is false)
         {
-            // A denied permission, a disabled location service, or a sensor
-            // that timed out — all read the same way to a tick that will
-            // simply try again at the next interval.
             return null;
         }
     }

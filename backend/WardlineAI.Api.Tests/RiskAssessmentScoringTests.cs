@@ -5,25 +5,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace WardlineAI.Api.Tests;
 
-// Submit → score → persist, end to end through the real endpoint.
-//
-// What a given answer set scores is ScoringServiceTests.cs's job, against the
-// method directly. What is tested here is everything the controller is
-// responsible for around it: that a submission comes back scored in the same
-// request/response cycle, that the row is written with exactly that score and
-// level, and that the retry route kept for API compatibility just reads it
-// back rather than rescoring.
-//
-// There is no "AI service unreachable" scenario any more — scoring is a
-// synchronous, in-process call to ScoringService, not a network request — so
-// the fakes here exist only to prove that submission never reaches for one.
 [Collection(nameof(PostgresCollection))]
 public class RiskAssessmentScoringTests(PostgresFixture fixture)
 {
     private WardlineApiFactory CreateFactory(HttpMessageHandler? ai = null) =>
         new(connectionString: fixture.ConnectionString, aiHandler: ai);
-
-    // ---- The flow that works ------------------------------------------------
 
     [Fact]
     public async Task A_submission_comes_back_scored_in_the_same_request()
@@ -31,8 +17,6 @@ public class RiskAssessmentScoringTests(PostgresFixture fixture)
         using var factory = CreateFactory();
         var client = await SignedInAsync(factory);
 
-        // Every question answered at value 1 — the documented moderate case,
-        // the same as ScoringServiceTests.Answers_one_step_above_the_floor_read_moderate.
         var submitted = await SubmitAtAsync(client, 1);
 
         Assert.True(submitted.Scored);
@@ -40,8 +24,6 @@ public class RiskAssessmentScoringTests(PostgresFixture fixture)
         Assert.Equal(RiskLevels.Moderate, submitted.Level);
     }
 
-    // The task's completion check: one row, score and level populated, within
-    // one request/response cycle.
     [Fact]
     public async Task The_score_and_level_are_persisted_on_the_row()
     {
@@ -55,9 +37,6 @@ public class RiskAssessmentScoringTests(PostgresFixture fixture)
         Assert.Equal(submitted.Level, assessment.RiskLevel);
     }
 
-    // The three documented cases: best possible, one step above the floor,
-    // one step below the ceiling — mirrors ScoringServiceTests' own level
-    // tests, end to end through the endpoint rather than against the method.
     [Theory]
     [InlineData(0, RiskLevels.Low)]
     [InlineData(1, RiskLevels.Moderate)]
@@ -75,9 +54,6 @@ public class RiskAssessmentScoringTests(PostgresFixture fixture)
         Assert.Equal(expectedLevel, assessment.RiskLevel);
     }
 
-    // Scoring is local now — proves it rather than assuming it, so a
-    // regression that reintroduced a network call would fail loudly here
-    // instead of only showing up as latency.
     [Fact]
     public async Task Submitting_never_calls_the_ai_service()
     {
@@ -91,11 +67,6 @@ public class RiskAssessmentScoringTests(PostgresFixture fixture)
         Assert.Equal(0, ai.Calls);
     }
 
-    // ---- The retry route, kept for API compatibility -------------------------
-
-    // A stored score is a record of what the user was told. Re-scoring it
-    // would let a later change to the weights silently rewrite that — the
-    // route only ever reads back what Submit already computed.
     [Fact]
     public async Task The_retry_route_returns_what_was_already_stored()
     {
@@ -118,8 +89,6 @@ public class RiskAssessmentScoringTests(PostgresFixture fixture)
         var owner = await SignedInAsync(factory);
         var submitted = await SubmitAtAsync(owner, 1);
 
-        // A different anonymous session: whether that id exists is not
-        // something to confirm to someone who cannot read it.
         var stranger = await SignedInAsync(factory);
         var response = await stranger.PostAsync($"/risk-assessment/{submitted.AssessmentId}/score", null);
 
@@ -148,11 +117,6 @@ public class RiskAssessmentScoringTests(PostgresFixture fixture)
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    // ---- Helpers ------------------------------------------------------------
-
-    // Every active question answered at the same value — mirrors
-    // ScoringServiceTests.AnswersAt, through the wire rather than against the
-    // method directly.
     private static async Task<RiskAssessmentSubmittedResponse> SubmitAtAsync(HttpClient client, int value)
     {
         var questions = await client.GetFromJsonAsync<RiskAssessmentQuestionsResponse>(

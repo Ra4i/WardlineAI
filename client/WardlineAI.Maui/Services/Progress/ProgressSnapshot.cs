@@ -1,11 +1,5 @@
 namespace WardlineAI.Maui.Services.Progress;
 
-// Mirrors the API's progress contracts — see the backend's ProgressResponse.
-//
-// Every metric is nullable, and deliberately so: a day the nightly rollup had
-// no signal for is a day these are null, never a fabricated zero. A day with
-// no row at all is not represented here either — GET /progress only sends
-// back the days it actually rolled up, so a gap in the list IS the gap.
 public sealed class ProgressSnapshot : IEquatable<ProgressSnapshot>
 {
     public DateOnly Date { get; init; }

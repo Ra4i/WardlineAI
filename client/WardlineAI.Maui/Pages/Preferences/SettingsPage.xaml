@@ -7,20 +7,10 @@
              Shell.NavBarIsVisible="True"
              Title="{x:Static services:SettingsLabels.Title}">
 
-    <!-- Field order is the product requirement, top to bottom:
-         Mode, Language, Notifications, Safe Mode, App Lock.
-
-         Every label is bound with x:Static rather than typed inline, so the
-         Bulgarian wording has exactly one source and a test can assert it
-         without a device — the same arrangement ModeSelectionPage uses. -->
 
     <ScrollView>
         <VerticalStackLayout Padding="24" Spacing="20">
 
-            <!-- First, because it is the persona the rest of the app is drawn
-                 for, not a preference. Its items are filled in from ModeLabels
-                 in code-behind rather than typed here, so the spec wording
-                 still has exactly one source. -->
             <VerticalStackLayout Spacing="6">
                 <Label Text="{x:Static services:SettingsLabels.Mode}" />
                 <Picker x:Name="ModePicker" SelectedIndexChanged="OnModeChanged" />
@@ -52,17 +42,10 @@
                 <Switch x:Name="AppLockSwitch" Grid.Column="1" Toggled="OnAppLockToggled" />
             </Grid>
 
-            <!-- Not one of the five fields above, and deliberately placed
-                 after all of them: a link to its own screen (TASK-031)
-                 rather than a sixth field, so it cannot be mistaken for
-                 part of the ordering the spec pins. -->
             <Button x:Name="PrivacyButton"
                     Text="{x:Static services:SettingsLabels.Privacy}"
                     Clicked="OnPrivacyClicked" />
 
-            <!-- Read-only: the same two statements DisclaimerPage shows once
-                 on first launch (TASK-006a), repeated here so a returning
-                 user can find them again without a second acceptance. -->
             <VerticalStackLayout Spacing="8">
                 <Label Text="{x:Static services:SettingsLabels.About}"
                        FontAttributes="Bold" />
@@ -74,10 +57,6 @@
                        Opacity="0.9" />
             </VerticalStackLayout>
 
-            <!-- A failure says what did not happen and offers to do it again.
-                 The button is the difference between a retryable error and a
-                 dead label: without it the only way out of a failed save is to
-                 leave the screen and come back. -->
             <VerticalStackLayout x:Name="StatusPanel" IsVisible="False" Spacing="8">
                 <Label x:Name="StatusLabel" HorizontalTextAlignment="Center" />
                 <Button x:Name="RetryButton"

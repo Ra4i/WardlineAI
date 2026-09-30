@@ -4,18 +4,6 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace WardlineAI.Api.Tests;
 
-// TASK-032's audit line: every action on every real controller is either
-// explicitly authorized or explicitly anonymous — never merely unmarked,
-// which today happens to behave as open (SetDefaultPolicy only decides what
-// a bare [Authorize] means; it does not protect an action carrying neither
-// attribute at all). This is a regression guard, not a fix: at the time it
-// was written every controller already passed it — see the summary this
-// task's report gives for what the audit actually found.
-//
-// Scoped to typeof(Program).Assembly deliberately: test-only controllers
-// like ErrorTestController and ProtectedTestController live in this test
-// assembly instead, precisely so they can exercise error/auth shapes
-// without needing the same policy the shipped API requires everywhere.
 public class AuthorizationAuditTests
 {
     [Fact]
@@ -25,8 +13,6 @@ public class AuthorizationAuditTests
             .Where(type => typeof(ControllerBase).IsAssignableFrom(type) && !type.IsAbstract)
             .ToList();
 
-        // A guard against the guard: if this ever comes back empty, the
-        // audit below would trivially "pass" having checked nothing.
         Assert.NotEmpty(controllerTypes);
 
         var violations = new List<string>();
@@ -56,9 +42,6 @@ public class AuthorizationAuditTests
             + $"controller, and are reachable with no explicit access decision: {string.Join(", ", violations)}");
     }
 
-    // Public instance methods declared directly on the controller — not
-    // inherited from ControllerBase, and not a property accessor a
-    // framework convention adds (get_ModelState and friends).
     private static IEnumerable<MethodInfo> ActionMethods(Type controllerType) =>
         controllerType.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .Where(method => !method.IsSpecialName);

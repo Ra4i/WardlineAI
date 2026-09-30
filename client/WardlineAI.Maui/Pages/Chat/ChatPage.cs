@@ -2,20 +2,6 @@ using System.Text;
 
 namespace WardlineAI.Maui.Pages.Chat;
 
-// The 24/7 companion chat. The page is deliberately thin: what a reply says
-// lives in the backend's own dialogue engine, reached through ChatService
-// and, past that, the hub — this file renders whatever comes back and
-// collects what the person types. Free text only — there is no guided,
-// button-driven flow: the backend answers from a curated reply bank chosen
-// by an emotion classifier (TASK-034), not a decision tree with fixed next
-// steps to offer.
-//
-// One page, two personas — the same shape DashboardPage gives the three
-// dashboards: the mode changes only the title and the small avatar header,
-// never the mechanics of a turn. Which persona the backend actually answers
-// with is resolved server-side from the account's own mode (TASK-020's own
-// requirement), not by anything this page sends — mode here is cosmetic,
-// matching what the hub has already decided on its own.
 public abstract class ChatPage : ContentPage
 {
     private readonly ChatService _chat;
@@ -48,10 +34,6 @@ public abstract class ChatPage : ContentPage
 
         Content = new Grid
         {
-            // The generous bottom padding clears the floating SOS button
-            // every screen carries — see CrisisBanner for why this screen
-            // also puts a crisis-resources link in its own flow rather than
-            // relying on that button alone.
             Padding = new Thickness(16, 16, 16, 112),
             RowSpacing = 12,
             RowDefinitions =
@@ -76,10 +58,6 @@ public abstract class ChatPage : ContentPage
         await LoadConversationAsync();
     }
 
-    // Loads whatever the caller's own conversation already holds, oldest
-    // first. A conversation with no history yet shows the empty-state
-    // message rather than any kind of opening line — the dialogue engine
-    // only ever answers something the person sent, it does not speak first.
     private async Task LoadConversationAsync()
     {
         _messages.Clear();
@@ -136,12 +114,6 @@ public abstract class ChatPage : ContentPage
         await SendAsync(text);
     }
 
-    // One turn: shows what the person said, then streams the reply into its
-    // own bubble as it arrives — created on the first chunk, appended to on
-    // every one after, the same word-by-word effect the backend's dialogue
-    // engine produces server-side. A turn that fails outright, or that never
-    // started actually being answered, shows the calm ReplyFailed message
-    // instead of a bubble with nothing in it.
     private async Task SendAsync(string text)
     {
         _busy = true;
@@ -187,13 +159,6 @@ public abstract class ChatPage : ContentPage
         await ScrollToEndAsync();
     }
 
-    // ---- Layout helpers -----------------------------------------------------
-
-    // A small, textual stand-in for an avatar: a glyph and the persona's own
-    // name, above everything else on the screen. This app draws no custom
-    // art elsewhere either, so a styled circle and a label are what "look
-    // visibly different" means here — the tab title alone is easy to miss
-    // once a conversation is already on screen.
     private static Border AvatarHeader(AppMode mode)
     {
         var glyph = new Label
@@ -236,11 +201,6 @@ public abstract class ChatPage : ContentPage
         };
     }
 
-    // Visible on this screen's own flow, not only through the floating SOS
-    // button every screen already carries — see ChatLabels.CrisisPrompt for
-    // why: this is exactly where someone in acute distress may be typing,
-    // and the path out should not depend on remembering a button exists
-    // elsewhere on the screen.
     private static Border CrisisBanner()
     {
         var action = new Button { Text = ChatLabels.CrisisAction, HorizontalOptions = LayoutOptions.Start };
@@ -282,9 +242,6 @@ public abstract class ChatPage : ContentPage
             Padding = 12,
             StrokeThickness = 0,
 
-            // The app's own accent for the user's own words; a neutral tint
-            // for the companion's, so the two are told apart at a glance
-            // without needing a name label on every bubble.
             Background = isUser ? Color.FromArgb("#512BD4") : Color.FromArgb("#20808080"),
             StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 12 },
             HorizontalOptions = isUser ? LayoutOptions.End : LayoutOptions.Start,

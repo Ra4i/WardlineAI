@@ -1,19 +1,11 @@
 namespace WardlineAI.Api.Entities.Gamification;
 
-// Every kind of event a challenge template can name as its completion
-// trigger — TASK-027. A closed set: adding a new one means teaching
-// ChallengeCompletionService a new case, the same as GamificationConditions'
-// count names for badges. A specific challenge never gets its own case; it
-// only picks one of these and, for a "do it N times" challenge, a count.
 public enum ChallengeEventType
 {
     DiaryEntryLogged,
     ActionPlanTaskCompleted,
 }
 
-// The wire and storage spelling of ChallengeEventType — the same arrangement
-// RiskDimensions uses for RiskDimension, so the column value, the CHECK
-// constraint and the API contract cannot drift apart.
 public static class ChallengeEventTypes
 {
     public const string DiaryEntryLogged = "diary_entry_logged";

@@ -3,14 +3,6 @@ using WardlineAI.Api.Services.Chat;
 
 namespace WardlineAI.Api.Tests;
 
-// TASK-019's hard rule, tested independent of any LLM or network call: a
-// reply CrisisKeywords flags as crisis-risk always carries a pointer to 112,
-// whatever the reply otherwise said. Ported from the guarantee ai-service's
-// former crisis_support/parent_crisis flow nodes made structurally, now
-// enforced here — see CrisisSafety's own header for why appending
-// unconditionally, rather than checking whether the reply already mentions
-// something like it, is the version of this rule that cannot be talked out
-// of running.
 public class CrisisSafetyTests
 {
     [Fact]
@@ -40,8 +32,6 @@ public class CrisisSafetyTests
         Assert.Contains("продължим да говорим", reply, StringComparison.Ordinal);
     }
 
-    // The original text is not discarded — the pointer is appended to it,
-    // not swapped in for it.
     [Fact]
     public void The_llms_own_reply_is_preserved_alongside_the_pointer()
     {
@@ -51,8 +41,6 @@ public class CrisisSafetyTests
         Assert.Contains("112", reply, StringComparison.Ordinal);
     }
 
-    // The safety net: even with nothing from the LLM at all (it could not be
-    // reached), the pointer alone is still a usable, complete reply.
     [Fact]
     public void An_empty_reply_still_yields_the_pointer_alone()
     {
@@ -61,8 +49,6 @@ public class CrisisSafetyTests
         Assert.Equal(CrisisSafety.PsychologistPointer, reply);
     }
 
-    // Deliberately different wording for a parent, addressed to them about
-    // their child rather than to the at-risk person themselves.
     [Fact]
     public void The_parent_pointer_differs_from_the_psychologist_pointer()
     {

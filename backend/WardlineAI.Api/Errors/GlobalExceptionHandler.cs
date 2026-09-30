@@ -9,17 +9,16 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
         Exception exception,
         CancellationToken cancellationToken)
     {
+        // Unknown exceptions get a generic message: internals must not leak to clients.
         var (statusCode, code, message) = exception switch
         {
             ApiException apiException => (apiException.StatusCode, apiException.Code, apiException.Message),
 
-            // Thrown by model binding when a request body cannot be parsed.
             BadHttpRequestException => (
                 StatusCodes.Status400BadRequest,
                 ErrorCodes.BadRequest,
                 "The request could not be parsed."),
 
-            // Never surface details of an unexpected failure to the caller.
             _ => (
                 StatusCodes.Status500InternalServerError,
                 ErrorCodes.Internal,
@@ -44,6 +43,7 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
                 code);
         }
 
+        // Too late to change the status once the body is streaming.
         if (httpContext.Response.HasStarted)
         {
             return false;

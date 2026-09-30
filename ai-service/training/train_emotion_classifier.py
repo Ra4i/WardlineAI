@@ -98,28 +98,18 @@ from training.dataset import EXAMPLES
 
 RANDOM_STATE: Final[int] = 42
 
-# Held out and never touched until final evaluation. The remaining 80% is the
-# training pool: CRISIS_THRESHOLD is tuned against cross-validated
-# predictions over that whole pool (see _tune_crisis_threshold), not a
-# separate validation slice carved out of it.
 TEST_FRACTION: Final[float] = 0.20
 
-# Folds for the cross-validated threshold search below.
 THRESHOLD_TUNING_FOLDS: Final[int] = 5
 
-# See "The crisis-risk recall trade-off" above.
 CRISIS_WEIGHT_BOOST: Final[float] = 2.0
 MINIMUM_CRISIS_RECALL: Final[float] = 0.85
 
-# Threshold candidates to sweep, highest first: the first one that clears
-# MINIMUM_CRISIS_RECALL is kept, because a higher threshold costs less
-# precision than a lower one that also clears the bar.
 _THRESHOLD_CANDIDATES: Final[tuple[float, ...]] = tuple(
     round(candidate, 2) for candidate in np.arange(0.50, 0.04, -0.01)
 )
 
 METRICS_REPORT_PATH: Final[Path] = DEFAULT_MODEL_PATH.parent / "emotion_classifier_metrics.txt"
-
 
 def load_dataset() -> tuple[list[str], list[str]]:
     """Every curated example, flattened out of EXAMPLES into parallel lists."""
@@ -131,7 +121,6 @@ def load_dataset() -> tuple[list[str], list[str]]:
         labels.extend([label] * len(examples))
 
     return texts, labels
-
 
 def split_dataset(
     texts: list[str], labels: list[str]
@@ -150,7 +139,6 @@ def split_dataset(
 
     return (train_texts, train_labels), (test_texts, test_labels)
 
-
 def _class_weights(labels: list[str]) -> dict[str, float]:
     """Balanced weights, then CRISIS_WEIGHT_BOOST applied on top of
     crisis-risk alone — see "The crisis-risk recall trade-off" above."""
@@ -161,7 +149,6 @@ def _class_weights(labels: list[str]) -> dict[str, float]:
     weights[CRISIS_RISK_TAG] = weights[CRISIS_RISK_TAG] * CRISIS_WEIGHT_BOOST
 
     return weights
-
 
 def build_pipeline(class_weight: dict[str, float]) -> Pipeline:
     from sklearn.feature_extraction.text import TfidfVectorizer
@@ -187,7 +174,6 @@ def build_pipeline(class_weight: dict[str, float]) -> Pipeline:
         ]
     )
 
-
 def _predict_with_threshold(pipeline: Pipeline, texts: list[str], threshold: float) -> list[str]:
     probabilities = pipeline.predict_proba(texts)
     classes = pipeline.classes_
@@ -200,7 +186,6 @@ def _predict_with_threshold(pipeline: Pipeline, texts: list[str], threshold: flo
         predictions.append(tag)
 
     return predictions
-
 
 def _tune_crisis_threshold(
     train_texts: list[str], train_labels: list[str], class_weight: dict[str, float]
@@ -256,13 +241,7 @@ def _tune_crisis_threshold(
         if recall >= MINIMUM_CRISIS_RECALL:
             return candidate
 
-    # No candidate reached the floor even at the lowest threshold tried.
-    # Falling back to the lowest candidate is the most recall this sweep can
-    # offer; the real gate is the assertion in
-    # tests/test_emotion_classifier_eval.py against the untouched test split,
-    # which will fail loudly if this baseline genuinely cannot meet the bar.
     return _THRESHOLD_CANDIDATES[-1]
-
 
 def train() -> None:
     texts, labels = load_dataset()
@@ -272,10 +251,6 @@ def train() -> None:
 
     crisis_threshold = _tune_crisis_threshold(train_texts, train_labels, class_weight)
 
-    # The pipeline that ships: fit once on the whole training pool, using the
-    # threshold just tuned by cross-validation over that same pool — never
-    # the test split, which this line is the first thing in this function to
-    # even look at the labels of.
     final_pipeline = build_pipeline(class_weight)
     final_pipeline.fit(train_texts, train_labels)
 
@@ -318,7 +293,6 @@ def train() -> None:
 
     print(f"\nSaved model artifact to {DEFAULT_MODEL_PATH}")
     print(f"Saved metrics report to {METRICS_REPORT_PATH}")
-
 
 if __name__ == "__main__":
     train()

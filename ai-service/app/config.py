@@ -5,25 +5,15 @@ from pathlib import Path
 from app.emotion_labels import DEFAULT_MODEL_PATH as DEFAULT_EMOTION_MODEL_PATH
 from app.risk_predictor_labels import DEFAULT_MODEL_PATH as DEFAULT_RISK_MODEL_PATH
 
-
 @dataclass(frozen=True)
 class Settings:
     """Runtime configuration, read once from the process environment."""
 
     environment: str
-    # The AI service is stateless and owns no data: the backend is the only
-    # part that talks to PostgreSQL. This is here purely so a misconfigured
-    # deployment that hands us a connection string fails loudly at startup.
     database_url: str | None
 
-    # Overridable so a test can point this at a missing or malformed file
-    # and assert that app startup fails loudly rather than silently serving
-    # garbage predictions — see EmotionClassifier. Every real deployment
-    # leaves this at its default, DEFAULT_EMOTION_MODEL_PATH.
     emotion_model_path: Path
 
-    # Same override reasoning as emotion_model_path above, for
-    # app.risk_predictor.RiskPredictor.
     risk_model_path: Path
 
     @classmethod

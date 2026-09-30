@@ -8,71 +8,29 @@
        x:Class="WardlineAI.Maui.AppShell"
        FlyoutBehavior="Disabled">
 
-    <!-- Pre-mode screens. Neither belongs to a mode, so neither sits in a
-         TabBar; each hides the shell chrome from its own XAML. Startup comes
-         first because Shell shows its first item, and startup is what decides
-         where the app actually opens.
-
-         Content is assigned in the code-behind rather than through
-         ContentTemplate so these are built by the DI container. -->
     <ShellContent x:Name="StartupContent" Route="startup" />
     <ShellContent x:Name="DisclaimerContent" Route="disclaimer" />
     <ShellContent x:Name="ModeSelectionContent" Route="mode-selection" />
 
-    <!-- One TabBar per mode. A TabBar, not a Flyout: the tab set is the mode's
-         identity and should be visible without a gesture. Only one is ever
-         reachable at a time — GoToAsync("//<mode>-dashboard") switches to it and
-         replaces the stack, so the modes cannot be tabbed between.
 
-         Placeholders come from a ContentTemplate rather than DI: a template
-         builds a fresh instance per ShellContent, which is what lets
-         friend-chat stay a placeholder while problem-chat and parent-chat
-         are both real, mode-specific pages of the same ChatPage type
-         (TASK-018 and TASK-020) without becoming the same page instance. -->
-
-    <!-- Person at risk: Dashboard, Chat, Diary, Progress, Education,
-         Gamification — six screens, five bottom tabs. Android's
-         BottomNavigationView takes at most five items and throws on a sixth, so
-         Progress and Gamification share a tab as two top-tabs. They are still
-         two routes; only the chrome groups them. -->
     <TabBar Route="problem">
         <ShellContent x:Name="ProblemContent"
                       Route="problem-dashboard"
                       Title="{x:Static services:ScreenLabels.Dashboard}" />
 
-        <!-- Assigned from DI in the code-behind rather than built by a
-             ContentTemplate: TASK-018's chat needs its own hub connection,
-             and a template activates a parameterless constructor — the same
-             reasoning ProblemDiaryContent below follows. Friend chat stays
-             on the placeholder ContentTemplate further below — it is the
-             same screen KIND as this one but has no persona or flow of its
-             own yet, built out by its own future task. -->
         <ShellContent x:Name="ProblemChatContent"
                       Route="problem-chat"
                       Title="{x:Static services:ScreenLabels.Chat}" />
 
-        <!-- Assigned from DI in the code-behind rather than built by a
-             ContentTemplate: the diary needs its service and its draft store,
-             and a template activates a parameterless constructor. -->
         <ShellContent x:Name="ProblemDiaryContent"
                       Route="problem-diary"
                       Title="{x:Static services:ScreenLabels.Diary}" />
 
-        <!-- Assigned from DI in the code-behind rather than built by a
-             ContentTemplate: the education screens need EducationService
-             and EducationSelection, and a template activates a parameterless
-             constructor — the same reasoning ProblemDiaryContent above
-             follows. -->
         <ShellContent x:Name="ProblemEducationContent"
                       Route="problem-education"
                       Title="{x:Static services:ScreenLabels.Education}" />
 
         <Tab Route="problem-growth" Title="{x:Static services:ScreenLabels.Growth}">
-            <!-- Assigned from DI in the code-behind rather than built by a
-                 ContentTemplate: Progress needs its own service to call
-                 GET /progress, and a template activates a parameterless
-                 constructor — the same reasoning ProblemDiaryContent above
-                 follows. -->
             <ShellContent x:Name="ProblemProgressContent"
                           Route="problem-progress"
                           Title="{x:Static services:ScreenLabels.Progress}" />
@@ -83,16 +41,11 @@
         </Tab>
     </TabBar>
 
-    <!-- Parent: Dashboard, Chat, Guidance, Education. -->
     <TabBar Route="parent">
         <ShellContent x:Name="ParentContent"
                       Route="parent-dashboard"
                       Title="{x:Static services:ScreenLabels.Dashboard}" />
 
-        <!-- Assigned from DI in the code-behind, like ProblemChatContent:
-             TASK-020's parent persona reuses ChatPage and ChatService, so
-             this needs the same DI-constructed instance a ContentTemplate's
-             parameterless constructor cannot build. -->
         <ShellContent x:Name="ParentChatContent"
                       Route="parent-chat"
                       Title="{x:Static chat:ChatLabels.ParentTitle}" />
@@ -101,15 +54,11 @@
                       Title="{x:Static services:ScreenLabels.Guidance}"
                       ContentTemplate="{DataTemplate pages:GuidancePage}" />
 
-        <!-- Assigned from DI, the same reasoning as ProblemEducationContent
-             above. -->
         <ShellContent x:Name="ParentEducationContent"
                       Route="parent-education"
                       Title="{x:Static services:ScreenLabels.Education}" />
     </TabBar>
 
-    <!-- Friend: Dashboard, Guidance, Education, Chat. Guidance leads, and chat
-         is last: a friend comes here to learn how to help, not to be treated. -->
     <TabBar Route="friend">
         <ShellContent x:Name="FriendContent"
                       Route="friend-dashboard"
@@ -119,8 +68,6 @@
                       Title="{x:Static services:ScreenLabels.Guidance}"
                       ContentTemplate="{DataTemplate pages:GuidancePage}" />
 
-        <!-- Assigned from DI, the same reasoning as ProblemEducationContent
-             above. -->
         <ShellContent x:Name="FriendEducationContent"
                       Route="friend-education"
                       Title="{x:Static services:ScreenLabels.Education}" />

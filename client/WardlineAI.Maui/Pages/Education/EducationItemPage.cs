@@ -2,11 +2,6 @@ using System.Text.Json;
 
 namespace WardlineAI.Maui.Pages.Education;
 
-// One item from the content library, rendered by its ContentType — TASK-029.
-// The item itself comes from EducationSelection, set by EducationPage just
-// before navigating here: AppNavigator's routes carry no parameters of their
-// own, so this is the one payload this screen needs that the route string
-// cannot carry — see EducationSelection.
 public sealed class EducationItemPage : ContentPage
 {
     private readonly VerticalStackLayout _body = new() { Spacing = 16 };
@@ -26,9 +21,6 @@ public sealed class EducationItemPage : ContentPage
 
         if (selection.Current is not { } item)
         {
-            // Reached with nothing selected — a stale back-navigation, or a
-            // future deep link this screen does not support yet. Said
-            // plainly rather than shown as a blank or broken page.
             Title = EducationLabels.Unavailable;
             Show(Unavailable());
 
@@ -55,14 +47,9 @@ public sealed class EducationItemPage : ContentPage
         }
         catch (Exception)
         {
-            // A body that does not match its own ContentType's documented
-            // shape must not crash the screen — the library is curated data,
-            // not user input, but "curated" is not the same as "guaranteed".
             return Unavailable();
         }
     }
-
-    // ---- Per-type viewers -----------------------------------------------
 
     private View VideoViewer(EducationItem item)
     {
@@ -99,9 +86,6 @@ public sealed class EducationItemPage : ContentPage
                 }
                 catch (Exception)
                 {
-                    // No app on the device handles the link, or the link
-                    // itself is broken. Either way, staying on this screen
-                    // costs the reader nothing.
                 }
             }),
         });
@@ -133,10 +117,6 @@ public sealed class EducationItemPage : ContentPage
         return stack;
     }
 
-    // A short branching walk: each step shows a prompt and, if it has any,
-    // a button per choice. Tapping a choice just advances — the body carries
-    // no outcome per choice yet, so every path is the same length today; the
-    // shape leaves room for that without a client change once it does.
     private View SimulationViewer(EducationItem item)
     {
         if (!item.Body.TryGetProperty("steps", out var stepsProp) || stepsProp.ValueKind != JsonValueKind.Array)

@@ -1,15 +1,5 @@
 namespace WardlineAI.Maui.Services.Chat;
 
-// Mirrors the hub's wire contracts — see the backend's ChatStreamChunk and
-// MessageResponse. There is no guided-options concept any more: the
-// companion chat is free text only, answered by an in-house dialogue engine
-// rather than a decision tree (see the backend's DialogueEngineService), so
-// the old ChatOption/optionId turn shape this file used to carry is gone.
-
-// One turn's outcome, once its streamed reply has finished arriving. The
-// reply text itself is not carried here — see ChatService.SendMessageAsync,
-// which delivers it incrementally through a callback as chunks stream in,
-// the same word-by-word effect the backend's ChatTurnOrchestrator produces.
 public sealed class ChatTurn : IEquatable<ChatTurn>
 {
     public bool CrisisFlag { get; init; }
@@ -21,11 +11,6 @@ public sealed class ChatTurn : IEquatable<ChatTurn>
         IsError = isError;
     }
 
-    // A failure — the connection itself, or the hub reporting the turn could
-    // not complete — surfaces as a ChatTurn with IsError rather than a
-    // thrown exception reaching the caller mid-render, so the screen can
-    // show its own calm wording and the crisis-resources link in exactly the
-    // same place a real reply would have appeared.
     public static ChatTurn Error() => new(crisisFlag: false, isError: true);
 
     public bool Equals(ChatTurn? other) =>
@@ -43,7 +28,6 @@ public sealed class ChatTurn : IEquatable<ChatTurn>
     public static bool operator !=(ChatTurn? left, ChatTurn? right) => !(left == right);
 }
 
-// One stored turn, as GetHistory returns it.
 public sealed class ChatMessage : IEquatable<ChatMessage>
 {
     public string Role { get; init; }

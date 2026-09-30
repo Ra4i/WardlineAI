@@ -2,8 +2,6 @@ using System.Text.Json;
 
 namespace WardlineAI.Maui.Services.Education;
 
-// One question from a quiz item's body — the backend's
-// {"questions":[{"prompt":...,"options":[...],"correctIndex":...}]} shape.
 public sealed class EducationQuizQuestion : IEquatable<EducationQuizQuestion>
 {
     public string Prompt { get; init; }
@@ -17,12 +15,6 @@ public sealed class EducationQuizQuestion : IEquatable<EducationQuizQuestion>
         CorrectIndex = correctIndex;
     }
 
-    // Reads every question straight out of the raw body a quiz item carries —
-    // the one place that shape is parsed, so a viewer never touches
-    // JsonElement itself. A question missing a field it needs is skipped
-    // rather than a reason to fail the whole quiz — the same "one bad row
-    // does not break the rest" rule GamificationConditions follows for a
-    // badge condition it does not recognise.
     public static IReadOnlyList<EducationQuizQuestion> ParseAll(JsonElement body)
     {
         if (!body.TryGetProperty("questions", out var questions) || questions.ValueKind != JsonValueKind.Array)

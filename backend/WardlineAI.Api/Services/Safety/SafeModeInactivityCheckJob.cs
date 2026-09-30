@@ -3,13 +3,6 @@ using WardlineAI.Api.Configuration;
 
 namespace WardlineAI.Api.Services.Safety;
 
-// Runs the inactivity sweep on a short, fixed interval rather than once a
-// night like DailyTaskAdaptationJob — a person who stopped moving twenty
-// minutes ago cannot wait for 3am to be checked on.
-//
-// Same shape as DailyTaskAdaptationJob otherwise: the job owns only the
-// timing, RunOnceAsync is the seam a test drives directly, and a failed sweep
-// logs and waits for the next tick rather than taking the loop down.
 public sealed class SafeModeInactivityCheckJob(
     IServiceScopeFactory scopeFactory,
     IOptions<SafeModeOptions> options,
@@ -64,8 +57,6 @@ public sealed class SafeModeInactivityCheckJob(
             }
             catch (Exception exception)
             {
-                // A failed sweep must not take the job down — the next tick,
-                // a minute or so away, tries again.
                 logger.LogError(exception, "The Safe Mode inactivity sweep failed. Retrying next tick.");
             }
         }

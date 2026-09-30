@@ -66,25 +66,10 @@ from training.generate_synthetic_risk_data import (
 RANDOM_STATE: Final[int] = 42
 TEST_FRACTION: Final[float] = 0.20
 
-# The floor this baseline must clear on its held-out test split — tracked
-# here so it is visible and raisable, the same role
-# train_emotion_classifier.MINIMUM_CRISIS_RECALL plays for that model.
-# tests/test_risk_predictor_metrics.py is the authoritative gate, reading
-# these back out of the saved metrics JSON rather than re-training.
-#
-# Set below this baseline's actual measured performance (accuracy ~0.75,
-# macro F1 ~0.69 with RANDOM_STATE above) rather than at some ideal target:
-# the heuristic's half-window comparison and the model's whole-window
-# rolling/trend features are related but not identical arithmetic (see
-# generate_synthetic_risk_data's docstring), so some irreducible label/feature
-# mismatch is expected by design, not a bug to chase to 1.0. A GradientBoostingClassifier
-# was tried and did not clear this floor by a meaningfully larger margin at
-# comparable depth — see the model docstring above.
 MINIMUM_TEST_ACCURACY: Final[float] = 0.70
 MINIMUM_TEST_F1_MACRO: Final[float] = 0.65
 
 METRICS_PATH: Final[Path] = DEFAULT_MODEL_PATH.parent / "risk_predictor_metrics.json"
-
 
 def _feature_matrix(histories: list[SyntheticHistory]) -> tuple[list[list[float]], list[str]]:
     rows = [
@@ -103,7 +88,6 @@ def _feature_matrix(histories: list[SyntheticHistory]) -> tuple[list[list[float]
 
     return rows, labels
 
-
 def build_pipeline() -> Pipeline:
     return Pipeline(
         [
@@ -118,7 +102,6 @@ def build_pipeline() -> Pipeline:
             ),
         ]
     )
-
 
 def train() -> None:
     histories = generate_dataset(N_SAMPLES_DEFAULT, seed=RANDOM_STATE)
@@ -189,7 +172,6 @@ def train() -> None:
 
     print(f"\nSaved model artifact to {DEFAULT_MODEL_PATH}")
     print(f"Saved metrics report to {METRICS_PATH}")
-
 
 if __name__ == "__main__":
     train()

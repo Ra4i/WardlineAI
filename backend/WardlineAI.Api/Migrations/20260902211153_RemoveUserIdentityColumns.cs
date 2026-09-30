@@ -5,16 +5,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace WardlineAI.Api.Migrations
 {
-    /// <inheritdoc />
     public partial class RemoveUserIdentityColumns : Migration
     {
-        /// <inheritdoc />
-        // The scaffolder warns that this may lose data, and it is right — that
-        // is the point. WardlineAI is anonymous by design: these five columns
-        // were nullable placeholders for an opt-in identity flow, and a column
-        // that exists is a column something eventually writes to. On a database
-        // where they really are all null, as they are for every row POST
-        // /session has ever created, nothing is lost.
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropIndex(
@@ -42,9 +34,6 @@ namespace WardlineAI.Api.Migrations
                 table: "users");
         }
 
-        /// <inheritdoc />
-        // Reverting restores the columns, empty. It cannot restore their
-        // contents, and there were none to restore.
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.AddColumn<DateOnly>(

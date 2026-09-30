@@ -63,36 +63,18 @@ N_SAMPLES_DEFAULT: Final[int] = 3000
 
 POSITIVE_EMOTION_TAGS: Final[tuple[str, ...]] = ("neutral", "hopeful")
 
-# crisis-risk is drawn far less often than the other negative tags — it is
-# the rarest tag in the real taxonomy (see training/dataset.py's own
-# curated examples), and a synthetic history where it shows up as often as
-# "sad" would not resemble what this model will actually be fed.
 _NEGATIVE_TAG_WEIGHTS: Final[dict[str, float]] = {
     tag: (0.5 if tag == "crisis-risk" else 3.0) for tag in NEGATIVE_EMOTION_TAGS
 }
 
-# --------------------------------------------------------------------------
-# The labeling heuristic — see the module docstring's disclaimer. Every
-# constant that decides a label lives here, in one place, the same principle
-# app/risk_prediction_config.py holds its own thresholds to.
-# --------------------------------------------------------------------------
-
-# How much weight each half-window delta carries in the combined score.
-# Craving carries the most because it is the one number every other feature
-# here — and the app's separate rule-based /predict-risk — already treats as
-# the primary signal; emotion and completion add texture on top of it.
 CRAVING_WEIGHT: Final[float] = 0.45
 EMOTION_WEIGHT: Final[float] = 0.30
 COMPLETION_WEIGHT: Final[float] = 0.25
 
-# Craving runs 0-10; dividing its half-window delta by this puts it on
-# roughly the same 0-1 scale as the emotion and completion deltas (each a
-# difference of two fractions) before the weights above are applied.
 CRAVING_DELTA_SCALE: Final[float] = 5.0
 
 ELEVATED_RISK_THRESHOLD: Final[float] = 0.10
 HIGH_RISK_THRESHOLD: Final[float] = 0.24
-
 
 @dataclass(frozen=True)
 class SyntheticHistory:
@@ -103,20 +85,17 @@ class SyntheticHistory:
     completed: list[bool]
     label: str
 
-
 def _negative_ratio(tags: list[str]) -> float:
     if not tags:
         return 0.0
 
     return sum(1 for tag in tags if tag in NEGATIVE_EMOTION_TAGS) / len(tags)
 
-
 def _completion_rate(completed: list[bool]) -> float:
     if not completed:
         return 0.0
 
     return sum(1 for done in completed if done) / len(completed)
-
 
 def label_history(
     craving: list[int], mood: list[int], emotion_tags: list[str], completed: list[bool]
@@ -143,7 +122,7 @@ def label_history(
 
     completion_first = _completion_rate(completed[:half])
     completion_second = _completion_rate(completed[half:])
-    completion_delta = completion_first - completion_second  # positive = falling
+    completion_delta = completion_first - completion_second
 
     score = (
         CRAVING_WEIGHT * (craving_delta / CRAVING_DELTA_SCALE)
@@ -158,10 +137,8 @@ def label_history(
 
     return "stable"
 
-
 def _clip(value: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, value))
-
 
 def _sample_emotion_tag(rng: random.Random, negative_probability: float) -> str:
     if rng.random() < negative_probability:
@@ -172,20 +149,16 @@ def _sample_emotion_tag(rng: random.Random, negative_probability: float) -> str:
 
     return rng.choice(POSITIVE_EMOTION_TAGS)
 
-
 def _generate_history(rng: random.Random) -> SyntheticHistory:
     baseline_craving = rng.uniform(1.0, 6.0)
-    craving_drift = rng.uniform(-0.15, 0.22)  # craving points per day
+    craving_drift = rng.uniform(-0.15, 0.22)
 
     baseline_mood = rng.uniform(4.0, 8.0)
 
     base_negative_prob = rng.uniform(0.10, 0.55)
-    negative_drift = rng.uniform(-0.010, 0.020)  # probability per day
+    negative_drift = rng.uniform(-0.010, 0.020)
 
     base_completion_prob = rng.uniform(0.40, 0.90)
-    # Positive means the completion probability falls over the window —
-    # the intuitive "decline" direction, matching craving_drift's "rising is
-    # positive" convention.
     completion_decline = rng.uniform(-0.015, 0.025)
 
     craving: list[int] = []
@@ -198,8 +171,6 @@ def _generate_history(rng: random.Random) -> SyntheticHistory:
         day_craving = _clip(baseline_craving + craving_drift * day + rng.gauss(0, 0.9), 0, 10)
         craving.append(round(day_craving))
 
-        # Mood drifts opposite craving, loosely — not a hard formula, just a
-        # believable correlation on top of its own noise.
         day_mood = _clip(baseline_mood - craving_drift * day * 1.1 + rng.gauss(0, 0.9), 1, 10)
         mood.append(round(day_mood))
 
@@ -222,7 +193,6 @@ def _generate_history(rng: random.Random) -> SyntheticHistory:
         label=label,
     )
 
-
 def generate_dataset(n_samples: int = N_SAMPLES_DEFAULT, seed: int = 42) -> list[SyntheticHistory]:
     """``n_samples`` independently generated, independently labeled synthetic
     histories. Deterministic in ``seed`` — the same seed reproduces the exact
@@ -232,7 +202,6 @@ def generate_dataset(n_samples: int = N_SAMPLES_DEFAULT, seed: int = 42) -> list
 
     return [_generate_history(rng) for _ in range(n_samples)]
 
-
 def main() -> None:
     dataset = generate_dataset()
     counts = Counter(history.label for history in dataset)
@@ -241,7 +210,6 @@ def main() -> None:
     for category in RISK_CATEGORIES:
         share = counts.get(category, 0) / len(dataset)
         print(f"  {category}: {counts.get(category, 0)} ({share:.1%})")
-
 
 if __name__ == "__main__":
     main()

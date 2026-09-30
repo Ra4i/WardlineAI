@@ -14,8 +14,6 @@ public partial class App : Application
     protected override Window CreateWindow(IActivationState? activationState) =>
         new(_services.GetRequiredService<AppShell>());
 
-    // Handler for the floating button in SosOverlayTemplate. It lives on App
-    // because the template does: one handler for every page in the app.
     private void OnSosClicked(object? sender, EventArgs e) =>
         _ = AppNavigator.GoAsync(AppRoutes.Sos);
 }
