@@ -40,6 +40,44 @@ public class DiaryDraftTests
         Assert.Equal(draft.ClientEntryId, recovered.ClientEntryId);
     }
 
+    // DiaryPage used to fire each field's save with `_ = PersistAsync();` and
+    // move straight on to the next field rather than waiting for it — a hard
+    // kill could then catch a later field's save still in flight while an
+    // earlier one had already landed. This drives SaveDraftAsync the same
+    // way — several field changes on the same draft, back to back, with
+    // nothing awaited between them — to check the store itself converges on
+    // every field once all the saves finish, which the fix relies on.
+    [Fact]
+    public async Task Rapid_unawaited_field_changes_all_persist()
+    {
+        var harness = ClientHarness.Create();
+        var services = harness.Launch();
+        await services.Router.ResolveStartRouteAsync();
+
+        var draft = await services.Drafts.CurrentDraftAsync();
+
+        draft.Mood = 2;
+        var moodSave = services.Drafts.SaveDraftAsync(draft, Now);
+
+        draft.Craving = 7;
+        var cravingSave = services.Drafts.SaveDraftAsync(draft, Now);
+
+        draft.UsedToday = true;
+        var usedTodaySave = services.Drafts.SaveDraftAsync(draft, Now);
+
+        draft.Triggers.Add("стрес");
+        var tagSave = services.Drafts.SaveDraftAsync(draft, Now);
+
+        await Task.WhenAll(moodSave, cravingSave, usedTodaySave, tagSave);
+
+        var recovered = await harness.Launch().Drafts.CurrentDraftAsync();
+
+        Assert.Equal(2, recovered.Mood);
+        Assert.Equal(7, recovered.Craving);
+        Assert.True(recovered.UsedToday);
+        Assert.Equal(["стрес"], recovered.Triggers);
+    }
+
     [Fact]
     public async Task A_half_answered_draft_is_not_sent()
     {

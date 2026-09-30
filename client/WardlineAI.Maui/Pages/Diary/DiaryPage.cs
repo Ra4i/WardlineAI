@@ -86,7 +86,7 @@ public sealed class DiaryPage : ContentPage
         _usedYes.Clicked += (_, _) => OnUsedToday(true);
         _usedNo.Clicked += (_, _) => OnUsedToday(false);
 
-        _note.TextChanged += (_, e) =>
+        _note.TextChanged += async (_, e) =>
         {
             if (_binding)
             {
@@ -94,7 +94,7 @@ public sealed class DiaryPage : ContentPage
             }
 
             _draft.Note = e.NewTextValue;
-            _ = PersistAsync();
+            await PersistAsync();
         };
 
         _save.Clicked += (_, _) => _ = SaveAsync();
@@ -267,15 +267,15 @@ public sealed class DiaryPage : ContentPage
         }
     }
 
-    private void OnMood(int mood)
+    private async void OnMood(int mood)
     {
         _draft.Mood = mood;
 
         RenderMood();
-        _ = PersistAsync();
+        await PersistAsync();
     }
 
-    private void OnCraving(int craving)
+    private async void OnCraving(int craving)
     {
         if (_binding || !DiaryScales.IsPlausibleCraving(craving))
         {
@@ -285,18 +285,18 @@ public sealed class DiaryPage : ContentPage
         _draft.Craving = craving;
 
         RenderCraving();
-        _ = PersistAsync();
+        await PersistAsync();
     }
 
-    private void OnUsedToday(bool used)
+    private async void OnUsedToday(bool used)
     {
         _draft.UsedToday = used;
 
         RenderUsedToday();
-        _ = PersistAsync();
+        await PersistAsync();
     }
 
-    private void AddTag(List<string> tags, Entry input, Action render)
+    private async void AddTag(List<string> tags, Entry input, Action render)
     {
         // Leaves the box alone when the tag was not added — a duplicate, a full
         // list, or something too long. Clearing it would swallow what they
@@ -309,19 +309,23 @@ public sealed class DiaryPage : ContentPage
         input.Text = string.Empty;
 
         render();
-        _ = PersistAsync();
+        await PersistAsync();
     }
 
-    private void RemoveTag(List<string> tags, string tag, Action render)
+    private async void RemoveTag(List<string> tags, string tag, Action render)
     {
         tags.Remove(tag);
 
         render();
-        _ = PersistAsync();
+        await PersistAsync();
     }
 
-    // Every change goes to disk as it happens. This is the whole of "killing
-    // the app mid-entry recovers the draft".
+    // Every change goes to disk as it happens, and every handler above awaits
+    // this rather than firing it and moving on — a change that only started a
+    // save and never waited for it could still be mid-write when the app is
+    // killed, which is how an earlier field ended up surviving a kill while a
+    // later one silently did not. This is the whole of "killing the app
+    // mid-entry recovers the draft".
     private Task PersistAsync() => _sync.SaveDraftAsync(_draft, _clock.GetUtcNow());
 
     // ---- Saving -------------------------------------------------------------
@@ -655,12 +659,12 @@ public sealed class DiaryPage : ContentPage
             var value = preset;
             var button = new Button { Text = value, FontSize = 12, Opacity = 0.75 };
 
-            button.Clicked += (_, _) =>
+            button.Clicked += async (_, _) =>
             {
                 if (DiaryDraft.TryAddTag(tags(), value))
                 {
                     render();
-                    _ = PersistAsync();
+                    await PersistAsync();
                 }
             };
 
