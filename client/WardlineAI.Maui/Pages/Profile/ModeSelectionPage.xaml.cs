@@ -10,6 +10,8 @@ public partial class ModeSelectionPage : ContentPage
         InitializeComponent();
 
         _profile = profile;
+
+        FriendButton.IsVisible = AppModes.IsSelectable(AppMode.Friend);
     }
 
     private void OnProblemSelected(object? sender, EventArgs e) => _ = SelectAsync(AppMode.Problem);

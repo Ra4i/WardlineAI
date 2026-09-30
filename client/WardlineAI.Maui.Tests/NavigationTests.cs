@@ -83,7 +83,7 @@ public class NavigationTests
     })]
     [InlineData(AppMode.Parent, new[]
     {
-        Screen.Dashboard, Screen.Chat, Screen.Guidance, Screen.Education,
+        Screen.Dashboard, Screen.Chat, Screen.Education,
     })]
     [InlineData(AppMode.Friend, new[]
     {
@@ -107,13 +107,12 @@ public class NavigationTests
     }
 
     [Fact]
-    public void Parent_and_friend_differ_in_order_not_membership()
+    public void Parent_tabs_are_a_strict_subset_of_friend_tabs()
     {
         var parent = AppRoutes.TabsFor(AppMode.Parent);
         var friend = AppRoutes.TabsFor(AppMode.Friend);
 
-        Assert.True(parent.ToHashSet().SetEquals(friend));
-        Assert.False(parent.SequenceEqual(friend));
+        Assert.True(parent.ToHashSet().IsProperSubsetOf(friend));
 
         Assert.Empty(
             AppRoutes.TabsFor(AppMode.Parent)

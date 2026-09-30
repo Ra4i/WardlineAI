@@ -65,8 +65,3 @@ public sealed class GuidancePage : ContentPage
         };
     }
 }
-
-public sealed class DiaryEntryPage : PlaceholderPage
-{
-    public DiaryEntryPage() : base("Запис в дневника", "TASK-014") { }
-}

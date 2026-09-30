@@ -50,10 +50,6 @@
                       Route="parent-chat"
                       Title="{x:Static chat:ChatLabels.ParentTitle}" />
 
-        <ShellContent Route="parent-guidance"
-                      Title="{x:Static services:ScreenLabels.Guidance}"
-                      ContentTemplate="{DataTemplate pages:GuidancePage}" />
-
         <ShellContent x:Name="ParentEducationContent"
                       Route="parent-education"
                       Title="{x:Static services:ScreenLabels.Education}" />

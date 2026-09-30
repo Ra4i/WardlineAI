@@ -15,6 +15,16 @@ public static class AppModes
 
     public static IReadOnlyList<AppMode> All { get; } = [AppMode.Problem, AppMode.Parent, AppMode.Friend];
 
+    // Friend mode is unfinished (empty guidance and chat tabs). Flip to true to
+    // offer it again; all of its code is still in place.
+    public const bool FriendModeEnabled = false;
+
+    // A prefix of All, so a Selectable index is also a valid All index.
+    public static IReadOnlyList<AppMode> Selectable { get; } =
+        [AppMode.Problem, AppMode.Parent, .. FriendModeEnabled ? new[] { AppMode.Friend } : []];
+
+    public static bool IsSelectable(AppMode mode) => Selectable.Contains(mode);
+
     public static string ToWire(AppMode mode) => mode switch
     {
         AppMode.Problem => Problem,

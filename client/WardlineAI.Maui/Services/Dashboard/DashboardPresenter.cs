@@ -183,7 +183,6 @@ public sealed class DashboardPresenter
                 .Empty(),
 
             DashboardCard.Link(ChatLabels.ParentTitle, Open, AppRoutes.Tab(AppMode.Parent, Screen.Chat)),
-            DashboardCard.Link(ScreenLabels.Guidance, Open, AppRoutes.Tab(AppMode.Parent, Screen.Guidance)),
         ],
 
         AppMode.Friend =>

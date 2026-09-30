@@ -23,7 +23,7 @@ public partial class SettingsPage : ContentPage
         _preferences = preferences;
         _profile = profile;
 
-        ModePicker.ItemsSource = AppModes.All.Select(ModeLabels.For).ToList();
+        ModePicker.ItemsSource = AppModes.Selectable.Select(ModeLabels.For).ToList();
         LanguagePicker.ItemsSource = Languages.All.Select(Languages.DisplayNameOf).ToList();
     }
 
@@ -239,7 +239,7 @@ public partial class SettingsPage : ContentPage
 
         _storedMode = mode;
 
-        var row = AppModes.IndexOf(mode);
+        var row = mode is { } current && AppModes.IsSelectable(current) ? AppModes.IndexOf(current) : -1;
 
         if (ModePicker.SelectedIndex == row)
         {

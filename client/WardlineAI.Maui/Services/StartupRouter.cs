@@ -20,6 +20,9 @@ public sealed class StartupRouter(SessionService session, ProfileService profile
     {
         var mode = await profile.GetModeAsync(cancellationToken);
 
-        return mode is { } chosen ? AppRoutes.AbsoluteFor(chosen) : $"//{AppRoutes.ModeSelection}";
+        // A stored mode that is no longer offered (Friend) goes back to selection.
+        return mode is { } chosen && AppModes.IsSelectable(chosen)
+            ? AppRoutes.AbsoluteFor(chosen)
+            : $"//{AppRoutes.ModeSelection}";
     }
 }

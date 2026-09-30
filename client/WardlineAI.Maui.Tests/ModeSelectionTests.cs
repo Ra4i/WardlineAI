@@ -39,7 +39,6 @@ public class ModeSelectionTests
     [Theory]
     [InlineData(AppMode.Problem)]
     [InlineData(AppMode.Parent)]
-    [InlineData(AppMode.Friend)]
     public async Task A_chosen_mode_survives_a_restart_and_skips_selection(AppMode mode)
     {
         var harness = ClientHarness.Create();
@@ -52,6 +51,22 @@ public class ModeSelectionTests
 
         Assert.Equal(AppRoutes.AbsoluteFor(mode), route);
         Assert.Equal(1, harness.Api.SessionsCreated);
+    }
+
+    [Fact]
+    public async Task A_stored_mode_that_is_not_offered_returns_to_selection()
+    {
+        Assert.False(AppModes.IsSelectable(AppMode.Friend));
+
+        var harness = ClientHarness.Create();
+
+        var first = harness.Launch();
+        await first.Router.ResolveStartRouteAsync();
+        await first.Profile.SetModeAsync(AppMode.Friend);
+
+        var route = await harness.Launch().Router.ResolveStartRouteAsync();
+
+        Assert.Equal($"//{AppRoutes.ModeSelection}", route);
     }
 
     [Fact]

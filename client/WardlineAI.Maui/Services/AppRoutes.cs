@@ -12,7 +12,6 @@ public static class AppRoutes
     public const string Privacy = "privacy";
     public const string RiskAssessment = "risk-assessment";
     public const string ActionPlan = "action-plan";
-    public const string DiaryEntry = "diary-entry";
     public const string EducationItem = "education-item";
     public const string TrustedContacts = "trusted-contacts";
     public const string TrustedContactConsent = "trusted-contact-consent";
@@ -33,7 +32,6 @@ public static class AppRoutes
         [
             Screen.Dashboard,
             Screen.Chat,
-            Screen.Guidance,
             Screen.Education,
         ],
         [AppMode.Friend] =
@@ -52,7 +50,6 @@ public static class AppRoutes
         Privacy,
         RiskAssessment,
         ActionPlan,
-        DiaryEntry,
         EducationItem,
         TrustedContacts,
         TrustedContactConsent,

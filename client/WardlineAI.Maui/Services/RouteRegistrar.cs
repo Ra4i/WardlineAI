@@ -1,8 +1,6 @@
 
 namespace WardlineAI.Maui.Services;
 
-using DiaryEntryPageView = WardlineAI.Maui.Pages.DiaryEntryPage;
-
 public static class RouteRegistrar
 {
     public static IReadOnlyDictionary<string, Type> DetailPages { get; } = new Dictionary<string, Type>(StringComparer.Ordinal)
@@ -12,7 +10,6 @@ public static class RouteRegistrar
         [AppRoutes.Privacy] = typeof(PrivacyPage),
         [AppRoutes.RiskAssessment] = typeof(RiskAssessmentPage),
         [AppRoutes.ActionPlan] = typeof(ActionPlanPage),
-        [AppRoutes.DiaryEntry] = typeof(DiaryEntryPageView),
         [AppRoutes.EducationItem] = typeof(EducationItemPage),
         [AppRoutes.TrustedContacts] = typeof(TrustedContactsPage),
         [AppRoutes.TrustedContactConsent] = typeof(TrustedContactConsentPage),
