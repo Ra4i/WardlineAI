@@ -93,6 +93,19 @@ public sealed class ChatService(WardlineDbContext database, TimeProvider clock)
         return message;
     }
 
+    // The most recent bot replies in a conversation, newest first — lets the
+    // orchestrator know whether the crisis pointer was shown recently
+    // without adding conversation state to the schema.
+    public async Task<List<string>> RecentAssistantMessagesAsync(
+        Guid conversationId, int count, CancellationToken cancellationToken) =>
+        await database.Messages
+            .AsNoTracking()
+            .Where(m => m.ConversationId == conversationId && m.Role == MessageRoles.Assistant)
+            .OrderByDescending(m => m.CreatedAt)
+            .Take(count)
+            .Select(m => m.Content)
+            .ToListAsync(cancellationToken);
+
     // The caller's own messages, oldest first — what the chat screen loads
     // when it opens. Scoped to the conversation the caller already owns, so
     // there is nothing here for a stranger's conversation id to leak.

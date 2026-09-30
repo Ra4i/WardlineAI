@@ -32,6 +32,15 @@ public static class CrisisSafety
         "опасност, свържи се веднага на спешен номер 112 или потърси спешна помощ. " +
         "Искаш ли да продължим да говорим, докато потърсиш помощ?";
 
+    // How many bot turns an emotion-only re-flag is held back after a pointer.
+    public const int PointerCooldownTurns = 4;
+
+    // True when a stored assistant message ended with either persona's pointer.
+    public static bool ContainsPointer(string? assistantMessage) =>
+        assistantMessage is not null
+        && (assistantMessage.EndsWith(PsychologistPointer, StringComparison.Ordinal)
+            || assistantMessage.EndsWith(ParentPointer, StringComparison.Ordinal));
+
     public static string PointerFor(UserMode? mode) => mode switch
     {
         UserMode.Parent => ParentPointer,
@@ -43,9 +52,17 @@ public static class CrisisSafety
     // enforce. Pure and total: never throws, never touches a network, and
     // gives the same answer for the same inputs every time — see
     // CrisisSafetyTests for the property this exists to keep.
-    public static string EnsureCrisisPointer(string reply, bool crisisDetected, UserMode? mode)
+    //
+    // One deliberate exception to "unconditionally": when the previous bot
+    // turn already carried the pointer and this turn was flagged by the
+    // emotion classifier alone (no keyword match), repeating the identical
+    // paragraph to a bare "ok" is noise, not safety — the reply bank line
+    // (which rotates) stands alone. Any keyword-level signal always re-shows it.
+    public static string EnsureCrisisPointer(
+        string reply, bool crisisDetected, UserMode? mode,
+        bool pointerShownLastTurn = false, bool keywordCrisis = true)
     {
-        if (!crisisDetected)
+        if (!crisisDetected || (pointerShownLastTurn && !keywordCrisis))
         {
             return reply;
         }

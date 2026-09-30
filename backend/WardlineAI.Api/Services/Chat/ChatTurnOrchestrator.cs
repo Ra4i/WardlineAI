@@ -49,7 +49,13 @@ public sealed class ChatTurnOrchestrator(
         var crisisDetected = keywordCrisis || emotionTag == EmotionTags.CrisisRisk;
 
         var selected = dialogueEngine.SelectReply(mode, emotionTag, conversation.Id);
-        var finalReply = CrisisSafety.EnsureCrisisPointer(selected, crisisDetected, mode);
+        // "Recently" rather than "last turn": after a suppressed turn the
+        // very next one would otherwise look pointer-free and replay it.
+        var pointerShownLastTurn = (await chat.RecentAssistantMessagesAsync(
+            conversation.Id, CrisisSafety.PointerCooldownTurns, cancellationToken))
+            .Any(CrisisSafety.ContainsPointer);
+        var finalReply = CrisisSafety.EnsureCrisisPointer(
+            selected, crisisDetected, mode, pointerShownLastTurn, keywordCrisis);
 
         await foreach (var chunk in DialogueEngineService.StreamAsync(finalReply, cancellationToken))
         {

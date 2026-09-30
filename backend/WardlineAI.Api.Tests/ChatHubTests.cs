@@ -314,6 +314,44 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.Contains("112", turn.ReplyText, StringComparison.Ordinal);
     }
 
+    // Checklist 3.3: once the pointer has been shown, a classifier-only
+    // re-flag of "ok" must not replay the identical crisis paragraph.
+    [Fact]
+    public async Task Short_replies_after_a_crisis_pointer_do_not_repeat_it()
+    {
+        using var factory = CreateFactory(ai: FakeAiService.ClassifyingEmotion("crisis-risk"));
+        var (token, _) = await SignedInAsync(factory);
+
+        await using var connection = BuildConnection(factory, token);
+        await connection.StartAsync();
+
+        var first = await SendAsync(connection, "Не ми се живее така");
+        var second = await SendAsync(connection, "ok");
+        var third = await SendAsync(connection, "да, нека продължим");
+
+        Assert.Contains("112", first.ReplyText, StringComparison.Ordinal);
+        Assert.DoesNotContain(CrisisSafety.PsychologistPointer, second.ReplyText, StringComparison.Ordinal);
+        Assert.DoesNotContain(CrisisSafety.PsychologistPointer, third.ReplyText, StringComparison.Ordinal);
+        Assert.NotEqual(first.ReplyText, second.ReplyText);
+        Assert.NotEqual(second.ReplyText, third.ReplyText);
+    }
+
+    // A fresh keyword-level signal always brings the pointer back.
+    [Fact]
+    public async Task A_new_crisis_phrase_after_the_pointer_shows_it_again()
+    {
+        using var factory = CreateFactory(ai: FakeAiService.ClassifyingEmotion("crisis-risk"));
+        var (token, _) = await SignedInAsync(factory);
+
+        await using var connection = BuildConnection(factory, token);
+        await connection.StartAsync();
+
+        await SendAsync(connection, "Добре съм днес");
+        var second = await SendAsync(connection, "Искам да се самоубия");
+
+        Assert.Contains(CrisisSafety.PsychologistPointer, second.ReplyText, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task An_ordinary_message_never_raises_the_crisis_flag()
     {
