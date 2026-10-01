@@ -16,21 +16,25 @@
     <TabBar Route="problem">
         <ShellContent x:Name="ProblemContent"
                       Route="problem-dashboard"
+                      Icon="tab_home"
                       Title="{x:Static services:ScreenLabels.Dashboard}" />
 
         <ShellContent x:Name="ProblemChatContent"
                       Route="problem-chat"
+                      Icon="tab_chat"
                       Title="{x:Static services:ScreenLabels.Chat}" />
 
         <ShellContent x:Name="ProblemDiaryContent"
                       Route="problem-diary"
+                      Icon="tab_diary"
                       Title="{x:Static services:ScreenLabels.Diary}" />
 
         <ShellContent x:Name="ProblemEducationContent"
                       Route="problem-education"
+                      Icon="tab_education"
                       Title="{x:Static services:ScreenLabels.Education}" />
 
-        <Tab Route="problem-growth" Title="{x:Static services:ScreenLabels.Growth}">
+        <Tab Route="problem-growth" Icon="tab_progress" Title="{x:Static services:ScreenLabels.Growth}">
             <ShellContent x:Name="ProblemProgressContent"
                           Route="problem-progress"
                           Title="{x:Static services:ScreenLabels.Progress}" />
@@ -44,14 +48,17 @@
     <TabBar Route="parent">
         <ShellContent x:Name="ParentContent"
                       Route="parent-dashboard"
+                      Icon="tab_home"
                       Title="{x:Static services:ScreenLabels.Dashboard}" />
 
         <ShellContent x:Name="ParentChatContent"
                       Route="parent-chat"
+                      Icon="tab_chat"
                       Title="{x:Static chat:ChatLabels.ParentTitle}" />
 
         <ShellContent x:Name="ParentEducationContent"
                       Route="parent-education"
+                      Icon="tab_education"
                       Title="{x:Static services:ScreenLabels.Education}" />
     </TabBar>
 
