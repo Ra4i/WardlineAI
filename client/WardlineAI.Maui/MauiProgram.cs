@@ -18,6 +18,14 @@ public static class MauiProgram
                 handler.PlatformView.Background = null;
             }
         });
+
+        Microsoft.Maui.Handlers.EntryHandler.Mapper.AppendToMapping(nameof(BorderlessEntry), (handler, view) =>
+        {
+            if (view is BorderlessEntry)
+            {
+                handler.PlatformView.Background = null;
+            }
+        });
 #endif
 
         builder.Services.AddSingleton<ApiOptions>();

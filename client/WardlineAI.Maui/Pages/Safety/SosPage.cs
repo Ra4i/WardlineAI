@@ -1,3 +1,5 @@
+using WardlineAI.Maui.Controls;
+
 namespace WardlineAI.Maui.Pages.Safety;
 
 public sealed class SosPage : ContentPage
@@ -5,6 +7,7 @@ public sealed class SosPage : ContentPage
     private readonly CrisisResourcesService _crisisResources;
     private readonly SosEventsService _sosEvents;
     private readonly VerticalStackLayout _body = new() { Spacing = 16 };
+    private readonly Border _alertStatus = new() { IsVisible = false };
 
     public SosPage(CrisisResourcesService crisisResources, SosEventsService sosEvents)
     {
@@ -16,13 +19,15 @@ public sealed class SosPage : ContentPage
 
         ControlTemplate = null;
 
+        // The resources come first and are drawn at once from the bundled copy; the
+        // alert status, if any, always sits below them.
         Content = new ScrollView
         {
             Content = new VerticalStackLayout
             {
                 Padding = new Thickness(24),
                 Spacing = 20,
-                Children = { Header(), _body },
+                Children = { Header(), _body, _alertStatus },
             },
         };
 
@@ -42,7 +47,27 @@ public sealed class SosPage : ContentPage
         Render(await _crisisResources.GetAsync());
     }
 
-    private async Task LogTriggerAsync() => await _sosEvents.TriggerAsync();
+    private async Task LogTriggerAsync() => ShowAlertStatus(SosAlertStatus.For(await _sosEvents.TriggerAsync()));
+
+    private void ShowAlertStatus(string? message)
+    {
+        if (message is null)
+        {
+            _alertStatus.IsVisible = false;
+
+            return;
+        }
+
+        _alertStatus.Style = AppResources.StyleOf("Card");
+        _alertStatus.BackgroundColor = AppResources.ColorOf("PrimarySoft");
+        _alertStatus.Content = new Label
+        {
+            Text = message,
+            AutomationId = "sos:alert-status",
+            TextColor = AppResources.ColorOf("Text"),
+        };
+        _alertStatus.IsVisible = true;
+    }
 
     private static VerticalStackLayout Header() => new()
     {
@@ -52,13 +77,13 @@ public sealed class SosPage : ContentPage
             new Label
             {
                 Text = "Спешна помощ",
+                Style = AppResources.StyleOf("TitleLabel"),
                 FontSize = 28,
-                FontAttributes = FontAttributes.Bold,
             },
             new Label
             {
                 Text = "Обади се на едно от следните, или на спешния номер за твоята страна.",
-                FontSize = 15,
+                TextColor = AppResources.ColorOf("TextMuted"),
             },
         },
     };
@@ -77,22 +102,21 @@ public sealed class SosPage : ContentPage
     {
         var lines = new VerticalStackLayout
         {
-            Spacing = 6,
+            Spacing = 8,
             Children =
             {
                 new Label
                 {
                     Text = resource.Name,
                     AutomationId = $"sos:name:{resource.Id}",
-                    FontSize = 18,
-                    FontAttributes = FontAttributes.Bold,
+                    Style = AppResources.StyleOf("HeadingLabel"),
                 },
             },
         };
 
         if (!string.IsNullOrWhiteSpace(resource.Description))
         {
-            lines.Add(new Label { Text = resource.Description, FontSize = 14, Opacity = 0.85 });
+            lines.Add(new Label { Text = resource.Description, TextColor = AppResources.ColorOf("TextMuted") });
         }
 
         if (!string.IsNullOrWhiteSpace(resource.PhoneNumber))
@@ -101,15 +125,17 @@ public sealed class SosPage : ContentPage
             {
                 Text = $"Обади се: {resource.PhoneNumber}",
                 AutomationId = $"sos:call:{resource.Id}",
+                FontSize = 20,
+                MinimumHeightRequest = 64,
+                Margin = new Thickness(0, 4, 0, 0),
                 Command = new Command(async () => await CallAsync(resource.PhoneNumber!)),
             });
         }
 
         return new Border
         {
-            Padding = new Thickness(16),
-            StrokeThickness = 1,
-            Stroke = Color.FromArgb("#40808080"),
+            Style = AppResources.StyleOf("Card"),
+            Padding = new Thickness(20, 16),
             Content = lines,
         };
     }

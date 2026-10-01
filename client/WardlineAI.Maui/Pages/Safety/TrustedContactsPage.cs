@@ -1,3 +1,5 @@
+using WardlineAI.Maui.Controls;
+
 namespace WardlineAI.Maui.Pages.Safety;
 
 public sealed class TrustedContactsPage : ContentPage
@@ -5,6 +7,7 @@ public sealed class TrustedContactsPage : ContentPage
     private readonly TrustedContactsService _contacts;
     private readonly IConsentStore _consent;
     private readonly VerticalStackLayout _list = new() { Spacing = 12 };
+    private readonly Button _addButton;
 
     private bool _busy;
 
@@ -16,7 +19,7 @@ public sealed class TrustedContactsPage : ContentPage
         Title = SafetyLabels.ContactsTitle;
         Shell.SetNavBarIsVisible(this, true);
 
-        var addButton = new Button
+        _addButton = new Button
         {
             Text = SafetyLabels.AddContact,
             AutomationId = "trusted-contacts:add",
@@ -29,7 +32,7 @@ public sealed class TrustedContactsPage : ContentPage
             {
                 Padding = new Thickness(24, 24, 24, 112),
                 Spacing = 16,
-                Children = { addButton, _list },
+                Children = { _addButton, _list },
             },
         };
 
@@ -77,32 +80,94 @@ public sealed class TrustedContactsPage : ContentPage
             return;
         }
 
-        if (await PromptForContactAsync(existing: null) is not { } input)
-        {
-            return;
-        }
-
-        try
-        {
-            await _contacts.CreateAsync(input);
-            await LoadAsync();
-        }
-        catch (Exception)
-        {
-            await DisplayAlertAsync(SafetyLabels.ContactsTitle, SafetyLabels.SaveFailed, SafetyLabels.Cancel);
-        }
+        ShowForm(existing: null);
     }
 
-    private async Task EditAsync(TrustedContact contact)
+    private void ShowForm(TrustedContact? existing)
     {
-        if (await PromptForContactAsync(contact) is not { } input)
-        {
-            return;
-        }
+        _addButton.IsVisible = false;
 
+        var name = FormEntry(existing?.Name, Keyboard.Default, "trusted-contacts:field:name");
+        var phone = FormEntry(existing?.PhoneNumber, Keyboard.Telephone, "trusted-contacts:field:phone");
+        var email = FormEntry(existing?.Email, Keyboard.Email, "trusted-contacts:field:email");
+        var relationship = FormEntry(existing?.Relationship, Keyboard.Default, "trusted-contacts:field:relationship");
+
+        var nameError = ErrorLabel("trusted-contacts:error:name");
+        var phoneError = ErrorLabel("trusted-contacts:error:phone");
+        var emailError = ErrorLabel("trusted-contacts:error:email");
+
+        var save = new Button
+        {
+            Text = SafetyLabels.Save,
+            AutomationId = "trusted-contacts:save",
+        };
+
+        save.Clicked += async (_, _) =>
+        {
+            var nameProblem = TrustedContactValidation.NameError(name.Text);
+            var phoneProblem = TrustedContactValidation.PhoneError(phone.Text);
+            var emailProblem = TrustedContactValidation.EmailError(email.Text);
+
+            ShowError(nameError, nameProblem);
+            ShowError(phoneError, phoneProblem);
+            ShowError(emailError, emailProblem);
+
+            if (nameProblem is not null || phoneProblem is not null || emailProblem is not null)
+            {
+                return;
+            }
+
+            var input = new TrustedContactInput(
+                name.Text!.Trim(),
+                phone.Text!.Trim(),
+                (email.Text ?? string.Empty).Trim(),
+                (relationship.Text ?? string.Empty).Trim(),
+                existing?.Priority);
+
+            await SaveAsync(existing, input);
+        };
+
+        var cancel = new Button
+        {
+            Text = SafetyLabels.Cancel,
+            AutomationId = "trusted-contacts:cancel",
+            Style = AppResources.StyleOf("SecondaryButton"),
+            Command = new Command(async () => await LoadAsync()),
+        };
+
+        Show(new Border
+        {
+            Style = AppResources.StyleOf("Card"),
+            Padding = new Thickness(20, 16),
+            Content = new VerticalStackLayout
+            {
+                Spacing = 16,
+                Children =
+                {
+                    Field(SafetyLabels.NamePrompt, name, nameError),
+                    Field(SafetyLabels.PhonePrompt, phone, phoneError),
+                    Field(SafetyLabels.EmailPrompt, email, emailError),
+                    Field(SafetyLabels.RelationshipPrompt, relationship, null),
+                    save,
+                    cancel,
+                },
+            },
+        });
+    }
+
+    private async Task SaveAsync(TrustedContact? existing, TrustedContactInput input)
+    {
         try
         {
-            await _contacts.UpdateAsync(contact.Id, input);
+            if (existing is null)
+            {
+                await _contacts.CreateAsync(input);
+            }
+            else
+            {
+                await _contacts.UpdateAsync(existing.Id, input);
+            }
+
             await LoadAsync();
         }
         catch (Exception)
@@ -114,7 +179,10 @@ public sealed class TrustedContactsPage : ContentPage
     private async Task DeleteAsync(TrustedContact contact)
     {
         var confirmed = await DisplayAlertAsync(
-            SafetyLabels.DeleteContact, contact.Name, SafetyLabels.DeleteContact, SafetyLabels.Cancel);
+            SafetyLabels.DeleteTitle,
+            string.Format(SafetyLabels.DeleteBody, contact.Name),
+            SafetyLabels.DeleteContact,
+            SafetyLabels.Cancel);
 
         if (!confirmed)
         {
@@ -132,45 +200,60 @@ public sealed class TrustedContactsPage : ContentPage
         }
     }
 
-    private async Task<TrustedContactInput?> PromptForContactAsync(TrustedContact? existing)
+    private static Entry FormEntry(string? text, Keyboard keyboard, string automationId) =>
+        new BorderlessEntry { Text = text, Keyboard = keyboard, AutomationId = automationId };
+
+    private static Label ErrorLabel(string automationId) =>
+        new()
+        {
+            AutomationId = automationId,
+            Style = AppResources.StyleOf("CaptionLabel"),
+            TextColor = AppResources.ColorOf("Text"),
+            IsVisible = false,
+        };
+
+    private static void ShowError(Label label, string? message)
     {
-        var name = await DisplayPromptAsync(
-            SafetyLabels.ContactsTitle, SafetyLabels.NamePrompt, initialValue: existing?.Name);
-
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            return null;
-        }
-
-        var phoneNumber = await DisplayPromptAsync(
-            SafetyLabels.ContactsTitle, SafetyLabels.PhonePrompt,
-            initialValue: existing?.PhoneNumber, keyboard: Keyboard.Telephone);
-
-        if (string.IsNullOrWhiteSpace(phoneNumber))
-        {
-            return null;
-        }
-
-        var email = await DisplayPromptAsync(
-            SafetyLabels.ContactsTitle, SafetyLabels.EmailPrompt,
-            initialValue: existing?.Email, keyboard: Keyboard.Email);
-
-        var relationship = await DisplayPromptAsync(
-            SafetyLabels.ContactsTitle, SafetyLabels.RelationshipPrompt, initialValue: existing?.Relationship);
-
-        return new TrustedContactInput(
-            name.Trim(), phoneNumber.Trim(), email?.Trim(), relationship?.Trim(), existing?.Priority);
+        label.Text = message;
+        label.IsVisible = message is not null;
     }
 
-    private void ShowLoading() =>
+    private static VerticalStackLayout Field(string label, Entry entry, Label? error)
+    {
+        var field = new VerticalStackLayout
+        {
+            Spacing = 6,
+            Children =
+            {
+                new Label { Text = label, Style = AppResources.StyleOf("CaptionLabel"), FontAttributes = FontAttributes.Bold },
+                new Border
+                {
+                    Style = AppResources.StyleOf("InputFrame"),
+                    Content = entry,
+                },
+            },
+        };
+
+        if (error is not null)
+        {
+            field.Add(error);
+        }
+
+        return field;
+    }
+
+    private void ShowLoading()
+    {
+        _addButton.IsVisible = true;
+
         Show(new ActivityIndicator { IsRunning = true, HorizontalOptions = LayoutOptions.Center });
+    }
 
     private void ShowError() =>
         Show(
             new Label
             {
                 Text = SafetyLabels.LoadFailed,
-                FontSize = 16,
                 HorizontalTextAlignment = TextAlignment.Center,
             },
             new Button
@@ -183,14 +266,23 @@ public sealed class TrustedContactsPage : ContentPage
 
     private void ShowContacts(IReadOnlyList<TrustedContact> contacts)
     {
+        _addButton.IsVisible = true;
+
         if (contacts.Count == 0)
         {
-            Show(new Label
-            {
-                Text = SafetyLabels.NoContacts,
-                FontSize = 16,
-                HorizontalTextAlignment = TextAlignment.Center,
-            });
+            Show(
+                new Label
+                {
+                    Text = SafetyLabels.NoContacts,
+                    Style = AppResources.StyleOf("HeadingLabel"),
+                    HorizontalTextAlignment = TextAlignment.Center,
+                },
+                new Label
+                {
+                    Text = SafetyLabels.NoContactsHint,
+                    TextColor = AppResources.ColorOf("TextMuted"),
+                    HorizontalTextAlignment = TextAlignment.Center,
+                });
 
             return;
         }
@@ -209,44 +301,51 @@ public sealed class TrustedContactsPage : ContentPage
                 {
                     Text = contact.Name,
                     AutomationId = $"trusted-contacts:name:{contact.Id}",
-                    FontSize = 17,
-                    FontAttributes = FontAttributes.Bold,
+                    Style = AppResources.StyleOf("HeadingLabel"),
                 },
-                new Label { Text = contact.PhoneNumber, FontSize = 14, Opacity = 0.85 },
+                new Label { Text = contact.PhoneNumber },
             },
         };
 
         if (!string.IsNullOrWhiteSpace(contact.Relationship))
         {
-            details.Add(new Label { Text = contact.Relationship, FontSize = 13, Opacity = 0.7 });
+            details.Add(new Label { Text = contact.Relationship, Style = AppResources.StyleOf("CaptionLabel") });
         }
 
-        var actions = new HorizontalStackLayout
+        var edit = new Button
         {
-            Spacing = 12,
-            Children =
-            {
-                new Button
-                {
-                    Text = SafetyLabels.EditContact,
-                    AutomationId = $"trusted-contacts:edit:{contact.Id}",
-                    Command = new Command(async () => await EditAsync(contact)),
-                },
-                new Button
-                {
-                    Text = SafetyLabels.DeleteContact,
-                    AutomationId = $"trusted-contacts:delete:{contact.Id}",
-                    Command = new Command(async () => await DeleteAsync(contact)),
-                },
-            },
+            Text = SafetyLabels.EditContact,
+            AutomationId = $"trusted-contacts:edit:{contact.Id}",
+            Style = AppResources.StyleOf("SecondaryButton"),
+            Command = new Command(() => ShowForm(contact)),
         };
+
+        var delete = new Button
+        {
+            Text = SafetyLabels.DeleteContact,
+            AutomationId = $"trusted-contacts:delete:{contact.Id}",
+            Style = AppResources.StyleOf("TextButton"),
+            Command = new Command(async () => await DeleteAsync(contact)),
+        };
+
+        var actions = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Star),
+            },
+            ColumnSpacing = 12,
+        };
+
+        actions.Add(edit, 0);
+        actions.Add(delete, 1);
 
         return new Border
         {
-            Padding = new Thickness(16),
-            StrokeThickness = 1,
-            Stroke = Color.FromArgb("#40808080"),
-            Content = new VerticalStackLayout { Spacing = 8, Children = { details, actions } },
+            Style = AppResources.StyleOf("Card"),
+            Padding = new Thickness(20, 16),
+            Content = new VerticalStackLayout { Spacing = 12, Children = { details, actions } },
         };
     }
 
