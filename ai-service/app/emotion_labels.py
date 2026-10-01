@@ -28,6 +28,7 @@ DEFAULT_MODEL_PATH: Final[Path] = (
     Path(__file__).resolve().parent.parent / "models" / "emotion_classifier.joblib"
 )
 
+
 def apply_crisis_threshold(
     class_probabilities: dict[str, float], crisis_threshold: float
 ) -> tuple[str, float]:

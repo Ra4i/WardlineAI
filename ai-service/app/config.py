@@ -5,6 +5,7 @@ from pathlib import Path
 from app.emotion_labels import DEFAULT_MODEL_PATH as DEFAULT_EMOTION_MODEL_PATH
 from app.risk_predictor_labels import DEFAULT_MODEL_PATH as DEFAULT_RISK_MODEL_PATH
 
+
 @dataclass(frozen=True)
 class Settings:
     """Runtime configuration, read once from the process environment."""

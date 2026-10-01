@@ -111,6 +111,7 @@ _THRESHOLD_CANDIDATES: Final[tuple[float, ...]] = tuple(
 
 METRICS_REPORT_PATH: Final[Path] = DEFAULT_MODEL_PATH.parent / "emotion_classifier_metrics.txt"
 
+
 def load_dataset() -> tuple[list[str], list[str]]:
     """Every curated example, flattened out of EXAMPLES into parallel lists."""
     texts: list[str] = []
@@ -121,6 +122,7 @@ def load_dataset() -> tuple[list[str], list[str]]:
         labels.extend([label] * len(examples))
 
     return texts, labels
+
 
 def split_dataset(
     texts: list[str], labels: list[str]
@@ -139,6 +141,7 @@ def split_dataset(
 
     return (train_texts, train_labels), (test_texts, test_labels)
 
+
 def _class_weights(labels: list[str]) -> dict[str, float]:
     """Balanced weights, then CRISIS_WEIGHT_BOOST applied on top of
     crisis-risk alone — see "The crisis-risk recall trade-off" above."""
@@ -149,6 +152,7 @@ def _class_weights(labels: list[str]) -> dict[str, float]:
     weights[CRISIS_RISK_TAG] = weights[CRISIS_RISK_TAG] * CRISIS_WEIGHT_BOOST
 
     return weights
+
 
 def build_pipeline(class_weight: dict[str, float]) -> Pipeline:
     from sklearn.feature_extraction.text import TfidfVectorizer
@@ -174,6 +178,7 @@ def build_pipeline(class_weight: dict[str, float]) -> Pipeline:
         ]
     )
 
+
 def _predict_with_threshold(pipeline: Pipeline, texts: list[str], threshold: float) -> list[str]:
     probabilities = pipeline.predict_proba(texts)
     classes = pipeline.classes_
@@ -186,6 +191,7 @@ def _predict_with_threshold(pipeline: Pipeline, texts: list[str], threshold: flo
         predictions.append(tag)
 
     return predictions
+
 
 def _tune_crisis_threshold(
     train_texts: list[str], train_labels: list[str], class_weight: dict[str, float]
@@ -243,6 +249,7 @@ def _tune_crisis_threshold(
 
     return _THRESHOLD_CANDIDATES[-1]
 
+
 def train() -> None:
     texts, labels = load_dataset()
     (train_texts, train_labels), (test_texts, test_labels) = split_dataset(texts, labels)
@@ -293,6 +300,7 @@ def train() -> None:
 
     print(f"\nSaved model artifact to {DEFAULT_MODEL_PATH}")
     print(f"Saved metrics report to {METRICS_REPORT_PATH}")
+
 
 if __name__ == "__main__":
     train()

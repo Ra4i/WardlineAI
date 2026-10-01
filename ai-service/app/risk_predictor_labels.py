@@ -45,6 +45,7 @@ FEATURE_NAMES: Final[tuple[str, ...]] = (
     "completion_trend",
 )
 
+
 def _slope(values: list[float]) -> float:
     """Least-squares slope of ``values`` against its own index — points per
     day, on whichever scale ``values`` is in. Zero for fewer than two points;
@@ -65,6 +66,7 @@ def _slope(values: list[float]) -> float:
     denominator = sum((x - x_mean) ** 2 for x in xs)
 
     return numerator / denominator if denominator else 0.0
+
 
 def build_features(
     craving: list[int],
@@ -105,6 +107,7 @@ def build_features(
         "completion_rate": completion_rate,
         "completion_trend": completion_trend,
     }
+
 
 def feature_vector(features: dict[str, float]) -> list[float]:
     """``features`` (as ``build_features`` returns it) in the fixed column

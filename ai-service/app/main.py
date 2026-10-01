@@ -9,6 +9,7 @@ from app.risk_prediction import ChatSignal, DiarySignal, TaskSignal, predict_ris
 from app.risk_predictor import RiskPredictor
 from app.risk_predictor_labels import MAXIMUM_DIARY_DAYS
 
+
 class PredictRiskDiaryEntryRequest(BaseModel):
     """One diary entry's contribution to a risk forecast.
 
@@ -25,6 +26,7 @@ class PredictRiskDiaryEntryRequest(BaseModel):
     craving: int
     triggers: list[str] = Field(default_factory=list)
 
+
 class PredictRiskChatSignalRequest(BaseModel):
     """One chat turn's emotion tag, as TASK-019 attaches it to a stored message."""
 
@@ -32,6 +34,7 @@ class PredictRiskChatSignalRequest(BaseModel):
 
     entry_date: date = Field(alias="entryDate")
     emotion_tag: str = Field(alias="emotionTag")
+
 
 class PredictRiskTaskSignalRequest(BaseModel):
     """Whether one planned task was completed, on the day it was due."""
@@ -41,12 +44,14 @@ class PredictRiskTaskSignalRequest(BaseModel):
     entry_date: date = Field(alias="entryDate")
     completed: bool
 
+
 class PredictRiskRequest(BaseModel):
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
     diary: list[PredictRiskDiaryEntryRequest] = Field(default_factory=list)
     chat: list[PredictRiskChatSignalRequest] = Field(default_factory=list)
     tasks: list[PredictRiskTaskSignalRequest] = Field(default_factory=list)
+
 
 class PredictRiskMlDiaryEntryRequest(BaseModel):
     """One diary entry's contribution to the trained risk predictor.
@@ -66,6 +71,7 @@ class PredictRiskMlDiaryEntryRequest(BaseModel):
     craving: int
     used_today: bool = Field(alias="usedToday")
 
+
 class PredictRiskMlChatSignalRequest(BaseModel):
     """One chat turn's emotion tag, as TASK-019 attaches it to a stored message."""
 
@@ -73,6 +79,7 @@ class PredictRiskMlChatSignalRequest(BaseModel):
 
     entry_date: date = Field(alias="entryDate")
     emotion_tag: str = Field(alias="emotionTag")
+
 
 class PredictRiskMlTaskSignalRequest(BaseModel):
     """Whether one planned task was completed, on the day it was due."""
@@ -82,6 +89,7 @@ class PredictRiskMlTaskSignalRequest(BaseModel):
     entry_date: date = Field(alias="entryDate")
     completed: bool
 
+
 class PredictRiskMlRequest(BaseModel):
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
@@ -89,12 +97,14 @@ class PredictRiskMlRequest(BaseModel):
     chat: list[PredictRiskMlChatSignalRequest] = Field(default_factory=list)
     tasks: list[PredictRiskMlTaskSignalRequest] = Field(default_factory=list)
 
+
 class ClassifyEmotionRequest(BaseModel):
     """The one message POST /classify-emotion tags."""
 
     model_config = ConfigDict(extra="ignore")
 
     message: str
+
 
 def create_app() -> FastAPI:
     settings = Settings.from_env()
@@ -164,5 +174,6 @@ def create_app() -> FastAPI:
         return result.as_dict()
 
     return app
+
 
 app = create_app()

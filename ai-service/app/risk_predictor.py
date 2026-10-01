@@ -27,12 +27,14 @@ from app.risk_predictor_labels import (
 )
 from app.risk_strategies import STRATEGIES
 
+
 class RiskPredictorError(RuntimeError):
     """The model artifact could not be loaded, or does not match this
     service's taxonomy or feature set. Raised out of RiskPredictor.__init__,
     which app/main.py calls at startup rather than on the first request — an
     untrained or missing artifact must crash the process immediately, not
     serve guesses until someone notices."""
+
 
 @dataclass(frozen=True)
 class RiskAssessment:
@@ -61,6 +63,7 @@ class RiskAssessment:
             body["strategy"] = self.strategy
 
         return body
+
 
 class RiskPredictor:
     """Wraps one loaded artifact — a scikit-learn pipeline plus the label and

@@ -43,6 +43,7 @@ from statistics import median
 
 from app import risk_prediction_config as tuning
 
+
 @dataclass(frozen=True)
 class DiarySignal:
     """One diary entry's contribution to a risk forecast.
@@ -56,6 +57,7 @@ class DiarySignal:
     entry_date: date
     craving: int
     triggers: tuple[str, ...] = ()
+
 
 @dataclass(frozen=True)
 class ChatSignal:
@@ -71,12 +73,14 @@ class ChatSignal:
     entry_date: date
     emotion_tag: str
 
+
 @dataclass(frozen=True)
 class TaskSignal:
     """Whether one planned task was completed, on the day it was due."""
 
     entry_date: date
     completed: bool
+
 
 @dataclass(frozen=True)
 class Prediction:
@@ -101,6 +105,7 @@ class Prediction:
             "strength": round(self.strength, 3),
         }
 
+
 @dataclass(frozen=True)
 class RiskPrediction:
     status: str
@@ -117,6 +122,7 @@ class RiskPrediction:
             "minimumEntries": self.minimum_entries,
             "predictions": [prediction.as_dict() for prediction in self.predictions],
         }
+
 
 def predict_risk(
     diary: list[DiarySignal],
@@ -169,6 +175,7 @@ def predict_risk(
         predictions=found[: tuning.MAXIMUM_PREDICTIONS],
     )
 
+
 def _weekday_spike(entries: list[DiarySignal]) -> Prediction | None:
     """The weekday whose craving runs highest against the person's own median.
 
@@ -215,6 +222,7 @@ def _weekday_spike(entries: list[DiarySignal]) -> Prediction | None:
         strength=delta - tuning.WEEKDAY_SPIKE_DELTA,
     )
 
+
 def _trigger_correlation(
     entries: list[DiarySignal], craving_by_date: dict[date, list[int]]
 ) -> Prediction | None:
@@ -237,6 +245,7 @@ def _trigger_correlation(
         strength=delta - tuning.MINIMUM_TAG_CORRELATION_DELTA,
     )
 
+
 def _emotion_correlation(
     chat: list[ChatSignal], craving_by_date: dict[date, list[int]]
 ) -> Prediction | None:
@@ -256,6 +265,7 @@ def _emotion_correlation(
         strategy=tuning.EMOTION_CORRELATION_STRATEGY,
         strength=delta - tuning.MINIMUM_TAG_CORRELATION_DELTA,
     )
+
 
 def _completion_correlation(
     tasks: list[TaskSignal], craving_by_date: dict[date, list[int]]
@@ -299,6 +309,7 @@ def _completion_correlation(
         strategy=tuning.COMPLETION_CORRELATION_STRATEGY,
         strength=delta - tuning.COMPLETION_CORRELATION_DELTA,
     )
+
 
 def _tag_correlation(
     tag_dates: dict[str, tuple[set[date], str]],
@@ -344,6 +355,7 @@ def _tag_correlation(
 
     return best
 
+
 def _tag_dates_from_diary(entries: list[DiarySignal]) -> dict[str, tuple[set[date], str]]:
     """Diary trigger tags, and every date each one appeared on."""
     dates_by_key: defaultdict[str, set[date]] = defaultdict(set)
@@ -355,6 +367,7 @@ def _tag_dates_from_diary(entries: list[DiarySignal]) -> dict[str, tuple[set[dat
 
     return {key: (dates, _label(spellings[key])) for key, dates in dates_by_key.items()}
 
+
 def _tag_dates_from_chat(signals: list[ChatSignal]) -> dict[str, tuple[set[date], str]]:
     """Chat emotion tags, and every date each one was sent on."""
     dates_by_key: defaultdict[str, set[date]] = defaultdict(set)
@@ -364,6 +377,7 @@ def _tag_dates_from_chat(signals: list[ChatSignal]) -> dict[str, tuple[set[date]
         _record_tag(signal.emotion_tag, signal.entry_date, dates_by_key, spellings)
 
     return {key: (dates, _label(spellings[key])) for key, dates in dates_by_key.items()}
+
 
 def _record_tag(
     tag: str,
@@ -386,6 +400,7 @@ def _record_tag(
     key = cleaned.casefold()
     dates_by_key[key].add(entry_date)
     spellings[key][cleaned] += 1
+
 
 def _label(spellings: Counter[str]) -> str:
     """The spelling someone used most often, ties broken alphabetically."""

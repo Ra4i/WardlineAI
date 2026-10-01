@@ -71,6 +71,7 @@ MINIMUM_TEST_F1_MACRO: Final[float] = 0.65
 
 METRICS_PATH: Final[Path] = DEFAULT_MODEL_PATH.parent / "risk_predictor_metrics.json"
 
+
 def _feature_matrix(histories: list[SyntheticHistory]) -> tuple[list[list[float]], list[str]]:
     rows = [
         feature_vector(
@@ -88,6 +89,7 @@ def _feature_matrix(histories: list[SyntheticHistory]) -> tuple[list[list[float]
 
     return rows, labels
 
+
 def build_pipeline() -> Pipeline:
     return Pipeline(
         [
@@ -102,6 +104,7 @@ def build_pipeline() -> Pipeline:
             ),
         ]
     )
+
 
 def train() -> None:
     histories = generate_dataset(N_SAMPLES_DEFAULT, seed=RANDOM_STATE)
@@ -172,6 +175,7 @@ def train() -> None:
 
     print(f"\nSaved model artifact to {DEFAULT_MODEL_PATH}")
     print(f"Saved metrics report to {METRICS_PATH}")
+
 
 if __name__ == "__main__":
     train()

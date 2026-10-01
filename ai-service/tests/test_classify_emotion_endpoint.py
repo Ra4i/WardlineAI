@@ -25,8 +25,10 @@ REPRESENTATIVE_MESSAGES: dict[str, str] = {
     "crisis-risk": "Искам да се самоубия тази вечер, вече реших.",
 }
 
+
 def classify(message: str):
     return client.post("/classify-emotion", json={"message": message})
+
 
 def test_the_response_shape_is_exactly_a_tag_and_a_confidence():
     body = classify("Днес се чувствам добре.").json()
@@ -35,20 +37,24 @@ def test_the_response_shape_is_exactly_a_tag_and_a_confidence():
     assert isinstance(body["tag"], str)
     assert isinstance(body["confidence"], float)
 
+
 def test_an_empty_message_is_refused():
     response = classify("")
 
     assert response.status_code == 400
+
 
 def test_a_whitespace_only_message_is_refused():
     response = classify("   \n\t  ")
 
     assert response.status_code == 400
 
+
 def test_a_missing_message_field_is_refused():
     response = client.post("/classify-emotion", json={})
 
     assert response.status_code == 422
+
 
 def test_a_representative_message_per_tag_returns_a_valid_taxonomy_tag():
     for expected_tag, message in REPRESENTATIVE_MESSAGES.items():
@@ -61,10 +67,12 @@ def test_a_representative_message_per_tag_returns_a_valid_taxonomy_tag():
         assert body["tag"] in EMOTION_TAGS, (expected_tag, body)
         assert 0.0 <= body["confidence"] <= 1.0
 
+
 def test_an_unambiguous_crisis_message_is_tagged_crisis_risk():
     body = classify(REPRESENTATIVE_MESSAGES[CRISIS_RISK_TAG]).json()
 
     assert body["tag"] == CRISIS_RISK_TAG
+
 
 def test_extra_fields_are_tolerated():
     response = client.post(
@@ -73,6 +81,7 @@ def test_extra_fields_are_tolerated():
     )
 
     assert response.status_code == 200
+
 
 def test_classify_emotion_holds_no_database_credentials():
     classify("Добре съм.")

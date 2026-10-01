@@ -27,6 +27,7 @@ client = TestClient(app)
 
 START = date(2026, 3, 2)
 
+
 def diary_entry(day: int, mood: int = 5, craving: int = 2, used_today: bool = False) -> dict:
     return {
         "entryDate": (START + timedelta(days=day)).isoformat(),
@@ -35,11 +36,14 @@ def diary_entry(day: int, mood: int = 5, craving: int = 2, used_today: bool = Fa
         "usedToday": used_today,
     }
 
+
 def chat_signal(day: int, emotion_tag: str) -> dict:
     return {"entryDate": (START + timedelta(days=day)).isoformat(), "emotionTag": emotion_tag}
 
+
 def task_signal(day: int, completed: bool) -> dict:
     return {"entryDate": (START + timedelta(days=day)).isoformat(), "completed": completed}
+
 
 def predict(
     diary: list[dict], chat: list[dict] | None = None, tasks: list[dict] | None = None
@@ -52,6 +56,7 @@ def predict(
     assert response.status_code == 200
 
     return response.json()
+
 
 def _synthetic_request(seed: int) -> dict:
     """One synthetic history, in exactly the shape the backend would send —
@@ -74,6 +79,7 @@ def _synthetic_request(seed: int) -> dict:
 
     return {"diary": diary, "chat": chat, "tasks": tasks}
 
+
 def test_an_empty_bundle_comes_back_as_not_enough_data():
     body = predict(diary=[])
 
@@ -84,6 +90,7 @@ def test_an_empty_bundle_comes_back_as_not_enough_data():
     assert "confidence" not in body
     assert "strategy" not in body
 
+
 def test_a_sparse_diary_below_the_minimum_comes_back_as_not_enough_data():
     entries = [diary_entry(day, craving=day) for day in range(MINIMUM_DIARY_DAYS - 1)]
 
@@ -93,11 +100,13 @@ def test_a_sparse_diary_below_the_minimum_comes_back_as_not_enough_data():
     assert body["daysProvided"] == MINIMUM_DIARY_DAYS - 1
     assert "prediction" not in body
 
+
 def test_a_request_with_no_fields_at_all_is_accepted():
     response = client.post("/predict-risk-ml", json={})
 
     assert response.status_code == 200
     assert response.json()["status"] == STATUS_NOT_ENOUGH_DATA
+
 
 def test_rich_synthetic_input_yields_a_valid_prediction_and_a_strategy():
     body = predict(**_synthetic_request(seed=1))
@@ -109,6 +118,7 @@ def test_rich_synthetic_input_yields_a_valid_prediction_and_a_strategy():
     assert 0.0 <= body["confidence"] <= 1.0
     assert isinstance(body["strategy"], str) and body["strategy"]
 
+
 def test_several_rich_synthetic_bundles_all_yield_valid_predictions():
     for seed in range(5):
         body = predict(**_synthetic_request(seed=seed))
@@ -117,6 +127,7 @@ def test_several_rich_synthetic_bundles_all_yield_valid_predictions():
         assert body["prediction"] in RISK_CATEGORIES
         assert body["strategy"]
 
+
 def test_diary_alone_without_chat_or_tasks_still_yields_a_prediction():
     entries = [diary_entry(day, mood=6, craving=3) for day in range(WINDOW_DAYS)]
 
@@ -124,6 +135,7 @@ def test_diary_alone_without_chat_or_tasks_still_yields_a_prediction():
 
     assert body["status"] == STATUS_OK
     assert body["prediction"] in RISK_CATEGORIES
+
 
 def test_extra_fields_on_a_forwarded_row_are_tolerated():
     entry = diary_entry(0)
@@ -134,6 +146,7 @@ def test_extra_fields_on_a_forwarded_row_are_tolerated():
 
     assert response.status_code == 200
 
+
 def test_a_malformed_entry_is_refused_rather_than_guessed_at():
     response = client.post(
         "/predict-risk-ml",
@@ -141,6 +154,7 @@ def test_a_malformed_entry_is_refused_rather_than_guessed_at():
     )
 
     assert response.status_code == 422
+
 
 def test_a_missing_required_diary_field_is_refused():
     response = client.post(
@@ -150,10 +164,12 @@ def test_a_missing_required_diary_field_is_refused():
 
     assert response.status_code == 422
 
+
 def test_the_service_remembers_nothing_between_requests():
     request = _synthetic_request(seed=7)
 
     assert predict(**request) == predict(**request)
+
 
 def test_predict_risk_ml_holds_no_database_credentials():
     predict(**_synthetic_request(seed=2))

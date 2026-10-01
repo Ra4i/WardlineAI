@@ -76,6 +76,7 @@ CRAVING_DELTA_SCALE: Final[float] = 5.0
 ELEVATED_RISK_THRESHOLD: Final[float] = 0.10
 HIGH_RISK_THRESHOLD: Final[float] = 0.24
 
+
 @dataclass(frozen=True)
 class SyntheticHistory:
     craving: list[int]
@@ -85,17 +86,20 @@ class SyntheticHistory:
     completed: list[bool]
     label: str
 
+
 def _negative_ratio(tags: list[str]) -> float:
     if not tags:
         return 0.0
 
     return sum(1 for tag in tags if tag in NEGATIVE_EMOTION_TAGS) / len(tags)
 
+
 def _completion_rate(completed: list[bool]) -> float:
     if not completed:
         return 0.0
 
     return sum(1 for done in completed if done) / len(completed)
+
 
 def label_history(
     craving: list[int], mood: list[int], emotion_tags: list[str], completed: list[bool]
@@ -137,8 +141,10 @@ def label_history(
 
     return "stable"
 
+
 def _clip(value: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, value))
+
 
 def _sample_emotion_tag(rng: random.Random, negative_probability: float) -> str:
     if rng.random() < negative_probability:
@@ -148,6 +154,7 @@ def _sample_emotion_tag(rng: random.Random, negative_probability: float) -> str:
         return rng.choices(tags, weights=weights, k=1)[0]
 
     return rng.choice(POSITIVE_EMOTION_TAGS)
+
 
 def _generate_history(rng: random.Random) -> SyntheticHistory:
     baseline_craving = rng.uniform(1.0, 6.0)
@@ -193,6 +200,7 @@ def _generate_history(rng: random.Random) -> SyntheticHistory:
         label=label,
     )
 
+
 def generate_dataset(n_samples: int = N_SAMPLES_DEFAULT, seed: int = 42) -> list[SyntheticHistory]:
     """``n_samples`` independently generated, independently labeled synthetic
     histories. Deterministic in ``seed`` — the same seed reproduces the exact
@@ -202,6 +210,7 @@ def generate_dataset(n_samples: int = N_SAMPLES_DEFAULT, seed: int = 42) -> list
 
     return [_generate_history(rng) for _ in range(n_samples)]
 
+
 def main() -> None:
     dataset = generate_dataset()
     counts = Counter(history.label for history in dataset)
@@ -210,6 +219,7 @@ def main() -> None:
     for category in RISK_CATEGORIES:
         share = counts.get(category, 0) / len(dataset)
         print(f"  {category}: {counts.get(category, 0)} ({share:.1%})")
+
 
 if __name__ == "__main__":
     main()

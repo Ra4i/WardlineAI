@@ -14,13 +14,16 @@ from training.train_risk_predictor import (
     MINIMUM_TEST_F1_MACRO,
 )
 
+
 def _load_metrics() -> dict[str, object]:
     return json.loads(METRICS_PATH.read_text(encoding="utf-8"))
+
 
 def test_the_metrics_file_exists_and_is_readable():
     metrics = _load_metrics()
 
     assert isinstance(metrics, dict)
+
 
 def test_train_and_test_metrics_clear_the_documented_minimum():
     metrics = _load_metrics()
@@ -30,11 +33,13 @@ def test_train_and_test_metrics_clear_the_documented_minimum():
     assert 0.0 <= metrics["train_accuracy"] <= 1.0
     assert 0.0 <= metrics["train_f1_macro"] <= 1.0
 
+
 def test_the_metrics_file_records_the_documented_thresholds():
     metrics = _load_metrics()
 
     assert metrics["minimum_test_accuracy"] == MINIMUM_TEST_ACCURACY
     assert metrics["minimum_test_f1_macro"] == MINIMUM_TEST_F1_MACRO
+
 
 def test_the_metrics_file_names_the_feature_set_and_taxonomy_actually_shipped():
     metrics = _load_metrics()
@@ -42,12 +47,14 @@ def test_the_metrics_file_names_the_feature_set_and_taxonomy_actually_shipped():
     assert metrics["feature_names"] == list(FEATURE_NAMES)
     assert metrics["labels"] == list(RISK_CATEGORIES)
 
+
 def test_the_metrics_file_reports_sample_counts_and_a_training_date():
     metrics = _load_metrics()
 
     assert metrics["n_train_samples"] > 0
     assert metrics["n_test_samples"] > 0
     assert isinstance(metrics["training_date"], str) and metrics["training_date"]
+
 
 def test_the_metrics_file_names_the_data_as_synthetic_not_real_outcomes():
     metrics = _load_metrics()
