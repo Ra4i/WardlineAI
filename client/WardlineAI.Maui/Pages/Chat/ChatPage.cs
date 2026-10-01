@@ -1,31 +1,35 @@
+using System.Text;
+using Microsoft.Maui.Controls.Shapes;
+using WardlineAI.Maui.Controls;
+
 namespace WardlineAI.Maui.Pages.Chat;
 
-// The 24/7 companion chat. The page is deliberately thin, the same way
-// DiaryPage is: what a reply says and which options follow it lives in the
-// AI service's guided flow, reached through ChatService and, past that, the
-// hub — this file renders whatever comes back and collects taps.
-//
-// One page, two personas — the same shape DashboardPage gives the three
-// dashboards: the mode changes only the title and the small avatar header,
-// never the mechanics of a turn. Which persona the AI service actually
-// answers with is resolved server-side from the account's own mode
-// (TASK-020's own requirement), not by anything this page sends — mode here
-// is cosmetic, matching what the hub has already decided on its own.
-//
-// DOES NOT IMPLEMENT: the full emotion taxonomy (TASK-019) — this screen
-// speaks to one person, in one voice, whichever persona that voice is.
 public abstract class ChatPage : ContentPage
 {
+    private const double BubbleMaxWidth = 320;
+
     private readonly ChatService _chat;
 
     private readonly VerticalStackLayout _messages = new() { Spacing = 12 };
     private readonly ScrollView _scroll;
-    private readonly Entry _input = new() { Placeholder = ChatLabels.InputPlaceholder };
-    private readonly Button _send = new() { Text = ChatLabels.Send };
+    private readonly Editor _input = new BorderlessEditor()
+    {
+        Placeholder = ChatLabels.InputPlaceholder,
+        AutoSize = EditorAutoSizeOption.TextChanges,
+        MaximumHeightRequest = 120,
+        BackgroundColor = Colors.Transparent,
+    };
 
-    // The current turn's tappable options, rendered as their own row so the
-    // next turn can remove exactly this and nothing else.
-    private View? _optionsRow;
+    private readonly Button _send = new()
+    {
+        Text = ChatLabels.Send,
+        MinimumWidthRequest = 96,
+        VerticalOptions = LayoutOptions.End,
+    };
+
+    private readonly View _header;
+    private View? _emptyNote;
+
     private bool _busy;
 
     protected ChatPage(AppMode mode, ChatService chat)
@@ -39,21 +43,26 @@ public abstract class ChatPage : ContentPage
         _send.Clicked += (_, _) => _ = SendFreeTextAsync();
         _input.Completed += (_, _) => _ = SendFreeTextAsync();
 
+        var inputFrame = new Border
+        {
+            Style = AppResources.StyleOf("InputFrame"),
+            Padding = new Thickness(12, 2),
+            VerticalOptions = LayoutOptions.End,
+            Content = _input,
+        };
+
         var inputRow = new Grid { ColumnSpacing = 8 };
         inputRow.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
         inputRow.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
-        inputRow.Add(_input, 0);
+        inputRow.Add(inputFrame, 0);
         inputRow.Add(_send, 1);
 
+        _header = PersonaHeader(mode);
         var crisisBanner = CrisisBanner();
 
         Content = new Grid
         {
-            // The generous bottom padding clears the floating SOS button
-            // every screen carries — see CrisisBanner for why this screen
-            // also puts a crisis-resources link in its own flow rather than
-            // relying on that button alone.
-            Padding = new Thickness(16, 16, 16, 112),
+            Padding = new Thickness(16, 12, 16, 96),
             RowSpacing = 12,
             RowDefinitions =
             {
@@ -62,12 +71,24 @@ public abstract class ChatPage : ContentPage
                 new RowDefinition(GridLength.Star),
                 new RowDefinition(GridLength.Auto),
             },
-            Children = { AvatarHeader(mode), crisisBanner, _scroll, inputRow },
+            Children = { _header, crisisBanner, _scroll, inputRow },
         };
 
         Grid.SetRow(crisisBanner, 1);
         Grid.SetRow(_scroll, 2);
         Grid.SetRow(inputRow, 3);
+    }
+
+    // With the keyboard open the window is short: drop the persona header to leave room
+    // for the conversation. The crisis banner and the input bar always stay.
+    protected override void OnSizeAllocated(double width, double height)
+    {
+        base.OnSizeAllocated(width, height);
+
+        if (height > 0)
+        {
+            _header.IsVisible = height >= 560;
+        }
     }
 
     protected override async void OnAppearing()
@@ -77,77 +98,42 @@ public abstract class ChatPage : ContentPage
         await LoadConversationAsync();
     }
 
-    // Loads whatever the caller's own conversation already holds, then reads
-    // where the guided flow currently stands so the right options appear
-    // beneath it. A conversation with no history yet has nothing stored to
-    // show, so the flow's own opening line is rendered straight from that
-    // second read instead — it is not persisted until the person actually
-    // sends something.
     private async Task LoadConversationAsync()
     {
         _messages.Clear();
-        ClearOptions();
-        _messages.Add(new ActivityIndicator { IsRunning = true, HorizontalOptions = LayoutOptions.Start });
+        _messages.Add(StatusRow(ChatLabels.Loading));
 
         try
         {
             var history = await _chat.GetHistoryAsync();
-            var current = await _chat.GetCurrentTurnAsync();
 
             _messages.Clear();
 
-            if (history.Count == 0 && current.IsError)
-            {
-                _messages.Add(Muted(ChatLabels.HistoryFailed));
-                AddRetry();
-                await ScrollToEndAsync();
-
-                return;
-            }
-
             if (history.Count == 0)
             {
-                _messages.Add(Muted(ChatLabels.EmptyHistory));
-
-                if (!current.IsError && current.ReplyText is { } opening)
+                _emptyNote = new Label
                 {
-                    _messages.Add(Bubble(ChatRoles.Assistant, opening));
-                }
+                    Text = ChatLabels.EmptyHistory,
+                    TextColor = AppResources.ColorOf("TextMuted"),
+                    HorizontalTextAlignment = TextAlignment.Center,
+                };
+                _messages.Add(_emptyNote);
             }
             else
             {
                 foreach (var message in history)
                 {
-                    _messages.Add(Bubble(message.Role, message.Content));
+                    _messages.Add(MessageView(message.Role, message.Content, message.CreatedAt));
                 }
-            }
-
-            if (current.IsError)
-            {
-                _messages.Add(Muted(ChatLabels.ReplyFailed));
-            }
-            else
-            {
-                ShowOptions(current.Options);
             }
         }
         catch (Exception)
         {
             _messages.Clear();
-            _messages.Add(Muted(ChatLabels.HistoryFailed));
-            AddRetry();
+            _messages.Add(ErrorCard(ChatLabels.HistoryFailed, () => _ = LoadConversationAsync()));
         }
 
         await ScrollToEndAsync();
-    }
-
-    private void AddRetry()
-    {
-        var retry = new Button { Text = ChatLabels.Retry, HorizontalOptions = LayoutOptions.Start };
-
-        retry.Clicked += (_, _) => _ = LoadConversationAsync();
-
-        _messages.Add(retry);
     }
 
     private async Task SendFreeTextAsync()
@@ -161,36 +147,73 @@ public abstract class ChatPage : ContentPage
 
         _input.Text = string.Empty;
 
-        await SendAsync(text, optionId: null);
+        await SendAsync(text);
     }
 
-    private Task SendOptionAsync(ChatOption option) =>
-        _busy ? Task.CompletedTask : SendAsync(option.Label, option.Id);
-
-    // One turn: shows what the person said, asks the flow engine what comes
-    // next, and shows its reply and the options that follow it. optionId is
-    // set only for a tapped option — everything else about a free-text turn
-    // and an option turn is handled identically from here on.
-    private async Task SendAsync(string text, string? optionId)
+    private async Task SendAsync(string text, bool addUserBubble = true)
     {
         _busy = true;
         _send.IsEnabled = false;
         _input.IsEnabled = false;
-        ClearOptions();
 
-        _messages.Add(Bubble(ChatRoles.User, text));
+        if (_emptyNote is not null)
+        {
+            _messages.Remove(_emptyNote);
+            _emptyNote = null;
+        }
+
+        if (addUserBubble)
+        {
+            _messages.Add(MessageView(ChatRoles.User, text, DateTimeOffset.Now));
+        }
+
+        var typing = TypingBubble();
+        _messages.Add(typing);
         await ScrollToEndAsync();
 
-        var turn = await _chat.SendMessageAsync(text, optionId);
+        var reply = new StringBuilder();
+        VerticalStackLayout? replyHost = null;
+        Label? replyLabel = null;
 
-        if (turn.IsError || turn.ReplyText is not { } replyText)
+        var turn = await _chat.SendMessageAsync(text, delta =>
         {
-            _messages.Add(Muted(ChatLabels.ReplyFailed));
+            reply.Append(delta);
+
+            if (replyHost is null)
+            {
+                _messages.Remove(typing);
+
+                replyLabel = new Label { TextColor = AppResources.ColorOf("Text") };
+                replyHost = new VerticalStackLayout
+                {
+                    HorizontalOptions = LayoutOptions.Start,
+                    Children = { Bubble(ChatRoles.Assistant, replyLabel) },
+                };
+                _messages.Add(replyHost);
+            }
+
+            replyLabel!.Text = reply.ToString();
+            _ = ScrollToEndAsync();
+        });
+
+        _messages.Remove(typing);
+
+        if (turn.IsError || replyHost is null)
+        {
+            if (replyHost is not null)
+            {
+                _messages.Remove(replyHost);
+            }
+
+            _messages.Add(ErrorCard(ChatLabels.ReplyFailed, () => _ = RetrySendAsync(text)));
         }
         else
         {
-            _messages.Add(Bubble(ChatRoles.Assistant, replyText));
-            ShowOptions(turn.Options);
+            // Redraw the finished reply so a crisis pointer becomes its own card.
+            var at = _messages.IndexOf(replyHost);
+
+            _messages.Remove(replyHost);
+            _messages.Insert(at, MessageView(ChatRoles.Assistant, reply.ToString(), DateTimeOffset.Now));
         }
 
         _busy = false;
@@ -200,144 +223,272 @@ public abstract class ChatPage : ContentPage
         await ScrollToEndAsync();
     }
 
-    private void ShowOptions(IReadOnlyList<ChatOption> options)
+    private async Task RetrySendAsync(string text)
     {
-        ClearOptions();
-
-        if (options.Count == 0)
+        if (_busy)
         {
             return;
         }
 
-        var row = new FlexLayout { Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap };
+        // The failed attempt keeps its user bubble; only the error card goes.
+        var card = _messages.LastOrDefault();
 
-        foreach (var option in options)
+        if (card is not null)
         {
-            var button = new Button { Text = option.Label, Margin = new Thickness(0, 0, 8, 8) };
-
-            button.Clicked += (_, _) => _ = SendOptionAsync(option);
-
-            row.Children.Add(button);
+            _messages.Remove(card);
         }
 
-        _optionsRow = row;
-        _messages.Add(row);
+        await SendAsync(text, addUserBubble: false);
     }
 
-    private void ClearOptions()
+    private static View PersonaHeader(AppMode mode)
     {
-        if (_optionsRow is null)
-        {
-            return;
-        }
-
-        _messages.Remove(_optionsRow);
-        _optionsRow = null;
-    }
-
-    // ---- Layout helpers -----------------------------------------------------
-
-    // A small, textual stand-in for an avatar: a glyph and the persona's own
-    // name, above everything else on the screen. This app draws no custom
-    // art elsewhere either, so a styled circle and a label are what "look
-    // visibly different" means here — the tab title alone is easy to miss
-    // once a conversation is already on screen.
-    private static Border AvatarHeader(AppMode mode)
-    {
-        var glyph = new Label
-        {
-            Text = ChatLabels.AvatarGlyphFor(mode),
-            FontSize = 20,
-            VerticalOptions = LayoutOptions.Center,
-        };
-
         var badge = new Border
         {
-            WidthRequest = 36,
-            HeightRequest = 36,
+            WidthRequest = 44,
+            HeightRequest = 44,
             Padding = 0,
             StrokeThickness = 0,
-            Background = Color.FromArgb("#20808080"),
-            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 18 },
-            Content = glyph,
-            HorizontalOptions = LayoutOptions.Center,
-            VerticalOptions = LayoutOptions.Center,
+            BackgroundColor = AppResources.ColorOf("PrimarySoft"),
+            StrokeShape = new RoundRectangle { CornerRadius = 22 },
+            VerticalOptions = LayoutOptions.Start,
+            Content = new Image
+            {
+                Source = mode == AppMode.Parent ? "mode_parent" : "mode_problem",
+                WidthRequest = 28,
+                HeightRequest = 28,
+                HorizontalOptions = LayoutOptions.Center,
+                VerticalOptions = LayoutOptions.Center,
+            },
         };
 
-        var name = new Label
+        var text = new VerticalStackLayout
         {
-            Text = ChatLabels.AvatarLabelFor(mode),
-            FontAttributes = FontAttributes.Bold,
-            VerticalOptions = LayoutOptions.Center,
+            Spacing = 2,
+            Children =
+            {
+                new Label
+                {
+                    Text = ChatLabels.AvatarLabelFor(mode),
+                    Style = AppResources.StyleOf("HeadingLabel"),
+                },
+                new Label
+                {
+                    Text = ChatLabels.AutomatedReminder,
+                    Style = AppResources.StyleOf("CaptionLabel"),
+                },
+            },
         };
+
+        var row = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Star),
+            },
+            ColumnSpacing = 12,
+        };
+
+        row.Add(badge, 0);
+        row.Add(text, 1);
+
+        return row;
+    }
+
+    // Always on screen, above the conversation, so help is one tap away at any point.
+    // A compact tappable row, to leave room for the conversation when the keyboard is up.
+    private static Border CrisisBanner()
+    {
+        var row = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto),
+            },
+            ColumnSpacing = 12,
+            MinimumHeightRequest = 48,
+        };
+
+        row.Add(
+            new VerticalStackLayout
+            {
+                VerticalOptions = LayoutOptions.Center,
+                Children =
+                {
+                    new Label { Text = ChatLabels.CrisisPrompt, Style = AppResources.StyleOf("CaptionLabel") },
+                    new Label
+                    {
+                        Text = ChatLabels.CrisisAction,
+                        Style = AppResources.StyleOf("HeadingLabel"),
+                        TextColor = AppResources.ColorOf("PrimaryDark"),
+                    },
+                },
+            },
+            0);
+        row.Add(
+            new Image
+            {
+                Source = "chevron_right",
+                WidthRequest = 20,
+                HeightRequest = 20,
+                VerticalOptions = LayoutOptions.Center,
+            },
+            1);
+
+        var banner = new Border
+        {
+            Style = AppResources.StyleOf("Card"),
+            AutomationId = "chat:crisis-banner",
+            BackgroundColor = AppResources.ColorOf("PrimarySoft"),
+            Padding = new Thickness(16, 8),
+            Content = row,
+        };
+
+        SemanticProperties.SetDescription(banner, $"{ChatLabels.CrisisPrompt} {ChatLabels.CrisisAction}");
+
+        var tap = new TapGestureRecognizer();
+        tap.Tapped += (_, _) => _ = AppNavigator.GoAsync(AppRoutes.Sos);
+        banner.GestureRecognizers.Add(tap);
+
+        return banner;
+    }
+
+    private static View MessageView(string role, string content, DateTimeOffset at)
+    {
+        var isUser = role == ChatRoles.User;
+        var side = isUser ? LayoutOptions.End : LayoutOptions.Start;
+
+        var column = new VerticalStackLayout { Spacing = 4, HorizontalOptions = side };
+
+        var (body, pointer) = isUser ? (content, null) : ChatMessageParts.Split(content);
+
+        if (!string.IsNullOrEmpty(body))
+        {
+            column.Add(Bubble(role, new Label
+            {
+                Text = body,
+                TextColor = AppResources.ColorOf(isUser ? "White" : "Text"),
+            }));
+        }
+
+        if (pointer is not null)
+        {
+            column.Add(CrisisCard(pointer));
+        }
+
+        column.Add(new Label
+        {
+            Text = at.ToLocalTime().ToString("HH:mm"),
+            Style = AppResources.StyleOf("CaptionLabel"),
+            HorizontalOptions = side,
+        });
+
+        return column;
+    }
+
+    private static Border Bubble(string role, View content)
+    {
+        var isUser = role == ChatRoles.User;
 
         return new Border
         {
-            Padding = new Thickness(4, 0),
-            StrokeThickness = 0,
-            Background = Colors.Transparent,
-            Content = new HorizontalStackLayout
+            Padding = new Thickness(14, 10),
+            StrokeThickness = isUser ? 0 : 1,
+            Stroke = new SolidColorBrush(AppResources.ColorOf("Border")),
+            BackgroundColor = AppResources.ColorOf(isUser ? "Primary" : "Surface"),
+            StrokeShape = new RoundRectangle
             {
-                Spacing = 8,
-                Children = { badge, name },
+                CornerRadius = isUser ? new CornerRadius(16, 16, 4, 16) : new CornerRadius(16, 16, 16, 4),
             },
+            HorizontalOptions = isUser ? LayoutOptions.End : LayoutOptions.Start,
+            MaximumWidthRequest = BubbleMaxWidth,
+            Content = content,
         };
     }
 
-    // Visible on this screen's own flow, not only through the floating SOS
-    // button every screen already carries — see ChatLabels.CrisisPrompt for
-    // why: this is exactly where someone in acute distress may be typing,
-    // and the path out should not depend on remembering a button exists
-    // elsewhere on the screen.
-    private static Border CrisisBanner()
+    // The backend's crisis pointer, set apart from ordinary replies, with the same route as the banner.
+    private static Border CrisisCard(string pointer)
     {
-        var action = new Button { Text = ChatLabels.CrisisAction, HorizontalOptions = LayoutOptions.Start };
+        var action = new Button
+        {
+            Text = ChatLabels.CrisisAction,
+            AutomationId = "chat:crisis-card-action",
+            Style = AppResources.StyleOf("SecondaryButton"),
+            HorizontalOptions = LayoutOptions.Start,
+        };
 
         action.Clicked += (_, _) => _ = AppNavigator.GoAsync(AppRoutes.Sos);
 
         return new Border
         {
-            Padding = 12,
-            StrokeThickness = 1,
-            Stroke = Color.FromArgb("#40808080"),
-            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 12 },
+            Style = AppResources.StyleOf("Card"),
+            BackgroundColor = AppResources.ColorOf("PrimarySoft"),
+            Stroke = new SolidColorBrush(AppResources.ColorOf("Primary")),
+            StrokeThickness = 1.5,
+            HorizontalOptions = LayoutOptions.Start,
+            MaximumWidthRequest = BubbleMaxWidth,
             Content = new VerticalStackLayout
             {
-                Spacing = 6,
-                Children = { Muted(ChatLabels.CrisisPrompt), action },
+                Spacing = 12,
+                Children =
+                {
+                    new Label { Text = pointer, TextColor = AppResources.ColorOf("Text") },
+                    action,
+                },
             },
         };
     }
 
-    private static Border Bubble(string role, string text)
-    {
-        var label = new Label { Text = text };
+    private static Border TypingBubble() =>
+        Bubble(ChatRoles.Assistant, StatusRow(ChatLabels.Typing));
 
-        return BubbleContainer(role, label);
-    }
-
-    private static Border BubbleContainer(string role, View content)
-    {
-        var isUser = role == ChatRoles.User;
-
-        if (isUser && content is Label label)
+    private static HorizontalStackLayout StatusRow(string text) =>
+        new()
         {
-            label.TextColor = Colors.White;
-        }
+            Spacing = 8,
+            Children =
+            {
+                new ActivityIndicator
+                {
+                    IsRunning = true,
+                    WidthRequest = 20,
+                    HeightRequest = 20,
+                    VerticalOptions = LayoutOptions.Center,
+                },
+                new Label
+                {
+                    Text = text,
+                    TextColor = AppResources.ColorOf("TextMuted"),
+                    VerticalOptions = LayoutOptions.Center,
+                },
+            },
+        };
+
+    private static Border ErrorCard(string message, Action retry)
+    {
+        var button = new Button
+        {
+            Text = ChatLabels.Retry,
+            AutomationId = "chat:retry",
+            HorizontalOptions = LayoutOptions.Start,
+        };
+
+        button.Clicked += (_, _) => retry();
 
         return new Border
         {
-            Padding = 12,
-            StrokeThickness = 0,
-
-            // The app's own accent for the user's own words; a neutral tint
-            // for the companion's, so the two are told apart at a glance
-            // without needing a name label on every bubble.
-            Background = isUser ? Color.FromArgb("#512BD4") : Color.FromArgb("#20808080"),
-            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 12 },
-            HorizontalOptions = isUser ? LayoutOptions.End : LayoutOptions.Start,
-            MaximumWidthRequest = 320,
-            Content = content,
+            Style = AppResources.StyleOf("Card"),
+            Content = new VerticalStackLayout
+            {
+                Spacing = 12,
+                Children =
+                {
+                    new Label { Text = message, TextColor = AppResources.ColorOf("Text") },
+                    button,
+                },
+            },
         };
     }
 
@@ -348,11 +499,10 @@ public abstract class ChatPage : ContentPage
             return;
         }
 
-        await _scroll.ScrollToAsync((Element)_messages[^1], ScrollToPosition.End, animated: false);
+        // Let the new bubble be measured first, then go to the very bottom, timestamp included.
+        await Task.Delay(50);
+        await _scroll.ScrollToAsync(0, _scroll.ContentSize.Height, animated: false);
     }
-
-    private static Label Muted(string text) =>
-        new() { Text = text, FontSize = 13, Opacity = 0.7 };
 }
 
 public sealed class ProblemChatPage(ChatService chat) : ChatPage(AppMode.Problem, chat);

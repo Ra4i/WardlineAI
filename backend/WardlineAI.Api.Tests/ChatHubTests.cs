@@ -1,30 +1,19 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.Json;
+using System.Text;
+using System.Threading.Channels;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using WardlineAI.Api.Contracts.Chat;
+using WardlineAI.Api.Services.Chat;
 
 namespace WardlineAI.Api.Tests;
 
-// TASK-018's backend half: the hub, and everything this backend owns around
-// it.
-//
-// What a given node says or which options it offers is not this suite's
-// job — app/chat_flow.py's own pytest suite proves the flow data itself.
-// What is tested here is everything the C# side is responsible for: that a
-// connection without a session is refused before it ever reaches a hub
-// method, that a turn is persisted on both sides of the exchange, that
-// current_node_id round-trips through storage rather than living only in
-// memory, and that a conversation survives a reconnect exactly as
-// "resumable across sessions" requires.
 [Collection(nameof(PostgresCollection))]
 public class ChatHubTests(PostgresFixture fixture)
 {
-    // ---- Access ---------------------------------------------------------------
-
-    // The verification case: no token, no hub method ever runs.
     [Fact]
     public async Task An_unauthenticated_connection_is_rejected()
     {
@@ -48,144 +37,65 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.Equal(HubConnectionState.Connected, connection.State);
     }
 
-    // ---- A turn, end to end ----------------------------------------------------
-
     [Fact]
-    public async Task Sending_an_option_returns_the_ai_services_reply_and_its_options()
+    public async Task Sending_a_message_streams_the_reply_chunk_by_chunk()
     {
-        var ai = FakeAiService.ChattingTurn(
-            "Какво те кара да посегнеш към наркотиците?",
-            "reason_check",
-            [("reason_stress", "Стресът"), ("reason_other", "Нещо друго")]);
-        using var factory = CreateFactory(ai);
+        using var factory = CreateFactory();
         var (token, _) = await SignedInAsync(factory);
 
         await using var connection = BuildConnection(factory, token);
         await connection.StartAsync();
 
-        var turn = await SendAsync(connection, "Добре съм", "mood_ok");
+        var turn = await SendAsync(connection, "Тежко ми е днес");
 
         Assert.False(turn.IsError);
-        Assert.Equal("Какво те кара да посегнеш към наркотиците?", turn.ReplyText);
-        Assert.Equal(["reason_stress", "reason_other"], turn.Options.Select(option => option.Id));
+        Assert.False(string.IsNullOrWhiteSpace(turn.ReplyText));
+
+        Assert.True(turn.ChunkCount > 1);
     }
 
     [Fact]
     public async Task Both_sides_of_the_exchange_are_persisted()
     {
-        var ai = FakeAiService.ChattingTurn("Разбирам те.", "worry_check");
-        using var factory = CreateFactory(ai);
+        using var factory = CreateFactory(ai: FakeAiService.ClassifyingEmotion("sad"));
         var (token, userId) = await SignedInAsync(factory);
+        var banks = factory.Services.GetRequiredService<ResponseBankRepository>();
 
         await using var connection = BuildConnection(factory, token);
         await connection.StartAsync();
 
-        await SendAsync(connection, "Тежко ми е", "mood_bad");
+        await SendAsync(connection, "Тежко ми е");
 
         var messages = await MessagesForAsync(userId);
 
         Assert.Equal(2, messages.Count);
         Assert.Equal(MessageRoles.User, messages[0].Role);
         Assert.Equal("Тежко ми е", messages[0].Content);
+        Assert.Equal("sad", messages[0].EmotionTag);
         Assert.Equal(MessageRoles.Assistant, messages[1].Role);
-        Assert.Equal("Разбирам те.", messages[1].Content);
+        Assert.Contains(messages[1].Content, banks.ForMode(UserMode.Problem)[EmotionTags.Sad]);
+        Assert.Null(messages[1].EmotionTag);
     }
 
     [Fact]
-    public async Task Sending_an_option_id_does_not_forward_it_as_free_text()
+    public async Task An_unreachable_emotion_classifier_falls_back_to_the_neutral_bank()
     {
-        var ai = FakeAiService.ChattingTurn("Какво те кара да посегнеш към наркотиците?", "reason_check");
-        using var factory = CreateFactory(ai);
-        var (token, _) = await SignedInAsync(factory);
-
-        await using var connection = BuildConnection(factory, token);
-        await connection.StartAsync();
-
-        await SendAsync(connection, "Добре съм", "mood_ok");
-
-        var sent = JsonSerializer.Deserialize<JsonElement>(ai.ChatRequests[^1]);
-
-        Assert.Equal("mood_ok", sent.GetProperty("option_id").GetString());
-        Assert.True(sent.GetProperty("free_text").ValueKind is JsonValueKind.Null);
-    }
-
-    [Fact]
-    public async Task Free_text_with_no_option_id_is_forwarded_as_free_text()
-    {
-        var ai = FakeAiService.ChattingTurn("Чувам те.", "mood_check");
-        using var factory = CreateFactory(ai);
-        var (token, _) = await SignedInAsync(factory);
-
-        await using var connection = BuildConnection(factory, token);
-        await connection.StartAsync();
-
-        await SendAsync(connection, "Нещо ме притеснява днес", optionId: null);
-
-        var sent = JsonSerializer.Deserialize<JsonElement>(ai.ChatRequests[^1]);
-
-        Assert.Equal("Нещо ме притеснява днес", sent.GetProperty("free_text").GetString());
-        Assert.True(sent.GetProperty("option_id").ValueKind is JsonValueKind.Null);
-    }
-
-    [Fact]
-    public async Task An_unreachable_ai_service_is_reported_as_an_error()
-    {
-        using var factory = CreateFactory(FakeAiService.Unreachable());
-        var (token, _) = await SignedInAsync(factory);
-
-        await using var connection = BuildConnection(factory, token);
-        await connection.StartAsync();
-
-        var turn = await SendAsync(connection, "Здрасти", optionId: null);
-
-        Assert.True(turn.IsError);
-    }
-
-    // ---- current_node_id -------------------------------------------------------
-
-    [Fact]
-    public async Task The_first_turn_is_sent_with_no_current_node_id()
-    {
-        var ai = FakeAiService.ChattingTurn("Какво те кара да посегнеш към наркотиците?", "reason_check");
-        using var factory = CreateFactory(ai);
-        var (token, _) = await SignedInAsync(factory);
-
-        await using var connection = BuildConnection(factory, token);
-        await connection.StartAsync();
-
-        await SendAsync(connection, "Добре съм", "mood_ok");
-
-        var sent = JsonSerializer.Deserialize<JsonElement>(ai.ChatRequests[^1]);
-
-        Assert.True(sent.GetProperty("current_node_id").ValueKind is JsonValueKind.Null);
-    }
-
-    [Fact]
-    public async Task Current_node_id_is_stored_and_sent_on_the_next_turn()
-    {
-        var ai = FakeAiService
-            .ChattingTurn("Какво те кара да посегнеш към наркотиците?", "reason_check")
-            .ThenChattingTurn("Какво най-много те тревожи?", "worry_check");
-        using var factory = CreateFactory(ai);
+        using var factory = CreateFactory(ai: FakeAiService.Unreachable());
         var (token, userId) = await SignedInAsync(factory);
+        var banks = factory.Services.GetRequiredService<ResponseBankRepository>();
 
         await using var connection = BuildConnection(factory, token);
         await connection.StartAsync();
 
-        await SendAsync(connection, "Добре съм", "mood_ok");
-        await SendAsync(connection, "Стресът", "reason_stress");
+        var turn = await SendAsync(connection, "Здравей");
 
-        var second = JsonSerializer.Deserialize<JsonElement>(ai.ChatRequests[^1]);
+        Assert.False(turn.IsError);
 
-        Assert.Equal("reason_check", second.GetProperty("current_node_id").GetString());
+        var messages = await MessagesForAsync(userId);
 
-        await using var context = fixture.CreateContext();
-        var conversation = await context.Conversations.SingleAsync(c => c.UserId == userId);
-
-        Assert.Equal("worry_check", conversation.CurrentNodeId);
+        Assert.Equal("neutral", messages[0].EmotionTag);
+        Assert.Contains(messages[1].Content, banks.ForMode(UserMode.Problem)[EmotionTags.Neutral]);
     }
-
-    // ---- Load-on-open and resuming across a reconnect ---------------------------
 
     [Fact]
     public async Task History_is_empty_for_someone_who_has_never_chatted()
@@ -201,141 +111,209 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.Empty(history);
     }
 
-    // The verification case: a scripted multi-turn conversation persists
-    // across a simulated reconnect.
     [Fact]
     public async Task A_multi_turn_conversation_persists_across_a_reconnect()
     {
-        var ai = FakeAiService
-            .ChattingTurn("Какво те кара да посегнеш към наркотиците?", "reason_check")
-            .ThenChattingTurn("Какво най-много те тревожи?", "worry_check");
-        using var factory = CreateFactory(ai);
+        using var factory = CreateFactory();
         var (token, _) = await SignedInAsync(factory);
 
         await using (var first = BuildConnection(factory, token))
         {
             await first.StartAsync();
-            await SendAsync(first, "Добре съм", "mood_ok");
+            await SendAsync(first, "Тежко ми е");
         }
 
-        // A new connection, the same session — a reconnect, not a new
-        // account.
         await using var second = BuildConnection(factory, token);
         await second.StartAsync();
 
         var history = await second.InvokeAsync<List<MessageResponse>>("GetHistory");
 
         Assert.Equal(2, history.Count);
-        Assert.Equal("Добре съм", history[0].Content);
-        Assert.Equal("Какво те кара да посегнеш към наркотиците?", history[1].Content);
+        Assert.Equal("Тежко ми е", history[0].Content);
+        Assert.False(string.IsNullOrWhiteSpace(history[1].Content));
 
-        // And the conversation continues rather than starting over — a
-        // second turn on the resumed connection reads current_node_id from
-        // storage, not from anything held in memory on the first connection.
-        await SendAsync(second, "Стресът", "reason_stress");
+        await SendAsync(second, "Стресът от училище");
 
         var after = await second.InvokeAsync<List<MessageResponse>>("GetHistory");
 
         Assert.Equal(4, after.Count);
-        Assert.Equal("Стресът", after[2].Content);
-        Assert.Equal("Какво най-много те тревожи?", after[3].Content);
+        Assert.Equal("Стресът от училище", after[2].Content);
+        Assert.False(string.IsNullOrWhiteSpace(after[3].Content));
     }
 
     [Fact]
-    public async Task Get_current_turn_reflects_where_the_conversation_left_off_without_persisting_anything()
+    public async Task A_parent_mode_account_is_answered_from_the_parent_bank()
     {
-        var ai = FakeAiService
-            .ChattingTurn("Какво те кара да посегнеш към наркотиците?", "reason_check")
-            .ThenChattingTurn("Какво те кара да посегнеш към наркотиците?", "reason_check");
-        using var factory = CreateFactory(ai);
-        var (token, userId) = await SignedInAsync(factory);
-
-        await using var connection = BuildConnection(factory, token);
-        await connection.StartAsync();
-
-        await SendAsync(connection, "Добре съм", "mood_ok");
-
-        var peek = await connection.InvokeAsync<ChatTurnResponse>("GetCurrentTurn");
-
-        Assert.False(peek.IsError);
-        Assert.Equal("Какво те кара да посегнеш към наркотиците?", peek.ReplyText);
-
-        var messages = await MessagesForAsync(userId);
-
-        // The peek used a second /chat call (asserted via ChatCalls below)
-        // but must not have written a third row.
-        Assert.Equal(2, messages.Count);
-        Assert.Equal(2, ai.ChatCalls);
-    }
-
-    // ---- Persona (TASK-020) ------------------------------------------------------
-
-    [Fact]
-    public async Task A_parent_mode_account_is_sent_to_the_ai_service_as_the_parent_persona()
-    {
-        var ai = FakeAiService.ChattingTurn("Как мога да помогна днес?", "parent_start");
-        using var factory = CreateFactory(ai);
+        using var factory = CreateFactory();
         var (token, _) = await SignedInAsync(factory);
         await SetModeAsync(factory, token, "parent");
 
         await using var connection = BuildConnection(factory, token);
         await connection.StartAsync();
 
-        await SendAsync(connection, "Синът ми се прибира много късно", optionId: null);
+        var turn = await SendAsync(connection, "Синът ми се прибира много късно");
 
-        var sent = JsonSerializer.Deserialize<JsonElement>(ai.ChatRequests[^1]);
-
-        Assert.Equal("parent", sent.GetProperty("persona").GetString());
+        Assert.True(MentionsTheChildOrParentRole(turn.ReplyText));
     }
 
     [Fact]
-    public async Task A_problem_mode_account_is_sent_to_the_ai_service_as_the_psychologist_persona()
+    public async Task A_problem_mode_account_is_answered_from_the_psychologist_bank()
     {
-        var ai = FakeAiService.ChattingTurn("Какво те кара да посегнеш към наркотиците?", "reason_check");
-        using var factory = CreateFactory(ai);
+        using var factory = CreateFactory();
         var (token, _) = await SignedInAsync(factory);
         await SetModeAsync(factory, token, "problem");
 
         await using var connection = BuildConnection(factory, token);
         await connection.StartAsync();
 
-        await SendAsync(connection, "Добре съм", "mood_ok");
+        var turn = await SendAsync(connection, "Добре съм");
 
-        var sent = JsonSerializer.Deserialize<JsonElement>(ai.ChatRequests[^1]);
-
-        Assert.Equal("psychologist", sent.GetProperty("persona").GetString());
+        Assert.False(MentionsTheChildOrParentRole(turn.ReplyText));
     }
 
     [Fact]
-    public async Task An_account_with_no_mode_set_yet_defaults_to_the_psychologist_persona()
+    public async Task A_friend_mode_account_falls_back_to_the_psychologist_bank()
     {
-        var ai = FakeAiService.ChattingTurn("Какво те кара да посегнеш към наркотиците?", "reason_check");
-        using var factory = CreateFactory(ai);
+        using var factory = CreateFactory();
+        var (token, _) = await SignedInAsync(factory);
+        await SetModeAsync(factory, token, "friend");
+
+        await using var connection = BuildConnection(factory, token);
+        await connection.StartAsync();
+
+        var turn = await SendAsync(connection, "Добре съм");
+
+        Assert.False(MentionsTheChildOrParentRole(turn.ReplyText));
+    }
+
+    [Fact]
+    public async Task An_account_with_no_mode_set_yet_defaults_to_the_psychologist_bank()
+    {
+        using var factory = CreateFactory();
         var (token, _) = await SignedInAsync(factory);
 
         await using var connection = BuildConnection(factory, token);
         await connection.StartAsync();
 
-        await SendAsync(connection, "Добре съм", "mood_ok");
+        var turn = await SendAsync(connection, "Добре съм");
 
-        var sent = JsonSerializer.Deserialize<JsonElement>(ai.ChatRequests[^1]);
-
-        Assert.Equal("psychologist", sent.GetProperty("persona").GetString());
+        Assert.False(MentionsTheChildOrParentRole(turn.ReplyText));
     }
 
-    // ---- Privacy ----------------------------------------------------------------
+    [Theory]
+    [InlineData("Искам да се самоубия")]
+    [InlineData("Порязвам се напоследък")]
+    public async Task A_crisis_phrase_always_yields_a_reply_pointing_to_crisis_resources(string crisisPhrase)
+    {
+        using var factory = CreateFactory();
+        var (token, _) = await SignedInAsync(factory);
+
+        await using var connection = BuildConnection(factory, token);
+        await connection.StartAsync();
+
+        var turn = await SendAsync(connection, crisisPhrase);
+
+        Assert.False(turn.IsError);
+        Assert.True(turn.CrisisFlag);
+        Assert.Contains("112", turn.ReplyText, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("problem")]
+    [InlineData("parent")]
+    [InlineData("friend")]
+    public async Task A_crisis_risk_emotion_tag_always_yields_a_reply_pointing_to_crisis_resources(string mode)
+    {
+        using var factory = CreateFactory(ai: FakeAiService.ClassifyingEmotion("crisis-risk"));
+        var (token, _) = await SignedInAsync(factory);
+        await SetModeAsync(factory, token, mode);
+
+        await using var connection = BuildConnection(factory, token);
+        await connection.StartAsync();
+
+        var turn = await SendAsync(connection, "Добре съм днес");
+
+        Assert.False(turn.IsError);
+        Assert.True(turn.CrisisFlag);
+        Assert.Contains("112", turn.ReplyText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_crisis_phrase_still_surfaces_resources_when_the_classifier_is_unreachable()
+    {
+        using var factory = CreateFactory(ai: FakeAiService.Unreachable());
+        var (token, _) = await SignedInAsync(factory);
+
+        await using var connection = BuildConnection(factory, token);
+        await connection.StartAsync();
+
+        var turn = await SendAsync(connection, "Искам да се самоубия");
+
+        Assert.False(turn.IsError);
+        Assert.True(turn.CrisisFlag);
+        Assert.Contains("112", turn.ReplyText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Short_replies_after_a_crisis_pointer_do_not_repeat_it()
+    {
+        using var factory = CreateFactory(ai: FakeAiService.ClassifyingEmotion("crisis-risk"));
+        var (token, _) = await SignedInAsync(factory);
+
+        await using var connection = BuildConnection(factory, token);
+        await connection.StartAsync();
+
+        var first = await SendAsync(connection, "Не ми се живее така");
+        var second = await SendAsync(connection, "ok");
+        var third = await SendAsync(connection, "да, нека продължим");
+
+        Assert.Contains("112", first.ReplyText, StringComparison.Ordinal);
+        Assert.DoesNotContain(CrisisSafety.PsychologistPointer, second.ReplyText, StringComparison.Ordinal);
+        Assert.DoesNotContain(CrisisSafety.PsychologistPointer, third.ReplyText, StringComparison.Ordinal);
+        Assert.NotEqual(first.ReplyText, second.ReplyText);
+        Assert.NotEqual(second.ReplyText, third.ReplyText);
+    }
+
+    [Fact]
+    public async Task A_new_crisis_phrase_after_the_pointer_shows_it_again()
+    {
+        using var factory = CreateFactory(ai: FakeAiService.ClassifyingEmotion("crisis-risk"));
+        var (token, _) = await SignedInAsync(factory);
+
+        await using var connection = BuildConnection(factory, token);
+        await connection.StartAsync();
+
+        await SendAsync(connection, "Добре съм днес");
+        var second = await SendAsync(connection, "Искам да се самоубия");
+
+        Assert.Contains(CrisisSafety.PsychologistPointer, second.ReplyText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_ordinary_message_never_raises_the_crisis_flag()
+    {
+        using var factory = CreateFactory();
+        var (token, _) = await SignedInAsync(factory);
+
+        await using var connection = BuildConnection(factory, token);
+        await connection.StartAsync();
+
+        var turn = await SendAsync(connection, "Имах труден ден, но се справих");
+
+        Assert.False(turn.IsError);
+        Assert.False(turn.CrisisFlag);
+    }
 
     [Fact]
     public async Task A_strangers_history_never_appears_in_someone_elses()
     {
-        var ai = FakeAiService.ChattingTurn("Какво те кара да посегнеш към наркотиците?", "reason_check");
-        using var factory = CreateFactory(ai);
+        using var factory = CreateFactory();
 
         var (strangerToken, _) = await SignedInAsync(factory);
         await using (var strangerConnection = BuildConnection(factory, strangerToken))
         {
             await strangerConnection.StartAsync();
-            await SendAsync(strangerConnection, "Нещо лично", optionId: null);
+            await SendAsync(strangerConnection, "Нещо лично");
         }
 
         var (token, _) = await SignedInAsync(factory);
@@ -347,21 +325,11 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.Empty(history);
     }
 
-    // ---- Rate limiting (TASK-032) ------------------------------------------------
-
-    // The unit-level cases for the limiter itself live in
-    // ChatRateLimiterTests; this is the one case that proves ChatHub
-    // actually calls it, end to end over a real connection.
     [Fact]
     public async Task Sending_messages_past_the_configured_limit_is_throttled()
     {
-        var ai = FakeAiService
-            .ChattingTurn("Reply one", "node1")
-            .ThenChattingTurn("Reply two", "node2");
-
         using var factory = new WardlineApiFactory(
             connectionString: fixture.ConnectionString,
-            aiHandler: ai,
             configurationOverrides: new Dictionary<string, string?>
             {
                 ["RateLimiting:ChatPermitLimit"] = "2",
@@ -372,21 +340,19 @@ public class ChatHubTests(PostgresFixture fixture)
         await using var connection = BuildConnection(factory, token);
         await connection.StartAsync();
 
-        var first = await SendAsync(connection, "one", optionId: null);
-        var second = await SendAsync(connection, "two", optionId: null);
+        var first = await SendAsync(connection, "one");
+        var second = await SendAsync(connection, "two");
 
         Assert.False(first.IsError);
         Assert.False(second.IsError);
 
-        // The third call never reaches the AI service at all — only two
-        // turns were scripted above, and this would fail with an unscripted
-        // call if the throttle did not stop it first.
-        var third = await SendAsync(connection, "three", optionId: null);
+        var third = await SendAsync(connection, "three");
 
         Assert.True(third.IsError);
     }
 
-    // ---- Helpers ------------------------------------------------------------------
+    private static bool MentionsTheChildOrParentRole(string text) =>
+        text.Contains("дете", StringComparison.Ordinal) || text.Contains("родител", StringComparison.Ordinal);
 
     private WardlineApiFactory CreateFactory(FakeAiService? ai = null) =>
         new(connectionString: fixture.ConnectionString, aiHandler: ai);
@@ -397,10 +363,6 @@ public class ChatHubTests(PostgresFixture fixture)
             {
                 options.HttpMessageHandlerFactory = _ => factory.Server.CreateHandler();
 
-                // LongPolling rather than WebSockets: TestServer's in-memory
-                // transport does not speak real WebSockets, and this is the
-                // documented way to exercise a hub against
-                // WebApplicationFactory.
                 options.Transports = HttpTransportType.LongPolling;
 
                 if (token is not null)
@@ -410,11 +372,36 @@ public class ChatHubTests(PostgresFixture fixture)
             })
             .Build();
 
-    private static Task<ChatTurnResponse> SendAsync(HubConnection connection, string text, string? optionId) =>
-        connection.InvokeAsync<ChatTurnResponse>("SendMessage", text, optionId);
+    private static async Task<ChatTurnResult> SendAsync(HubConnection connection, string text)
+    {
+        var channel = await connection.StreamAsChannelAsync<ChatStreamChunk>("SendMessage", text);
 
-    // Sets the signed-in account's mode — the one thing persona is actually
-    // resolved from, per TASK-020 (see ChatService.ResolvePersonaAsync).
+        var reply = new StringBuilder();
+        var chunkCount = 0;
+        var crisisFlag = false;
+        var isError = false;
+
+        await foreach (var chunk in channel.ReadAllAsync())
+        {
+            chunkCount++;
+
+            if (chunk.TextDelta is not null)
+            {
+                reply.Append(chunk.TextDelta);
+            }
+
+            if (chunk.IsFinal)
+            {
+                crisisFlag = chunk.CrisisFlag;
+                isError = chunk.IsError;
+            }
+        }
+
+        return new ChatTurnResult(reply.ToString(), crisisFlag, isError, chunkCount);
+    }
+
+    private sealed record ChatTurnResult(string ReplyText, bool CrisisFlag, bool IsError, int ChunkCount);
+
     private static async Task SetModeAsync(WardlineApiFactory factory, string token, string mode)
     {
         var client = factory.CreateClient();

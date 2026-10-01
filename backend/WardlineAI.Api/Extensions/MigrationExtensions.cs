@@ -7,14 +7,6 @@ using WardlineAI.Api.Data;
 
 namespace WardlineAI.Api.Extensions;
 
-// Applies pending migrations at startup, so a fresh `docker compose up` serves
-// its first request against a real schema instead of failing with
-// relation "users" does not exist.
-//
-// Compose already waits for Postgres's healthcheck before starting the API, but
-// a healthcheck says the server answers — not that it is accepting connections
-// on the application's database yet — so the first attempt is still allowed to
-// fail. Hence the retry.
 public static class MigrationExtensions
 {
     private const int MaxAttempts = 10;
@@ -38,8 +30,6 @@ public static class MigrationExtensions
         {
             try
             {
-                // A scope of its own: DbContext is registered scoped, and the
-                // root provider has no scope of its own to lend it.
                 await using var scope = app.Services.CreateAsyncScope();
 
                 await scope.ServiceProvider
@@ -63,10 +53,6 @@ public static class MigrationExtensions
         }
     }
 
-    // Only a database that has not finished starting is worth waiting for. A
-    // migration that fails on its own SQL fails identically ten times over, and
-    // burying that under twenty seconds of retries turns a clear error into a
-    // slow one.
     private static bool IsStillStarting(Exception exception) => exception switch
     {
         DbException database => database.IsTransient,

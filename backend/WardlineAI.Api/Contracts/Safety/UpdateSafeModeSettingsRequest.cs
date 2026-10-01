@@ -1,6 +1,5 @@
 namespace WardlineAI.Api.Contracts.Safety;
 
-// Absent means "leave alone", the same rule PATCH /preferences follows.
 public sealed class UpdateSafeModeSettingsRequest : IEquatable<UpdateSafeModeSettingsRequest>
 {
     public List<string>? TrustedContactIds { get; init; }

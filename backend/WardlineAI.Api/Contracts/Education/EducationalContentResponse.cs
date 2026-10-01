@@ -2,11 +2,6 @@ using System.Text.Json;
 
 namespace WardlineAI.Api.Contracts.Education;
 
-// One item in the content library, as the browsing screen renders it. Body
-// is passed through as a JsonElement rather than deserialised into a C#
-// shape — its structure depends on ContentType, and the client already has
-// to switch on that to pick a viewer, so this API does not force a second,
-// server-side switch onto a shape that would only be discarded again.
 public sealed class EducationalContentResponse : IEquatable<EducationalContentResponse>
 {
     public string ContentId { get; init; }

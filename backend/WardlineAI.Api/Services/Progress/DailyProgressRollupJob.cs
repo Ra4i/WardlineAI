@@ -3,12 +3,6 @@ using WardlineAI.Api.Configuration;
 
 namespace WardlineAI.Api.Services.Progress;
 
-// Runs the progress rollup once a night, for the day that just finished.
-//
-// Structured like DailyTaskAdaptationJob and DailyDiaryInsightsJob, and for the
-// same reason: the job owns the clock and nothing else, so RunOnceAsync is the
-// seam that lets everything below it be tested without waiting for the
-// configured hour.
 public sealed class DailyProgressRollupJob(
     IServiceScopeFactory scopeFactory,
     IOptions<ProgressOptions> options,
@@ -17,14 +11,8 @@ public sealed class DailyProgressRollupJob(
 {
     private readonly ProgressOptions _options = options.Value;
 
-    // One sweep, over yesterday. Public because this is what the schedule is: a
-    // test that drives it directly is testing the same code path the configured
-    // hour takes, without a timer in it to make the result depend on how long
-    // the test took.
     public async Task<int> RunOnceAsync(CancellationToken cancellationToken = default)
     {
-        // Its own scope: this class outlives any request, and the DbContext
-        // inside must not.
         using var scope = scopeFactory.CreateScope();
 
         var rollup = scope.ServiceProvider.GetRequiredService<ProgressRollupService>();
@@ -53,8 +41,6 @@ public sealed class DailyProgressRollupJob(
             }
             catch (OperationCanceledException)
             {
-                // Shutdown. Not a fault, and nothing half-written to undo: each
-                // user's snapshot is stored on its own.
                 return;
             }
 
@@ -70,18 +56,11 @@ public sealed class DailyProgressRollupJob(
             }
             catch (Exception exception)
             {
-                // A failed sweep must not take the job down with it. Last
-                // night's snapshots stand; tomorrow's sweep tries again — for
-                // tomorrow's day, since a rollup is always about the day that
-                // just finished, never a backlog it tries to catch up on.
                 logger.LogError(exception, "The progress rollup failed. Retrying tomorrow.");
             }
         }
     }
 
-    // The wait until the next configured hour, always at least a minute — a run
-    // that finishes inside its own hour would otherwise compute a delay of zero
-    // and sweep again immediately.
     private TimeSpan UntilNextRun(DateTimeOffset now)
     {
         var next = new DateTimeOffset(

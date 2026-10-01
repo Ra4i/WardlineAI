@@ -5,8 +5,6 @@ using WardlineAI.Api.Configuration;
 
 namespace WardlineAI.Api.Tests;
 
-// Mints tokens the way the API does, but with a clock the test controls, so
-// expiry can be exercised without waiting three months.
 internal static class TestTokens
 {
     public static string Issue(
@@ -28,7 +26,6 @@ internal static class TestTokens
         return new SessionTokenService(Options.Create(options), clock).Issue(userId).Token;
     }
 
-    // Already expired by a full day, comfortably past the configured clock skew.
     public static string IssueExpired(WardlineApiFactory factory, Guid userId)
     {
         var lifetimeDays = factory.Services.GetRequiredService<IOptions<JwtOptions>>().Value.TokenLifetimeDays;

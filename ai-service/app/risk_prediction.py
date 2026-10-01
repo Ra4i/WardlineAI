@@ -1,7 +1,8 @@
 """Reading diary, chat and task-completion history back as short forecasts.
 
-A pure function of its inputs, on the same terms as ``analyze_diary``:
-``predict_risk`` takes three trailing windows and returns forward-looking
+A pure function of its inputs, on the same terms as the C# backend's
+DiaryInsightsAnalyzer.Analyze: ``predict_risk`` takes three trailing windows
+and returns forward-looking
 statements about them. It touches no clock, no database and no network — the
 C# backend gathers a person's diary, the emotion tag beside each chat turn,
 and which tasks they completed, sends a trailing window of each on a nightly
@@ -23,7 +24,7 @@ The method:
    planned task went unfinished doing the same again.
 3. Each prediction carries a strength — how far past its threshold it
    landed — and the strongest ``MAXIMUM_PREDICTIONS`` are returned, strongest
-   first, exactly as ``analyze_diary`` ranks its insights.
+   first, exactly as DiaryInsightsAnalyzer.Analyze ranks its insights.
 
 Every threshold is in ``risk_prediction_config``; this file contains the
 method and no magic numbers. Returning nothing is a normal outcome, the same
@@ -62,9 +63,10 @@ class DiarySignal:
 class ChatSignal:
     """One chat turn's emotion tag, on the day it was sent.
 
-    The tag is whatever the chat flow attached to that turn — see
-    ``app/chat_flow.py``'s ``EMOTION_PLACEHOLDER`` today, and the real
-    taxonomy TASK-019 replaces it with. This module reads whatever string
+    The tag is whatever the C# backend's trained classifier (TASK-034,
+    ``app/emotion_classifier.py``) made of that turn — chat itself moved to
+    the backend, calling an LLM provider directly, once TASK-018/019/020
+    retired this service's POST /chat. This module reads whatever string
     arrives; it has no fixed vocabulary of its own.
     """
 
@@ -93,9 +95,6 @@ class Prediction:
     statement: str
     strategy: str
 
-    # How far past its threshold this landed, in craving points. Used to rank
-    # predictions against each other and reported so a surprising forecast can
-    # be explained from the output alone.
     strength: float
 
     def as_dict(self) -> dict[str, object]:
@@ -112,9 +111,6 @@ class RiskPrediction:
     status: str
     entry_count: int
 
-    # How many diary entries the forecast needs. Sent even when the threshold
-    # has been met, so the client can say how much more is needed without
-    # holding its own copy of a number this service owns.
     minimum_entries: int
 
     predictions: list[Prediction] = field(default_factory=list)
@@ -170,8 +166,6 @@ def predict_risk(
         if prediction is not None
     ]
 
-    # Strongest first, ties broken on the kind's order in the config rather
-    # than on the order the detectors happen to be listed in above.
     found.sort(key=lambda prediction: (-prediction.strength, tuning.KINDS.index(prediction.kind)))
 
     return RiskPrediction(
@@ -182,18 +176,14 @@ def predict_risk(
     )
 
 
-# ---------------------------------------------------------------------------
-# The detectors
-# ---------------------------------------------------------------------------
-
-
 def _weekday_spike(entries: list[DiarySignal]) -> Prediction | None:
     """The weekday whose craving runs highest against the person's own median.
 
     Compared against the person's own overall median rather than against the
     other days specifically — see risk_prediction_config for why: a forecast
     is a claim about the person, "your own average", not a comparison between
-    two groups of days the way analyze_diary's backward-looking version reads.
+    two groups of days the way DiaryInsightsAnalyzer's backward-looking
+    version reads.
     """
     by_weekday: defaultdict[int, list[int]] = defaultdict(list)
 
@@ -214,8 +204,6 @@ def _weekday_spike(entries: list[DiarySignal]) -> Prediction | None:
         if delta < tuning.WEEKDAY_SPIKE_DELTA:
             continue
 
-        # Sorted ascending above, so a later weekday only wins on a strictly
-        # larger delta — the earlier day in the week breaks a tie.
         if best is None or delta > best[0]:
             best = (delta, weekday, day_typical)
 
@@ -251,8 +239,6 @@ def _trigger_correlation(
         statement=tuning.TRIGGER_CORRELATION_STATEMENT.format(
             trigger=label, tag_typical=tag_typical, other_typical=other_typical
         ),
-        # A preset tag gets advice written for it; anything a person typed
-        # themselves gets the generic line — see risk_prediction_config.
         strategy=tuning.TRIGGER_CORRELATION_STRATEGIES.get(
             tag_key, tuning.TRIGGER_CORRELATION_STRATEGY_FALLBACK.format(trigger=label)
         ),
@@ -325,11 +311,6 @@ def _completion_correlation(
     )
 
 
-# ---------------------------------------------------------------------------
-# Shared helpers
-# ---------------------------------------------------------------------------
-
-
 def _tag_correlation(
     tag_dates: dict[str, tuple[set[date], str]],
     craving_by_date: dict[date, list[int]],
@@ -360,8 +341,6 @@ def _tag_correlation(
         ]
 
         if not other:
-            # Every diary reading falls on a day this tag also touched, so
-            # there is nothing to stand out from.
             continue
 
         tag_typical = median(tagged)
@@ -371,8 +350,6 @@ def _tag_correlation(
         if delta < tuning.MINIMUM_TAG_CORRELATION_DELTA:
             continue
 
-        # Sorted by tag_key ascending above, so a later tag only wins on a
-        # strictly larger delta — ties resolve to the same tag on every run.
         if best is None or delta > best[0]:
             best = (delta, tag_key, label, tag_typical, other_typical)
 

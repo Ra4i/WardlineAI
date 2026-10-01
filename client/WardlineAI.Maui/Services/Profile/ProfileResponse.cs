@@ -1,7 +1,5 @@
 namespace WardlineAI.Maui.Services.Profile;
 
-// Mirrors WardlineAI.Api.Contracts.ProfileResponse. Mode is null until the user
-// picks one.
 public sealed class ProfileResponse : IEquatable<ProfileResponse>
 {
     public string UserId { get; init; }

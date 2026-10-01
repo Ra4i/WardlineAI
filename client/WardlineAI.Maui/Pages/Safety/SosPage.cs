@@ -1,26 +1,13 @@
+using WardlineAI.Maui.Controls;
+
 namespace WardlineAI.Maui.Pages.Safety;
 
-// The most safety-critical screen in the app. Two rules shape it entirely:
-//
-//   It must render even with nothing else set up — no trusted contact, no
-//   Safe Mode, no network. Crisis resources are painted synchronously from
-//   the bundled fallback the moment this page is constructed, before any
-//   request has even started — see CrisisResourcesService.
-//
-//   Notification-trigger failure must never touch that display. Logging the
-//   trigger (POST /sos-events) and refreshing the crisis-resource list from
-//   the server both happen fire-and-forget in OnAppearing, fully independent
-//   of each other and of what is already on screen.
-//
-// No confirmation dialog and no extra navigation: reaching this page — by the
-// floating SOS button every screen carries — is the one tap TASK-024 asks
-// for, and this page shows something useful before its own OnAppearing has
-// even run.
 public sealed class SosPage : ContentPage
 {
     private readonly CrisisResourcesService _crisisResources;
     private readonly SosEventsService _sosEvents;
     private readonly VerticalStackLayout _body = new() { Spacing = 16 };
+    private readonly Border _alertStatus = new() { IsVisible = false };
 
     public SosPage(CrisisResourcesService crisisResources, SosEventsService sosEvents)
     {
@@ -30,23 +17,20 @@ public sealed class SosPage : ContentPage
         Title = ScreenLabels.Sos;
         Shell.SetNavBarIsVisible(this, true);
 
-        // This screen is the SOS button's own destination — drawing another
-        // one over it, via the shared ControlTemplate every other page gets,
-        // would help nobody. See App.xaml's SosOverlayTemplate.
         ControlTemplate = null;
 
+        // The resources come first and are drawn at once from the bundled copy; the
+        // alert status, if any, always sits below them.
         Content = new ScrollView
         {
             Content = new VerticalStackLayout
             {
                 Padding = new Thickness(24),
                 Spacing = 20,
-                Children = { Header(), _body },
+                Children = { Header(), _body, _alertStatus },
             },
         };
 
-        // Synchronous, at construction: the first frame this page ever draws
-        // already has crisis resources on it.
         Render(CrisisResourcesService.BundledFallback);
     }
 
@@ -54,21 +38,36 @@ public sealed class SosPage : ContentPage
     {
         base.OnAppearing();
 
-        // Neither awaited nor allowed to affect the other: a failed refresh
-        // leaves the bundled list on screen, and a failed log is simply a log
-        // that did not happen — see the class comment.
         _ = RefreshCrisisResourcesAsync();
         _ = LogTriggerAsync();
     }
 
     private async Task RefreshCrisisResourcesAsync()
     {
-        // CrisisResourcesService itself never throws and never returns
-        // empty — see its own comment — so there is nothing to catch here.
         Render(await _crisisResources.GetAsync());
     }
 
-    private async Task LogTriggerAsync() => await _sosEvents.TriggerAsync();
+    private async Task LogTriggerAsync() => ShowAlertStatus(SosAlertStatus.For(await _sosEvents.TriggerAsync()));
+
+    private void ShowAlertStatus(string? message)
+    {
+        if (message is null)
+        {
+            _alertStatus.IsVisible = false;
+
+            return;
+        }
+
+        _alertStatus.Style = AppResources.StyleOf("Card");
+        _alertStatus.BackgroundColor = AppResources.ColorOf("PrimarySoft");
+        _alertStatus.Content = new Label
+        {
+            Text = message,
+            AutomationId = "sos:alert-status",
+            TextColor = AppResources.ColorOf("Text"),
+        };
+        _alertStatus.IsVisible = true;
+    }
 
     private static VerticalStackLayout Header() => new()
     {
@@ -78,13 +77,13 @@ public sealed class SosPage : ContentPage
             new Label
             {
                 Text = "Спешна помощ",
+                Style = AppResources.StyleOf("TitleLabel"),
                 FontSize = 28,
-                FontAttributes = FontAttributes.Bold,
             },
             new Label
             {
                 Text = "Обади се на едно от следните, или на спешния номер за твоята страна.",
-                FontSize = 15,
+                TextColor = AppResources.ColorOf("TextMuted"),
             },
         },
     };
@@ -93,7 +92,8 @@ public sealed class SosPage : ContentPage
     {
         _body.Clear();
 
-        foreach (var resource in resources)
+        // The Bulgarian number comes first; OrderBy is stable, so the rest keep their order.
+        foreach (var resource in resources.OrderBy(resource => resource.Region == "BG" ? 0 : 1))
         {
             _body.Add(ResourceCard(resource));
         }
@@ -103,22 +103,21 @@ public sealed class SosPage : ContentPage
     {
         var lines = new VerticalStackLayout
         {
-            Spacing = 6,
+            Spacing = 8,
             Children =
             {
                 new Label
                 {
                     Text = resource.Name,
                     AutomationId = $"sos:name:{resource.Id}",
-                    FontSize = 18,
-                    FontAttributes = FontAttributes.Bold,
+                    Style = AppResources.StyleOf("HeadingLabel"),
                 },
             },
         };
 
         if (!string.IsNullOrWhiteSpace(resource.Description))
         {
-            lines.Add(new Label { Text = resource.Description, FontSize = 14, Opacity = 0.85 });
+            lines.Add(new Label { Text = resource.Description, TextColor = AppResources.ColorOf("TextMuted") });
         }
 
         if (!string.IsNullOrWhiteSpace(resource.PhoneNumber))
@@ -127,22 +126,21 @@ public sealed class SosPage : ContentPage
             {
                 Text = $"Обади се: {resource.PhoneNumber}",
                 AutomationId = $"sos:call:{resource.Id}",
+                FontSize = 20,
+                MinimumHeightRequest = 64,
+                Margin = new Thickness(0, 4, 0, 0),
                 Command = new Command(async () => await CallAsync(resource.PhoneNumber!)),
             });
         }
 
         return new Border
         {
-            Padding = new Thickness(16),
-            StrokeThickness = 1,
-            Stroke = Color.FromArgb("#40808080"),
+            Style = AppResources.StyleOf("Card"),
+            Padding = new Thickness(20, 16),
             Content = lines,
         };
     }
 
-    // The quick-dial itself. A phone that cannot place calls (a tablet, a
-    // simulator) has nothing to hand this to — caught rather than crashing
-    // the one screen that must never go down.
     private static async Task CallAsync(string phoneNumber)
     {
         try
@@ -151,8 +149,6 @@ public sealed class SosPage : ContentPage
         }
         catch (Exception)
         {
-            // Nothing useful to show on the one screen that must stay up no
-            // matter what — the number is still on screen to dial by hand.
         }
     }
 }

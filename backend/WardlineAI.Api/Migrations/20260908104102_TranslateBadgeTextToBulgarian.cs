@@ -5,10 +5,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace WardlineAI.Api.Migrations
 {
-    /// <inheritdoc />
     public partial class TranslateBadgeTextToBulgarian : Migration
     {
-        /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.UpdateData(
@@ -47,7 +45,6 @@ namespace WardlineAI.Api.Migrations
                 values: new object[] { "Добави доверен контакт.", "Кръг на доверието" });
         }
 
-        /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.UpdateData(

@@ -3,20 +3,6 @@ using DotNet.Testcontainers.Containers;
 
 namespace WardlineAI.Api.Tests;
 
-// A real, containerized instance of the Python AI service (see
-// ai-service/Dockerfile), built from source and started fresh for the
-// end-to-end suite.
-//
-// Every other test file in this project stands the AI service in with
-// FakeAiService, on purpose — see FakeAiService's own header for why that is
-// the right boundary for a feature-level test. TASK-033 asks for something
-// different: this backend calls no external LLM anywhere (chat, scoring and
-// planning are all this Python service's own rule-based logic — see
-// app/chat_flow.py, app/scoring.py, app/planning.py), so there is no
-// external model to mock and nothing stops these end-to-end tests from
-// making real HTTP calls to the real service. Doing so is what actually
-// proves the C#/Python boundary works, rather than proving each side agrees
-// with a hand-written stand-in for the other.
 public sealed class AiServiceFixture : IAsyncLifetime
 {
     private const ushort ContainerPort = 8001;
@@ -45,10 +31,6 @@ public sealed class AiServiceFixture : IAsyncLifetime
 
     public async Task DisposeAsync() => await _container.DisposeAsync();
 
-    // Walks up from the test assembly's own output directory until it finds
-    // the repo's ai-service folder, so this resolves the same way whether
-    // the suite runs via `dotnet test` or from an IDE's own working
-    // directory — neither of which is the repo root.
     private static string FindAiServiceDirectory()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
@@ -68,8 +50,5 @@ public sealed class AiServiceFixture : IAsyncLifetime
     }
 }
 
-// Shared by every end-to-end test class: one throwaway PostgreSQL container
-// and one containerized AI service, both live for the whole suite rather
-// than per test, since both take real time to start.
 [CollectionDefinition(nameof(EndToEndCollection))]
 public class EndToEndCollection : ICollectionFixture<PostgresFixture>, ICollectionFixture<AiServiceFixture>;

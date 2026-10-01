@@ -3,8 +3,6 @@ using System.Net.Http.Headers;
 
 namespace WardlineAI.Maui.Services;
 
-// Puts the anonymous session token on every request made through the API
-// client, and recovers once from a token the API no longer accepts.
 public sealed class SessionAuthenticationHandler(SessionService session) : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(
@@ -12,8 +10,6 @@ public sealed class SessionAuthenticationHandler(SessionService session) : Deleg
     {
         var token = await session.GetTokenAsync(cancellationToken);
 
-        // Cloned up front: a retry needs an unsent message, and any request
-        // content has to be buffered before the first send consumes it.
         var retry = await CloneAsync(request, cancellationToken);
 
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -25,9 +21,6 @@ public sealed class SessionAuthenticationHandler(SessionService session) : Deleg
             return response;
         }
 
-        // Exactly one retry, with a session created from scratch. A second 401
-        // means the request is unauthorized for a reason a new token will not
-        // fix, and retrying again would loop.
         response.Dispose();
 
         using (retry)

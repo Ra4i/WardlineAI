@@ -1,11 +1,5 @@
 namespace WardlineAI.Maui.Services.ActionPlan;
 
-// Mirrors the API's action-plan contracts.
-//
-// As with the questionnaire, the client holds no copy of the content: every
-// task title comes from the server, so the plan library can be reworded or
-// extended without shipping a new build.
-
 public sealed class ActionPlan : IEquatable<ActionPlan>
 {
     public string PlanId { get; init; }
@@ -54,8 +48,6 @@ public sealed class ActionPlanTask : IEquatable<ActionPlanTask>
     public string? Description { get; init; }
     public bool IsCompleted { get; init; }
 
-    // The day this task is for. Null means undated, which the screen shows
-    // among the later tasks rather than pretending it is due today.
     public DateOnly? DueDate { get; init; }
 
     public ActionPlanTask(string taskId, string title, string? description, bool isCompleted, DateOnly? dueDate)

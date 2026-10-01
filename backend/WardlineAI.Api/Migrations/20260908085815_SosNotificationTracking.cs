@@ -4,10 +4,8 @@
 
 namespace WardlineAI.Api.Migrations
 {
-    /// <inheritdoc />
     public partial class SosNotificationTracking : Migration
     {
-        /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.AddColumn<int>(
@@ -25,7 +23,6 @@ namespace WardlineAI.Api.Migrations
                 nullable: true);
         }
 
-        /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropColumn(

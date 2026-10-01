@@ -5,25 +5,10 @@ using WardlineAI.Api.Configuration;
 
 namespace WardlineAI.Api.Services.Encryption;
 
-// AES-256-GCM, one key for the whole deployment.
-//
-// Every call generates a fresh 96-bit nonce and lays out the result as
-// version(1) || nonce(12) || tag(16) || ciphertext, so a column holds
-// everything Decrypt needs and nothing else has to be tracked per row. GCM's
-// tag is what turns "encrypted" into "encrypted and tamper evident" — a
-// flipped byte in the bytea column fails Decrypt loudly instead of silently
-// handing back garbage as somebody's phone number.
-//
-// The version byte is TASK-030's rotation groundwork: every ciphertext this
-// service produces is stamped with EncryptionOptions.KeyVersion, and Decrypt
-// refuses anything stamped otherwise rather than guessing which key it was
-// meant for. There is only one key and one version configured today — an
-// actual rotation job (multiple live keys, re-encrypting old rows) is
-// future work — but the stamp means that job will not need a schema change
-// or a big-bang migration to arrive: the bytea column already carries what
-// it needs.
 public sealed class AesGcmEncryptionService : IEncryptionService
 {
+    // Blob layout: [key version | nonce | GCM tag | ciphertext]. The version
+    // byte is what will let a future key rotation find the right key.
     private const int VersionSize = 1;
     private const int NonceSize = 12;
     private const int TagSize = 16;
@@ -52,9 +37,6 @@ public sealed class AesGcmEncryptionService : IEncryptionService
                 "Encryption:Key must decode to 16, 24 or 32 bytes for AES-128/192/256.");
         }
 
-        // KeyVersion is validated to [1, 255] by data annotations before this
-        // constructor ever runs — see EncryptionOptions — so the narrowing
-        // below always fits in a byte.
         _keyVersion = (byte)configured.KeyVersion;
     }
 
@@ -62,6 +44,8 @@ public sealed class AesGcmEncryptionService : IEncryptionService
     {
         var plaintextBytes = Encoding.UTF8.GetBytes(plaintext);
 
+        // Fresh random nonce per call; reusing one under the same key would
+        // break GCM's confidentiality and authenticity guarantees.
         var nonce = RandomNumberGenerator.GetBytes(NonceSize);
         var ciphertext = new byte[plaintextBytes.Length];
         var tag = new byte[TagSize];
@@ -80,11 +64,6 @@ public sealed class AesGcmEncryptionService : IEncryptionService
         return result;
     }
 
-    // Throws DecryptionException — never a raw CryptographicException — for
-    // every way this can fail: too short to contain a header, a key version
-    // this service is not configured to read, or a tampered/corrupt payload
-    // that fails GCM's authentication tag. The message never includes the
-    // ciphertext or any recovered plaintext.
     public string Decrypt(byte[] ciphertext)
     {
         if (ciphertext.Length < HeaderSize)
@@ -94,11 +73,10 @@ public sealed class AesGcmEncryptionService : IEncryptionService
 
         var storedVersion = ciphertext[0];
 
+        // Only one key is held, so a mismatch is a clear error rather than a
+        // confusing authentication failure further down.
         if (storedVersion != _keyVersion)
         {
-            // The groundwork this task asks for, not rotation itself: with
-            // only one key configured, a stamp from any other version has no
-            // second key here to be decrypted with.
             throw new DecryptionException(
                 $"Ciphertext key version {storedVersion} does not match the configured key version {_keyVersion}.");
         }
@@ -116,8 +94,6 @@ public sealed class AesGcmEncryptionService : IEncryptionService
         }
         catch (CryptographicException exception)
         {
-            // Tampered or corrupted — GCM's own authentication is what
-            // actually catches this, not the version check above.
             throw new DecryptionException(
                 "Ciphertext failed authentication and could not be decrypted.", exception);
         }

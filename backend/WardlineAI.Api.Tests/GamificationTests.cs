@@ -4,13 +4,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace WardlineAI.Api.Tests;
 
-// TASK-026's two verification lines: points are awarded per trigger event,
-// and re-running badge evaluation never double-awards.
 [Collection(nameof(PostgresCollection))]
 public class GamificationTests(PostgresFixture fixture)
 {
-    // ---- Points, one per documented trigger ----------------------------------
-
     [Fact]
     public async Task Completing_a_task_awards_the_documented_points()
     {
@@ -19,9 +15,6 @@ public class GamificationTests(PostgresFixture fixture)
         var client = await SignedInAsync(factory);
         var plan = await PlanAsync(client);
 
-        // PlanAsync itself submits an assessment, which already earned its
-        // own points — the baseline is read after that, so this test is only
-        // about what completing the task adds on top.
         var before = (await client.GetFromJsonAsync<UserPointsResponse>("/gamification/points"))!.TotalPoints;
 
         await CompleteAsync(client, plan.Tasks[0].TaskId);
@@ -30,8 +23,6 @@ public class GamificationTests(PostgresFixture fixture)
         Assert.Equal(GamificationPointValues.TaskCompleted, after - before);
     }
 
-    // Idempotent completion, idempotent points: re-completing an
-    // already-completed task must not award a second batch.
     [Fact]
     public async Task Completing_an_already_completed_task_does_not_award_points_twice()
     {
@@ -101,9 +92,6 @@ public class GamificationTests(PostgresFixture fixture)
         Assert.Equal(30, points.PointsToNextLevel);
     }
 
-    // ---- Levels (TASK-028): the endpoint reports what GamificationLevels
-    // computes, not a column that could drift from it ---------------------
-
     [Fact]
     public async Task Reaching_a_level_threshold_updates_the_reported_level()
     {
@@ -111,9 +99,6 @@ public class GamificationTests(PostgresFixture fixture)
         using var factory = new WardlineApiFactory(connectionString: fixture.ConnectionString, aiHandler: ai);
         var client = await SignedInAsync(factory);
 
-        // The assessment PlanAsync submits already earns AssessmentCompleted
-        // (20); completing one task adds TaskCompleted (10) — 30 total,
-        // exactly GamificationLevels' second threshold.
         var plan = await PlanAsync(client);
         await CompleteAsync(client, plan.Tasks[0].TaskId);
 
@@ -123,8 +108,6 @@ public class GamificationTests(PostgresFixture fixture)
         Assert.Equal(2, points.Level);
         Assert.Equal(45, points.PointsToNextLevel);
     }
-
-    // ---- Badges: award conditions -----------------------------------------
 
     [Fact]
     public async Task The_first_diary_entry_earns_first_journal_entry()
@@ -182,7 +165,6 @@ public class GamificationTests(PostgresFixture fixture)
         Assert.Contains(badges!, badge => badge.Code == "first_action_plan_completed");
     }
 
-    // A plan with tasks left undone must not look completed.
     [Fact]
     public async Task An_unfinished_plan_does_not_earn_first_action_plan_completed()
     {
@@ -197,9 +179,6 @@ public class GamificationTests(PostgresFixture fixture)
         Assert.DoesNotContain(badges!, badge => badge.Code == "first_action_plan_completed");
     }
 
-    // Seven calendar-consecutive days of journaling, backdated the same way
-    // TaskAdaptationTests backdates task due-dates — the create endpoint
-    // always stamps "today", so reaching a week takes direct rows.
     [Fact]
     public async Task Seven_consecutive_days_of_journaling_earns_the_streak_badge()
     {
@@ -228,8 +207,6 @@ public class GamificationTests(PostgresFixture fixture)
             await context.SaveChangesAsync();
         }
 
-        // One more real event to trigger evaluation — the rows above were
-        // written directly and skip the controller's own evaluation call.
         await CreateDiaryEntryAsync(client);
 
         var badges = await client.GetFromJsonAsync<List<BadgeResponse>>("/gamification/badges");
@@ -247,7 +224,6 @@ public class GamificationTests(PostgresFixture fixture)
         {
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
-            // Four days, a gap, then two more — never seven in a row.
             foreach (var offset in new[] { 0, 1, 2, 3, 5, 6 })
             {
                 context.JournalEntries.Add(new JournalEntry
@@ -271,8 +247,6 @@ public class GamificationTests(PostgresFixture fixture)
         Assert.DoesNotContain(badges!, badge => badge.Code == "seven_day_streak");
     }
 
-    // ---- Idempotency: TASK-026's other verification line -----------------
-
     [Fact]
     public async Task Re_evaluating_after_a_badge_is_already_earned_does_not_award_it_twice()
     {
@@ -293,9 +267,6 @@ public class GamificationTests(PostgresFixture fixture)
         Assert.Equal(1, firstEntryAwards);
     }
 
-    // The unique (user_id, badge_id) index, exercised directly: two
-    // concurrent evaluations racing to insert the same badge must not both
-    // succeed — app logic alone is not what TASK-026 asks to rely on here.
     [Fact]
     public async Task The_database_refuses_a_duplicate_user_badge_row_even_bypassing_the_service()
     {
@@ -346,9 +317,6 @@ public class GamificationTests(PostgresFixture fixture)
         Assert.Equal(System.Net.HttpStatusCode.Unauthorized, badges.StatusCode);
     }
 
-    // ---- Helpers ------------------------------------------------------------
-
-    // Seeded in TASK-002 — see SeedData.
     private static readonly Guid FirstJournalEntryBadgeId = Guid.Parse("8c4d5e6f-1a2b-4c3d-8e9f-0a1b2c3d4e01");
 
     private const string PlanTitle = "Първата крачка: седмица с малки промени";

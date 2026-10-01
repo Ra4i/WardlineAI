@@ -5,16 +5,6 @@ using WardlineAI.Api.Data;
 
 namespace WardlineAI.Api.Services.Safety;
 
-// Does the actual work of notifying an SOS event's trusted contacts, and
-// records what happened on the event row — the sos_events.delivery_status
-// TASK-025 asks for.
-//
-// Every designated contact is tried in priority order. SMS is the primary
-// channel, retried up to MaxAttempts with a doubling backoff for transient
-// failures; if it never succeeds and the contact also has an email on file,
-// one email attempt follows as a fallback. The event is Sent the moment any
-// contact is reached on any channel, Failed only once every contact and
-// every channel is exhausted.
 public sealed class SosNotificationService(
     WardlineDbContext database,
     IEncryptionService encryption,
@@ -35,7 +25,6 @@ public sealed class SosNotificationService(
         var sosEvent = await database.SosEvents
             .FirstOrDefaultAsync(candidate => candidate.Id == sosEventId, cancellationToken);
 
-        // Gone by the time the worker got to it — nothing left to update.
         if (sosEvent is null)
         {
             return;
@@ -54,6 +43,8 @@ public sealed class SosNotificationService(
             return;
         }
 
+        // Every contact is tried even after one succeeds: an SOS should reach
+        // as many people as possible, and "Sent" only needs one delivery.
         var anySucceeded = false;
         var totalAttempts = 0;
 
@@ -88,17 +79,14 @@ public sealed class SosNotificationService(
                 return (true, attempts);
             }
 
-            // No backoff after the last attempt — nothing left to wait for.
             if (attempt < _options.MaxAttempts)
             {
                 await Task.Delay(Backoff(attempt), clock, cancellationToken);
             }
         }
 
-        // SMS exhausted. One email attempt as a fallback, if there is
-        // somewhere to send it — not retried further, since a contact is
-        // either reachable at all or the notification path has done what it
-        // reasonably can for them.
+        // Email is a last resort after SMS retries are exhausted, and gets a
+        // single attempt.
         if (emailAddress is not null)
         {
             attempts++;
@@ -115,9 +103,6 @@ public sealed class SosNotificationService(
         return (false, attempts);
     }
 
-    // A failed attempt is a fact to record, not a fault to propagate — a
-    // provider outage on one contact's channel must never stop the loop from
-    // reaching the next contact, or from writing NotificationStatus at all.
     private async Task<bool> TrySendAsync(Func<Task<bool>> send, string channel, int attempt)
     {
         try
@@ -126,6 +111,7 @@ public sealed class SosNotificationService(
         }
         catch (Exception exception)
         {
+            // A throwing provider must not abort the remaining contacts.
             logger.LogWarning(exception, "SOS {Channel} attempt {Attempt} threw.", channel, attempt);
 
             return false;

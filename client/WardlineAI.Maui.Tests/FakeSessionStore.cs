@@ -1,8 +1,6 @@
 
 namespace WardlineAI.Maui.Tests;
 
-// Stands in for the platform keystore. Survives a simulated restart the same
-// way SecureStorage does: the SessionService is thrown away, the store is not.
 public sealed class FakeSessionStore : ISessionStore
 {
     private StoredSession? _session;

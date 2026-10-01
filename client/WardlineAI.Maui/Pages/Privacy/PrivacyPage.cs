@@ -1,14 +1,7 @@
+using WardlineAI.Maui.Controls;
+
 namespace WardlineAI.Maui.Pages.Privacy;
 
-// What is and is not collected, and the one destructive action this app
-// offers — TASK-031. Every claim on this screen is built from
-// docs/privacy-audit.md, not written separately from it — see
-// PrivacyLabels for why.
-//
-// Built in code rather than XAML, the same reasoning every other pushed
-// detail screen gives: nothing here changes state beyond the delete
-// button's own busy/failed states, so bindings would be more machinery
-// than the screen needs.
 public sealed class PrivacyPage : ContentPage
 {
     private readonly ProfileService _profile;
@@ -27,8 +20,7 @@ public sealed class PrivacyPage : ContentPage
         {
             Content = new VerticalStackLayout
             {
-                // Clears the floating SOS button, which sits over every page.
-                Padding = new Thickness(24, 24, 24, 112),
+                Padding = new Thickness(16, 16, 16, 112),
                 Spacing = 24,
                 Children =
                 {
@@ -59,13 +51,13 @@ public sealed class PrivacyPage : ContentPage
             Spacing = 8,
             Children =
             {
-                new Label { Text = heading, FontSize = 17, FontAttributes = FontAttributes.Bold },
+                new Label { Text = heading, Style = AppResources.StyleOf("HeadingLabel") },
             },
         };
 
         foreach (var paragraph in paragraphs)
         {
-            section.Add(new Label { Text = paragraph, FontSize = 15, Opacity = 0.9 });
+            section.Add(new Label { Text = paragraph, TextColor = AppResources.ColorOf("TextMuted") });
         }
 
         return section;
@@ -76,6 +68,7 @@ public sealed class PrivacyPage : ContentPage
         {
             Text = PrivacyLabels.DeleteButton,
             AutomationId = "privacy:delete",
+            Style = AppResources.StyleOf("SecondaryButton"),
             Command = new Command(async () => await ConfirmAndDeleteAsync()),
         });
 
@@ -104,17 +97,6 @@ public sealed class PrivacyPage : ContentPage
         {
             await _profile.DeleteAccountAsync();
 
-            // The account is gone; nothing left on this page's own stack —
-            // Settings, this screen — is still meaningful to go back to.
-            // GoAsync resolves this as the absolute form on its own, since
-            // Startup is a declared route, which is what replaces the whole
-            // stack rather than leaving them reachable behind it.
-            //
-            // No local session-clearing here: the token this request just
-            // used is rejected by the API from this point on, and
-            // SessionService already replaces a rejected token with a fresh
-            // one the moment StartupPage asks it for one — the same
-            // self-healing path a signing-key rotation goes through.
             if (!await AppNavigator.GoAsync(AppRoutes.Startup))
             {
                 _busy = false;
@@ -133,13 +115,13 @@ public sealed class PrivacyPage : ContentPage
             new Label
             {
                 Text = PrivacyLabels.DeleteFailed,
-                FontSize = 15,
                 HorizontalTextAlignment = TextAlignment.Center,
             },
             new Button
             {
                 Text = PrivacyLabels.Retry,
                 AutomationId = "privacy:retry",
+                Style = AppResources.StyleOf("SecondaryButton"),
                 Command = new Command(async () => await ConfirmAndDeleteAsync()),
             });
 

@@ -9,12 +9,6 @@ using WardlineAI.Api.Errors;
 
 namespace WardlineAI.Api.Controllers.Safety;
 
-// Opt-in location sharing, fully in the user's control: they choose when it is
-// on, who is designated to see it, and how long they may go quiet before an
-// alert fires. Nothing here sends anything anywhere — see
-// Services.Notifications.IAlertService, which SafeModeInactivityService calls
-// once a breach is found — and nothing here decides what Safe Mode being on
-// means for the SOS button; that is TASK-024.
 [ApiController]
 [Route("safe-mode")]
 [Authorize(AuthorizationPolicies.AnonymousSession)]
@@ -37,9 +31,6 @@ public class SafeModeController(
         return Ok(Describe(status, _options.DefaultInactivityThresholdMinutes));
     }
 
-    // Turning Safe Mode on. Requires at least one trusted contact: a session
-    // nobody is designated to watch is a location logger, not the feature
-    // TASK-023 describes.
     [HttpPost("activate")]
     [ProducesResponseType<SafeModeStatusResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -66,9 +57,8 @@ public class SafeModeController(
         status.ActivatedAt = now;
         status.InactivityThresholdMinutes = threshold;
 
-        // Activity starts counting from the moment it turns on, not from
-        // whenever the first location update happens to arrive — otherwise a
-        // slow first fix would already look like a breach.
+        // Activating starts a fresh inactivity window; clearing the last alert
+        // lets the inactivity job alert again.
         status.LastActivityAt = now;
         status.LastAlertSentAt = null;
         status.UpdatedAt = now;
@@ -90,8 +80,6 @@ public class SafeModeController(
 
         if (status is not { IsActive: true })
         {
-            // Already off, or never turned on: a no-op, not an error — the
-            // client cannot easily know which state it is racing against.
             return Ok(Describe(status, _options.DefaultInactivityThresholdMinutes));
         }
 
@@ -101,8 +89,7 @@ public class SafeModeController(
         status.LastAlertSentAt = null;
         status.UpdatedAt = clock.GetUtcNow();
 
-        // Retention: OFF means nothing cached, not paused — the location row
-        // is removed outright rather than marked stale.
+        // Turning Safe Mode off also deletes the stored location.
         var location = await database.SafeModeLocations
             .FirstOrDefaultAsync(l => l.UserId == userId, cancellationToken);
 
@@ -116,8 +103,6 @@ public class SafeModeController(
         return Ok(Describe(status));
     }
 
-    // Changes the threshold or the designated contacts without turning Safe
-    // Mode off and back on.
     [HttpPatch("settings")]
     [ProducesResponseType<SafeModeStatusResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -147,9 +132,6 @@ public class SafeModeController(
         return Ok(Describe(status));
     }
 
-    // A location ping while Safe Mode is on. This is the only thing that
-    // advances LastActivityAt, so this is also, in effect, the heartbeat the
-    // inactivity sweep watches — see SafeModeInactivityService.
     [HttpPost("location")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -170,9 +152,6 @@ public class SafeModeController(
         var status = await database.SafeModeStatuses
             .FirstOrDefaultAsync(s => s.UserId == userId, cancellationToken);
 
-        // Refused rather than silently stored: a write that reached the
-        // database while Safe Mode is off is exactly the retention rule this
-        // feature must never break.
         if (status is not { IsActive: true })
         {
             throw new ValidationException("Safe Mode is not active.");
@@ -193,9 +172,8 @@ public class SafeModeController(
         location.Longitude = longitude;
         location.RecordedAt = now;
 
+        // A location ping counts as proof of life.
         status.LastActivityAt = now;
-
-        // Activity resumed, so a fresh breach later deserves a fresh alert.
         status.LastAlertSentAt = null;
         status.UpdatedAt = now;
 
@@ -234,6 +212,7 @@ public class SafeModeController(
     private async Task RequireOwnedContactsAsync(
         Guid userId, List<Guid> contactIds, CancellationToken cancellationToken)
     {
+        // Ownership is checked here so a user cannot designate someone else's contact.
         var owned = await database.TrustedContacts
             .Where(contact => contact.UserId == userId && contactIds.Contains(contact.Id))
             .Select(contact => contact.Id)

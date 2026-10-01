@@ -2,8 +2,6 @@ using System.Text.Json.Serialization;
 
 namespace WardlineAI.Maui.Services.Diary;
 
-// Mirrors the API's diary contracts.
-
 public sealed class DiaryEntry : IEquatable<DiaryEntry>
 {
     public string EntryId { get; init; }
@@ -15,8 +13,6 @@ public sealed class DiaryEntry : IEquatable<DiaryEntry>
     public IReadOnlyList<string> WhatHelped { get; init; }
     public string? Note { get; init; }
 
-    // Whether the API will still accept an edit. Read rather than recomputed
-    // from the date, so the screen and the server agree about which day it is.
     public bool IsEditable { get; init; }
 
     public DateTimeOffset CreatedAt { get; init; }
@@ -118,8 +114,6 @@ public sealed class DiaryEntryPage : IEquatable<DiaryEntryPage>
     public static bool operator !=(DiaryEntryPage? left, DiaryEntryPage? right) => !(left == right);
 }
 
-// What gets posted. Every field is required by the API except the tags, the
-// note and the id — see CreateDiaryEntryRequest on the server.
 public sealed class CreateDiaryEntry : IEquatable<CreateDiaryEntry>
 {
     public int Mood { get; init; }
@@ -129,8 +123,6 @@ public sealed class CreateDiaryEntry : IEquatable<CreateDiaryEntry>
     public IReadOnlyList<string> WhatHelped { get; init; }
     public string? Note { get; init; }
 
-    // Generated once, when the draft is started, and sent unchanged on every
-    // retry. This is what stops a resend storing the same evening twice.
     public string ClientEntryId { get; init; }
 
     public CreateDiaryEntry(
@@ -174,8 +166,6 @@ public sealed class CreateDiaryEntry : IEquatable<CreateDiaryEntry>
     public static bool operator !=(CreateDiaryEntry? left, CreateDiaryEntry? right) => !(left == right);
 }
 
-// A same-day correction. Null means "leave alone", so the screen sends what the
-// user changed rather than the whole entry back.
 public sealed class UpdateDiaryEntry
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -197,8 +187,6 @@ public sealed class UpdateDiaryEntry
     public string? Note { get; set; }
 }
 
-// The scales, mirrored from the API's DiaryScales so the form cannot offer a
-// value the server will refuse.
 public static class DiaryScales
 {
     public const int MoodMin = 1;

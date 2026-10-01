@@ -1,10 +1,10 @@
 """``predict_risk`` against synthetic multi-week histories.
 
 What a given bundle of diary, chat and task history yields is proved here,
-against the pure function itself — the same split ``test_insights.py`` keeps
-with ``analyze_diary``. The wire contract around it — field names, aliases,
-that a bundle too thin to forecast from comes back as a result rather than an
-error — is tested separately in ``test_predict_risk_endpoint.py``.
+against the pure function itself. The wire contract around it — field names,
+aliases, that a bundle too thin to forecast from comes back as a result
+rather than an error — is tested separately in
+``test_predict_risk_endpoint.py``.
 """
 
 from datetime import date, timedelta
@@ -12,7 +12,6 @@ from datetime import date, timedelta
 from app import risk_prediction_config as tuning
 from app.risk_prediction import ChatSignal, DiarySignal, TaskSignal, predict_risk
 
-# A Monday, so weekday arithmetic reads the way it is written.
 START = date(2026, 3, 2)
 
 
@@ -32,11 +31,6 @@ def _is_friday(day: int) -> bool:
     return (START + timedelta(days=day)).weekday() == 4
 
 
-# A quarter of the days, spread evenly across all seven weekdays so that
-# tagging them never accidentally makes one weekday's median stand out —
-# see the modules this feeds for the arithmetic. Used by every test below
-# that wants exactly one signal to correlate, with no weekday spike riding
-# along uninvited.
 _SPREAD_DAYS = range(0, 21, 3)
 
 
@@ -49,9 +43,6 @@ def test_a_fresh_diary_is_not_enough_data():
     assert result.predictions == []
 
 
-# The hard gate this feature rests on: diary is the only source with a
-# craving value, so no amount of chat or task history compensates for one
-# that is too thin to forecast from.
 def test_rich_chat_and_tasks_do_not_offset_a_thin_diary():
     diary = [_diary(day, craving=8 if _is_friday(day) else 2) for day in range(10)]
     chat = [_chat(day, "тревожност") for day in range(30)]
@@ -64,9 +55,6 @@ def test_rich_chat_and_tasks_do_not_offset_a_thin_diary():
     assert result.predictions == []
 
 
-# The task's verification case: three weeks in which Fridays run high and
-# carry a "конфликт" (conflict) trigger must yield both a weekday prediction
-# and a trigger-correlation prediction, end to end through the pure function.
 def test_a_known_cross_signal_pattern_yields_matching_predictions():
     diary = [_diary(day, 8, "конфликт") if _is_friday(day) else _diary(day, 2) for day in range(21)]
 
@@ -84,9 +72,6 @@ def test_a_known_cross_signal_pattern_yields_matching_predictions():
     assert by_kind[tuning.KIND_TRIGGER_CORRELATION].strategy
 
 
-# Enough diary to look at, and nothing in it. Distinct from not-enough-data,
-# and the two must stay distinguishable — the client says something different
-# for each.
 def test_a_long_flat_diary_yields_nothing():
     diary = [_diary(day, craving=3) for day in range(21)]
 
@@ -124,8 +109,6 @@ def test_a_diary_trigger_correlates_with_elevated_craving():
     assert prediction.strategy == tuning.TRIGGER_CORRELATION_STRATEGIES["конфликт"]
 
 
-# A trigger this service has no curated advice for still produces a
-# prediction — inventing nothing, but saying something rather than nothing.
 def test_an_unrecognised_trigger_falls_back_to_the_generic_strategy():
     high_days = set(_SPREAD_DAYS)
     diary = [
@@ -154,8 +137,6 @@ def test_missed_tasks_correlate_with_elevated_craving():
     assert prediction.strategy
 
 
-# More than MAXIMUM_PREDICTIONS candidates clear their thresholds; only the
-# strongest survive, strongest first, and the weakest of the four is dropped.
 def test_predictions_are_ranked_strongest_first_and_capped():
     def craving(day: int) -> int:
         weekday = (START + timedelta(days=day)).weekday()
@@ -181,8 +162,6 @@ def test_predictions_are_ranked_strongest_first_and_capped():
     strengths = [prediction.strength for prediction in result.predictions]
     assert strengths == sorted(strengths, reverse=True)
 
-    # The weakest of the four candidates — completion, whose delta sits right
-    # at its own threshold — is the one this cap drops.
     assert tuning.KIND_COMPLETION_CORRELATION not in {p.kind for p in result.predictions}
 
 
@@ -198,7 +177,6 @@ def test_every_prediction_has_the_shape_the_backend_stores():
         assert isinstance(as_dict["strategy"], str) and as_dict["strategy"]
 
 
-# Stateless: two calls with the same three windows get the same answer.
 def test_the_function_is_deterministic():
     diary = [_diary(day, 8, "конфликт") if _is_friday(day) else _diary(day, 2) for day in range(21)]
 

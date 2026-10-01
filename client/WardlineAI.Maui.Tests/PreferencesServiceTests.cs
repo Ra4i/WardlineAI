@@ -29,8 +29,6 @@ public class PreferencesServiceTests
         Assert.Equal("bg", updated.Language);
     }
 
-    // The point of the nullable update DTO: toggling one switch must not send
-    // the other three and clobber a change made elsewhere.
     [Fact]
     public async Task Only_the_changed_key_is_put_on_the_wire()
     {
@@ -82,7 +80,6 @@ public class PreferencesServiceTests
         await first.Router.ResolveStartRouteAsync();
         await first.Preferences.UpdateAsync(new PreferencesUpdate { SafeModeDefault = true });
 
-        // New services over the same keystore and server: a relaunch.
         var second = harness.Launch();
         await second.Router.ResolveStartRouteAsync();
 
@@ -102,8 +99,6 @@ public class PreferencesServiceTests
         await Assert.ThrowsAnyAsync<Exception>(
             () => services.Preferences.UpdateAsync(new PreferencesUpdate { AppLockEnabled = true }));
 
-        // The page rebinds from a fresh GET after a failure, and this is what it
-        // will see: the change did not happen.
         Assert.False((await services.Preferences.GetAsync()).AppLockEnabled);
     }
 
@@ -113,8 +108,6 @@ public class PreferencesServiceTests
         var harness = ClientHarness.Create();
         var services = harness.Launch();
 
-        // No session established first: the auth handler has to create one, or
-        // the fake answers 401 and this throws.
         var preferences = await services.Preferences.GetAsync();
 
         Assert.NotNull(preferences);
@@ -139,8 +132,6 @@ public class PreferencesServiceTests
         Assert.All(names, name => Assert.NotEmpty(name));
     }
 
-    // Settings and mode live on the same user; changing one must not disturb
-    // the other.
     [Fact]
     public async Task Changing_a_preference_leaves_the_chosen_mode_alone()
     {

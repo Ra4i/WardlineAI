@@ -10,8 +10,6 @@ public class SosEventsEndpointTests(PostgresFixture fixture)
 {
     private WardlineApiFactory CreateFactory() => new(connectionString: fixture.ConnectionString);
 
-    // TASK-024's own verification line: triggering SOS on a zero-setup
-    // account (no trusted contact) still logs the event.
     [Fact]
     public async Task An_sos_trigger_with_no_trusted_contact_still_logs_the_event()
     {
@@ -48,8 +46,6 @@ public class SosEventsEndpointTests(PostgresFixture fixture)
         Assert.Equal(SosNotificationStatuses.Pending, body!.NotificationStatus);
     }
 
-    // Every trigger is its own row — repeated SOS presses each get their own
-    // audit entry, never deduplicated or merged.
     [Fact]
     public async Task Every_trigger_creates_its_own_row()
     {

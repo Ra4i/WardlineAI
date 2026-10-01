@@ -24,6 +24,9 @@
     <Compile Include="..\WardlineAI.Maui\Services\AppMode.cs" Link="Services\AppMode.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\AppRoutes.cs" Link="Services\AppRoutes.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Chat\ChatLabels.cs" Link="Services\Chat\ChatLabels.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Chat\ChatMessageParts.cs" Link="Services\Chat\ChatMessageParts.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Chat\FriendChatLabels.cs" Link="Services\Chat\FriendChatLabels.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Chat\FriendChatPanel.cs" Link="Services\Chat\FriendChatPanel.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Dashboard\DashboardCard.cs" Link="Services\Dashboard\DashboardCard.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Dashboard\DashboardPresenter.cs" Link="Services\Dashboard\DashboardPresenter.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Diary\DiaryDraft.cs" Link="Services\Diary\DiaryDraft.cs" />
@@ -35,6 +38,8 @@
     <Compile Include="..\WardlineAI.Maui\Services\Diary\DiaryLabels.cs" Link="Services\Diary\DiaryLabels.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Diary\DiaryService.cs" Link="Services\Diary\DiaryService.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Diary\IDiaryDraftStore.cs" Link="Services\Diary\IDiaryDraftStore.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Disclaimer\DisclaimerLabels.cs" Link="Services\Disclaimer\DisclaimerLabels.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Disclaimer\IDisclaimerConsentStore.cs" Link="Services\Disclaimer\IDisclaimerConsentStore.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Education\EducationContentTypes.cs" Link="Services\Education\EducationContentTypes.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Education\EducationItem.cs" Link="Services\Education\EducationItem.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Education\EducationLabels.cs" Link="Services\Education\EducationLabels.cs" />
@@ -46,7 +51,11 @@
     <Compile Include="..\WardlineAI.Maui\Services\Gamification\BadgeAward.cs" Link="Services\Gamification\BadgeAward.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Gamification\GamificationService.cs" Link="Services\Gamification\GamificationService.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Gamification\GamificationCelebration.cs" Link="Services\Gamification\GamificationCelebration.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Gamification\GamificationLabels.cs" Link="Services\Gamification\GamificationLabels.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Gamification\GamificationPanel.cs" Link="Services\Gamification\GamificationPanel.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Gamification\ISeenBadgesStore.cs" Link="Services\Gamification\ISeenBadgesStore.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Guidance\GuidanceLabels.cs" Link="Services\Guidance\GuidanceLabels.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Guidance\GuidancePanel.cs" Link="Services\Guidance\GuidancePanel.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Session\ISessionStore.cs" Link="Services\Session\ISessionStore.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\ModeLabels.cs" Link="Services\ModeLabels.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\PickerGuard.cs" Link="Services\PickerGuard.cs" />
@@ -78,6 +87,8 @@
     <Compile Include="..\WardlineAI.Maui\Services\Safety\SafeModeLocationTimer.cs" Link="Services\Safety\SafeModeLocationTimer.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Safety\SafeModeIndicator.cs" Link="Services\Safety\SafeModeIndicator.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Safety\SafetyLabels.cs" Link="Services\Safety\SafetyLabels.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Safety\SosAlertStatus.cs" Link="Services\Safety\SosAlertStatus.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Safety\TrustedContactValidation.cs" Link="Services\Safety\TrustedContactValidation.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Screen.cs" Link="Services\Screen.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\ScreenLabels.cs" Link="Services\ScreenLabels.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\SettingsLabels.cs" Link="Services\SettingsLabels.cs" />
@@ -88,6 +99,7 @@
     <Compile Include="..\WardlineAI.Maui\Services\StartupRouter.cs" Link="Services\StartupRouter.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\UserPreferences.cs" Link="Services\UserPreferences.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\WardlineApiClient.cs" Link="Services\WardlineApiClient.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\WelcomeLabels.cs" Link="Services\WelcomeLabels.cs" />
   </ItemGroup>
 
   <!--

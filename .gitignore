@@ -53,3 +53,5 @@ TestResults/
 Thumbs.db
 .claude/
 /screenshots/
+.idea
+docs/

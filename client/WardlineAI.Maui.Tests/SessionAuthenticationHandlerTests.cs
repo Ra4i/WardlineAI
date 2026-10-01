@@ -64,8 +64,6 @@ public class SessionAuthenticationHandlerTests
     {
         var store = new FakeSessionStore();
 
-        // The session client talks to the API directly, exactly as it does in
-        // MauiProgram: putting the auth handler in front of it would be a cycle.
         var sessionClient = new SessionClient(new HttpClient(api, disposeHandler: false)
         {
             BaseAddress = new Uri("http://api.test"),

@@ -1,32 +1,67 @@
-
 namespace WardlineAI.Maui.Pages;
 
-// One type per screen, because Shell maps a route to a Type. They are grouped
-// in one file precisely because there is nothing in them: fourteen near-empty
-// files would suggest fourteen places worth looking.
-//
-// The tab screens are instantiated per mode through a ContentTemplate in
-// AppShell.xaml. This ChatPage placeholder is friend-chat's own — problem-chat
-// and parent-chat moved to the real, DI-constructed WardlineAI.Maui.Pages.Chat
-// pages in TASK-018 and TASK-020.
-
-public sealed class ChatPage : PlaceholderPage
+public sealed class ChatPage : ContentPage
 {
-    public ChatPage() : base(ScreenLabels.Chat, "TASK-018") { }
+    private readonly FriendChatPanel _panel = new();
+
+    public ChatPage()
+    {
+        Title = FriendChatLabels.Title;
+
+        Content = new VerticalStackLayout
+        {
+            Padding = new Thickness(16, 16, 16, 112),
+            Spacing = 12,
+            VerticalOptions = LayoutOptions.Center,
+            Children =
+            {
+                new Label
+                {
+                    Text = FriendChatLabels.Title,
+                    FontSize = 28,
+                    HorizontalTextAlignment = TextAlignment.Center,
+                },
+                new Label
+                {
+                    Text = _panel.Message,
+                    FontSize = 14,
+                    Opacity = 0.7,
+                    HorizontalTextAlignment = TextAlignment.Center,
+                },
+            },
+        };
+    }
 }
 
-public sealed class GamificationPage : PlaceholderPage
+public sealed class GuidancePage : ContentPage
 {
-    public GamificationPage() : base(ScreenLabels.Gamification, "TASK-028") { }
-}
+    private readonly GuidancePanel _panel = new();
 
-public sealed class GuidancePage : PlaceholderPage
-{
-    public GuidancePage() : base(ScreenLabels.Guidance, "TASK-029") { }
-}
+    public GuidancePage()
+    {
+        Title = GuidanceLabels.Title;
 
-public sealed class DiaryEntryPage : PlaceholderPage
-{
-    public DiaryEntryPage() : base("Запис в дневника", "TASK-014") { }
+        Content = new VerticalStackLayout
+        {
+            Padding = new Thickness(16, 16, 16, 112),
+            Spacing = 12,
+            VerticalOptions = LayoutOptions.Center,
+            Children =
+            {
+                new Label
+                {
+                    Text = GuidanceLabels.Title,
+                    FontSize = 28,
+                    HorizontalTextAlignment = TextAlignment.Center,
+                },
+                new Label
+                {
+                    Text = _panel.Message,
+                    FontSize = 14,
+                    Opacity = 0.7,
+                    HorizontalTextAlignment = TextAlignment.Center,
+                },
+            },
+        };
+    }
 }
-

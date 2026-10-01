@@ -5,17 +5,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace WardlineAI.Api.Tests;
 
-// The recovery diary: create, list, read, and same-day edit.
-//
-// Two things get more attention here than ordinary CRUD would, because they are
-// what the feature is actually for. Writing has to survive a bad connection, so
-// a retried create must not store the evening twice. And the past has to stay
-// put, so an edit to yesterday is refused rather than quietly applied.
 [Collection(nameof(PostgresCollection))]
 public class DiaryEntriesEndpointTests(PostgresFixture fixture)
 {
-    // ---- Creating -----------------------------------------------------------
-
     [Fact]
     public async Task An_entry_is_stored_and_comes_back_whole()
     {
@@ -62,8 +54,6 @@ public class DiaryEntriesEndpointTests(PostgresFixture fixture)
         Assert.True(row.UsedToday);
     }
 
-    // The question the diary exists to ask. An entry that answers it by
-    // omission answers it with whatever the server assumed.
     [Fact]
     public async Task Used_today_is_required()
     {
@@ -91,7 +81,6 @@ public class DiaryEntriesEndpointTests(PostgresFixture fixture)
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
-        // And nothing was stored by the attempt.
         Assert.Empty((await ListAsync(client)).Entries);
     }
 
@@ -105,7 +94,6 @@ public class DiaryEntriesEndpointTests(PostgresFixture fixture)
         Assert.Equal(mood, (await CreateAsync(client, Plain(mood: mood))).Mood);
     }
 
-    // Zero craving is the answer this feature most wants to be able to record.
     [Theory]
     [InlineData(DiaryScales.CravingMin)]
     [InlineData(DiaryScales.CravingMax)]
@@ -116,8 +104,6 @@ public class DiaryEntriesEndpointTests(PostgresFixture fixture)
         Assert.Equal(craving, (await CreateAsync(client, Plain(craving: craving))).Craving);
     }
 
-    // TASK-032: every other free-text field here has a length ceiling
-    // (tags, the client entry id); Note was the one that did not.
     [Fact]
     public async Task An_overly_long_note_is_refused()
     {
@@ -142,8 +128,6 @@ public class DiaryEntriesEndpointTests(PostgresFixture fixture)
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    // ---- Tags ---------------------------------------------------------------
-
     [Fact]
     public async Task Tags_are_tidied_but_never_truncated()
     {
@@ -158,12 +142,9 @@ public class DiaryEntriesEndpointTests(PostgresFixture fixture)
             whatHelped = Array.Empty<string>(),
         });
 
-        // Trimmed, blanks dropped, and the same word kept once regardless of case.
         Assert.Equal(["стрес", "умора"], created.Triggers);
     }
 
-    // Cleaning a stray space is a kindness; shortening what someone wrote is
-    // not, so an overlong tag is reported rather than cut down.
     [Fact]
     public async Task An_overlong_tag_is_refused_rather_than_shortened()
     {
@@ -192,10 +173,6 @@ public class DiaryEntriesEndpointTests(PostgresFixture fixture)
         Assert.Null(created.Note);
     }
 
-    // ---- Retrying a write ---------------------------------------------------
-
-    // The offline case, and the reason clientEntryId exists: the phone sent the
-    // entry, never saw the response, and sends it again.
     [Fact]
     public async Task A_retried_write_returns_the_first_entry_rather_than_storing_a_second()
     {
@@ -207,7 +184,6 @@ public class DiaryEntriesEndpointTests(PostgresFixture fixture)
 
         Assert.Equal(HttpStatusCode.Created, first.StatusCode);
 
-        // 200, not 201: this request created nothing.
         Assert.Equal(HttpStatusCode.OK, second.StatusCode);
 
         var firstEntry = await ReadAsync(first);
@@ -217,8 +193,6 @@ public class DiaryEntriesEndpointTests(PostgresFixture fixture)
         Assert.Single((await ListAsync(client)).Entries);
     }
 
-    // Multiple entries per day are allowed on purpose — a craving is an event,
-    // not a daily average — so two genuine entries must both be stored.
     [Fact]
     public async Task Two_genuine_entries_on_one_day_are_both_kept()
     {
@@ -233,7 +207,6 @@ public class DiaryEntriesEndpointTests(PostgresFixture fixture)
         Assert.All(entries, entry => Assert.Equal(DateOnly.FromDateTime(DateTime.UtcNow), entry.EntryDate));
     }
 
-    // One person's draft id says nothing about anyone else's.
     [Fact]
     public async Task A_client_entry_id_is_scoped_to_its_own_user()
     {
@@ -245,8 +218,6 @@ public class DiaryEntriesEndpointTests(PostgresFixture fixture)
         Assert.Equal(HttpStatusCode.Created, (await mine.PostAsJsonAsync("/diary-entries", body)).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await theirs.PostAsJsonAsync("/diary-entries", body)).StatusCode);
     }
-
-    // ---- Listing ------------------------------------------------------------
 
     [Fact]
     public async Task Entries_come_back_newest_first()
@@ -269,7 +240,6 @@ public class DiaryEntriesEndpointTests(PostgresFixture fixture)
     {
         var client = await SignedInAsync();
 
-        // Two pages' worth plus a few, so the second page is genuinely partial.
         var written = new List<string>();
         for (var index = 0; index < 35; index++)
         {
@@ -288,7 +258,6 @@ public class DiaryEntriesEndpointTests(PostgresFixture fixture)
 
         Assert.Equal(4, rest.Entries.Count);
 
-        // The last page says so, and no entry is served twice or skipped.
         Assert.Null(rest.NextCursor);
         Assert.Equal(written.Skip(31), rest.Entries.Select(entry => entry.EntryId));
     }
@@ -320,8 +289,6 @@ public class DiaryEntriesEndpointTests(PostgresFixture fixture)
             (await client.GetAsync("/diary-entries?cursor=not-a-guid")).StatusCode);
     }
 
-    // ---- Same-day edit only -------------------------------------------------
-
     [Fact]
     public async Task Todays_entry_can_be_corrected()
     {
@@ -339,7 +306,6 @@ public class DiaryEntriesEndpointTests(PostgresFixture fixture)
         Assert.False(updated.UsedToday);
         Assert.Equal(["обадих се на приятел"], updated.WhatHelped);
 
-        // Untouched fields are left alone, not reset.
         Assert.Equal(9, updated.Craving);
     }
 
@@ -372,8 +338,6 @@ public class DiaryEntriesEndpointTests(PostgresFixture fixture)
         Assert.Equal(3, reread!.Mood);
     }
 
-    // The rule the diary rests on: what was written yesterday is what happened
-    // yesterday. Backdated by hand, because waiting a day is not a test.
     [Fact]
     public async Task Yesterdays_entry_can_no_longer_be_changed()
     {
@@ -393,8 +357,6 @@ public class DiaryEntriesEndpointTests(PostgresFixture fixture)
         Assert.Equal(3, row.Mood);
     }
 
-    // The screen is told, so it can show a past day read-only rather than
-    // offering an edit the API will refuse.
     [Fact]
     public async Task A_past_entry_reports_itself_as_no_longer_editable()
     {
@@ -410,11 +372,6 @@ public class DiaryEntriesEndpointTests(PostgresFixture fixture)
         Assert.False(reread!.IsEditable);
     }
 
-    // ---- Whose diary it is --------------------------------------------------
-
-    // A diary is the most private thing this app stores. 404 rather than 403:
-    // whether an entry exists is not something to confirm to someone who
-    // cannot read it.
     [Fact]
     public async Task Someone_elses_entry_is_not_found()
     {
@@ -473,8 +430,6 @@ public class DiaryEntriesEndpointTests(PostgresFixture fixture)
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.SendAsync(request)).StatusCode);
     }
 
-    // ---- Helpers ------------------------------------------------------------
-
     private WardlineApiFactory CreateFactory() => new(connectionString: fixture.ConnectionString);
 
     private static object Plain(int mood = 3, int craving = 3, bool usedToday = false) =>
@@ -528,8 +483,6 @@ public class DiaryEntriesEndpointTests(PostgresFixture fixture)
         await context.SaveChangesAsync();
     }
 
-    // A fresh anonymous session, and so a fresh empty diary — which is what lets
-    // the listing tests assert exact contents against a shared database.
     private async Task<HttpClient> SignedInAsync()
     {
         var factory = CreateFactory();

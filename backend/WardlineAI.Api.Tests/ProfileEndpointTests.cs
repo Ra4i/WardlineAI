@@ -156,8 +156,6 @@ public class ProfileEndpointTests(PostgresFixture fixture)
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    // Two users must not see each other's mode: the id comes from the token,
-    // never from the request.
     [Fact]
     public async Task Mode_is_scoped_to_the_session_that_set_it()
     {
@@ -171,8 +169,6 @@ public class ProfileEndpointTests(PostgresFixture fixture)
         var profile = await second.GetFromJsonAsync<ProfileResponse>("/profile");
         Assert.Null(profile?.Mode);
     }
-
-    // ---- Deletion (TASK-031) -------------------------------------------------
 
     [Fact]
     public async Task Deleting_the_profile_soft_deletes_the_row()
@@ -191,15 +187,9 @@ public class ProfileEndpointTests(PostgresFixture fixture)
         Assert.NotNull(user.DeletedAt);
         Assert.False(user.IsActive);
 
-        // Retained, not purged — TASK-031's own definition of what "deleted"
-        // means here. The row still exists for the FK-restricted tables that
-        // point at it; only its own state changes.
         Assert.Equal(Guid.Parse(profile!.UserId), user.Id);
     }
 
-    // The verification case TASK-031 asks for by name: a deleted user's own
-    // token, still cryptographically valid and unexpired, must stop
-    // authorizing anything the moment the row is gone.
     [Fact]
     public async Task A_deleted_users_token_no_longer_authorizes()
     {
@@ -213,8 +203,6 @@ public class ProfileEndpointTests(PostgresFixture fixture)
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    // A retry after a dropped connection, or two requests racing on the same
-    // still-valid token, must not fail the second time around.
     [Fact]
     public async Task Deleting_an_already_deleted_profile_is_idempotent()
     {
@@ -224,10 +212,6 @@ public class ProfileEndpointTests(PostgresFixture fixture)
         var first = await client.DeleteAsync("/profile");
         Assert.Equal(HttpStatusCode.NoContent, first.StatusCode);
 
-        // The same client still carries the now-invalidated token — this
-        // proves the endpoint itself is idempotent rather than merely
-        // unreachable a second time, which is what an invalid-token 401
-        // would otherwise mask.
         var second = await client.DeleteAsync("/profile");
 
         Assert.Equal(HttpStatusCode.Unauthorized, second.StatusCode);
@@ -256,8 +240,6 @@ public class ProfileEndpointTests(PostgresFixture fixture)
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    // A deleted account's data stays exactly where it was — TASK-031's
-    // "retained, not purged" — not cascaded away by the delete itself.
     [Fact]
     public async Task Deleting_the_profile_does_not_touch_the_users_own_data()
     {

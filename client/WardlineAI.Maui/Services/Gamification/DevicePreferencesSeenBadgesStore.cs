@@ -1,7 +1,5 @@
 namespace WardlineAI.Maui.Services.Gamification;
 
-// Fully qualified for the same reason as DevicePreferencesConsentStore:
-// WardlineAI.Maui.Services.Preferences shadows the bare "Preferences" name.
 public sealed class DevicePreferencesSeenBadgesStore : ISeenBadgesStore
 {
     private const string Key = "wardlineai.gamification.celebrated_badges";

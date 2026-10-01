@@ -2,10 +2,6 @@ using System.Text.Json;
 
 namespace WardlineAI.Maui.Services.Education;
 
-// Mirrors the API's EducationalContentResponse. Body is left as JsonElement
-// rather than deserialised into one shape: which shape it is depends on
-// ContentType, and each viewer reads only the shape it needs — the same
-// reasoning the backend gives for not typing it either.
 public sealed class EducationItem : IEquatable<EducationItem>
 {
     public string ContentId { get; init; }

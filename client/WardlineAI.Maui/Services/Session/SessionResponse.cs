@@ -1,6 +1,5 @@
 namespace WardlineAI.Maui.Services.Session;
 
-// Mirrors WardlineAI.Api.Contracts.SessionResponse.
 public sealed class SessionResponse : IEquatable<SessionResponse>
 {
     public string SessionToken { get; init; }

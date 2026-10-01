@@ -69,8 +69,6 @@ public class SafeModeEndpointTests(PostgresFixture fixture)
         Assert.Equal([contact.Id], status.TrustedContactIds);
     }
 
-    // ---- No location writes while Safe Mode is off ---------------------------
-
     [Fact]
     public async Task A_location_update_is_refused_while_safe_mode_is_off()
     {
@@ -107,8 +105,6 @@ public class SafeModeEndpointTests(PostgresFixture fixture)
         Assert.Equal(42.7, location.Latitude);
         Assert.Equal(23.3, location.Longitude);
     }
-
-    // ---- Retention: only the latest point, never a history --------------------
 
     [Fact]
     public async Task A_second_location_update_overwrites_the_first_rather_than_accumulating()
@@ -168,8 +164,6 @@ public class SafeModeEndpointTests(PostgresFixture fixture)
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    // ---- Settings --------------------------------------------------------------
-
     [Fact]
     public async Task Settings_can_change_the_threshold_without_deactivating()
     {
@@ -221,8 +215,6 @@ public class SafeModeEndpointTests(PostgresFixture fixture)
             "/safe-mode/location", new { latitude = 1.0, longitude = 1.0 });
         Assert.Equal(HttpStatusCode.Unauthorized, locationResponse.StatusCode);
     }
-
-    // ---- Helpers ----------------------------------------------------------
 
     private static async Task<TrustedContactResponse> CreateContactAsync(HttpClient client)
     {

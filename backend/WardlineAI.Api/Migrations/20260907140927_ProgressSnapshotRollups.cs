@@ -5,15 +5,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace WardlineAI.Api.Migrations
 {
-    // Replaces the initial schema's generic metrics jsonb with the typed
-    // columns TASK-016's rollup actually writes — see ProgressSnapshot. The
-    // column is dropped rather than converted because nothing has ever written
-    // to it: no endpoint or job existed to populate it until this change, the
-    // same reasoning RecoveryDiary used for journal_entries' old columns.
-    /// <inheritdoc />
     public partial class ProgressSnapshotRollups : Migration
     {
-        /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropIndex(
@@ -80,7 +73,6 @@ namespace WardlineAI.Api.Migrations
                 unique: true);
         }
 
-        /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropIndex(

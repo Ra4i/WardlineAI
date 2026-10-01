@@ -71,7 +71,6 @@ public class PreferencesEndpointTests(PostgresFixture fixture)
         Assert.False(reread!.NotificationsEnabled);
         Assert.Equal("en", reread.Language);
 
-        // And the row itself, not just the response.
         await using var context = fixture.CreateContext();
         var stored = await context.Users.SingleAsync(user => user.Id == userId);
         Assert.Equal(reread, stored.Preferences);
@@ -213,8 +212,6 @@ public class PreferencesEndpointTests(PostgresFixture fixture)
         Assert.False(preferences!.AppLockEnabled);
     }
 
-    // Preferences and mode live on the same row; updating one must not disturb
-    // the other.
     [Fact]
     public async Task Updating_preferences_leaves_the_chosen_mode_alone()
     {

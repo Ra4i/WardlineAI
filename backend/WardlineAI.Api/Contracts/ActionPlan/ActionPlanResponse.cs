@@ -1,18 +1,11 @@
 namespace WardlineAI.Api.Contracts.ActionPlan;
 
-// A user's plan and its tasks, as the plan screen renders them.
-//
-// Tasks come back as a list of individual items, each with its own id, because
-// each one is its own row: TASK-013 tracks and adapts them one at a time, and a
-// client that received a single blob would have nothing to tick off.
 public sealed class ActionPlanResponse : IEquatable<ActionPlanResponse>
 {
     public string PlanId { get; init; }
     public string Title { get; init; }
     public string Status { get; init; }
 
-    // Which assessment this plan was generated from, so the client can tell a
-    // plan for the run just completed from an older one.
     public string RiskAssessmentId { get; init; }
 
     public DateTimeOffset CreatedAt { get; init; }
@@ -64,8 +57,6 @@ public sealed class ActionPlanTaskResponse : IEquatable<ActionPlanTaskResponse>
     public string? Description { get; init; }
     public bool IsCompleted { get; init; }
 
-    // The day this task is for. The client shows today's tasks first, which is
-    // what makes the plan answerable rather than a week of homework.
     public DateOnly? DueDate { get; init; }
 
     public ActionPlanTaskResponse(string taskId, string title, string? description, bool isCompleted, DateOnly? dueDate)

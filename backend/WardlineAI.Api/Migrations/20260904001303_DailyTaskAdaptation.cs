@@ -5,12 +5,6 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace WardlineAI.Api.Migrations
 {
-    // Daily task adaptation: what a task came from, and when a plan last grew.
-    //
-    // The two single-column indexes dropped here are not lost — EF created them
-    // for the foreign keys, and each is replaced by a composite index leading
-    // with the same column, which serves the FK lookup just as well. Down puts
-    // them back so the migration reverses cleanly.
     public partial class DailyTaskAdaptation : Migration
     {
         protected override void Up(MigrationBuilder migrationBuilder)

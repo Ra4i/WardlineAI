@@ -3,15 +3,9 @@ using System.Net.Http.Json;
 
 namespace WardlineAI.Api.Tests;
 
-// TASK-027's other verification line: automatic completion given a mapped
-// event. Assignment variety is ChallengeSelectionTests' job, pure and
-// database-free — these tests are about the read endpoint and the event
-// wiring, so they go through the real HTTP surface the same way
-// GamificationTests does for TASK-026.
 [Collection(nameof(PostgresCollection))]
 public class ChallengeTests(PostgresFixture fixture)
 {
-    // Seeded in this task — see SeedData.
     private static readonly Guid LogMoodTemplateId = Guid.Parse("5a6b7c8d-2e3f-4a5b-9c8d-1e2f3a4b5c01");
     private static readonly Guid CompleteTwoTasksTemplateId = Guid.Parse("5a6b7c8d-2e3f-4a5b-9c8d-1e2f3a4b5c03");
 
@@ -27,9 +21,6 @@ public class ChallengeTests(PostgresFixture fixture)
         Assert.All(challenges, challenge => Assert.False(challenge.IsCompleted));
     }
 
-    // The on-demand assignment path (EnsureAssignedAsync) must not assign a
-    // second time for a day already assigned — the same idempotency
-    // AwardPointsAsync and EvaluateBadgesAsync guarantee for their own events.
     [Fact]
     public async Task Requesting_challenges_twice_the_same_day_returns_the_same_set()
     {
@@ -92,10 +83,6 @@ public class ChallengeTests(PostgresFixture fixture)
         Assert.Equal(2, challengeAfterTwo.Progress);
     }
 
-    // complete_two_tasks_today is mapped to ActionPlanTaskCompleted, not
-    // DiaryEntryLogged — a diary entry must never advance it. The
-    // declarative event match is the whole of what keeps these two event
-    // streams from bleeding into each other.
     [Fact]
     public async Task An_event_never_advances_a_challenge_mapped_to_a_different_event()
     {
@@ -115,9 +102,6 @@ public class ChallengeTests(PostgresFixture fixture)
         Assert.Equal(0, challenge.Progress);
     }
 
-    // A completed challenge stays completed — the query that finds
-    // "today's incomplete challenges for this event" must exclude it, not
-    // merely leave it counted past its requirement.
     [Fact]
     public async Task An_already_completed_challenge_does_not_keep_accumulating_progress()
     {
@@ -148,8 +132,6 @@ public class ChallengeTests(PostgresFixture fixture)
         Assert.Equal(System.Net.HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    // ---- Helpers ------------------------------------------------------------
-
     private const string PlanTitle = "Първата крачка: седмица с малки промени";
 
     private static FakeAiService Chain() =>
@@ -160,10 +142,6 @@ public class ChallengeTests(PostgresFixture fixture)
                 ("Раздвижи се 20 минути", 1),
                 ("Запиши три реда в дневника", 2)));
 
-    // Assigns one specific template directly, bypassing the random pick in
-    // ChallengeAssignmentService — these tests are about what an event does
-    // to an assignment that exists, not about which templates a random
-    // sweep happened to choose.
     private async Task AssignAsync(Guid userId, Guid templateId, DateOnly day)
     {
         await using var context = fixture.CreateContext();

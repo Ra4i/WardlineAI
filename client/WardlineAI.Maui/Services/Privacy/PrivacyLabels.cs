@@ -1,18 +1,8 @@
 namespace WardlineAI.Maui.Services.Privacy;
 
-// The Privacy screen's wording, in Bulgarian like the rest of the UI. Same
-// arrangement as SettingsLabels and DiaryLabels: one source, bound from the
-// page, asserted by a test.
-//
-// Every claim here is built from docs/privacy-audit.md, not written
-// separately from it — TASK-031's own rule against a screen that promises
-// more than the audit actually found. If a claim here ever needs to change,
-// the audit document is what has to change first.
 public static class PrivacyLabels
 {
     public const string Title = "Поверителност и данни";
-
-    // ---- What is and is not collected ----------------------------------
 
     public const string CollectedHeading = "Какво пазим";
 
@@ -41,15 +31,13 @@ public static class PrivacyLabels
 
     public const string NoIpRetention =
         "IP адресът ти не се записва в никакъв дневник и не се пази — "
-        + "използва се за миг само за да спрем автоматизирани claims, "
+        + "използва се за миг само за да спрем автоматизирани заявки, "
         + "докато все още нямаш сесиен код.";
 
     public const string AiServiceExplanation =
         "Съобщенията и данните, изпратени за анализ, стигат до отделна "
         + "система само със съдържанието им — без анонимния ти номер и без "
         + "никакъв друг идентификатор, който би могъл да ги свърже с теб.";
-
-    // ---- Deletion ---------------------------------------------------------
 
     public const string DeleteHeading = "Изтриване на акаунта";
 

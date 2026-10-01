@@ -8,15 +8,9 @@ public static class ApplicationBuilderExtensions
     public static IApplicationBuilder UseWardlineRequestLogging(this IApplicationBuilder app) =>
         app.UseMiddleware<RequestLoggingMiddleware>();
 
-    // Placed after UseExceptionHandler in Program.cs so the
-    // PayloadTooLargeException it throws is caught and shaped the same way
-    // every other ApiException is, rather than needing its own response
-    // logic here.
     public static IApplicationBuilder UseWardlineRequestBodySizeLimit(this IApplicationBuilder app) =>
         app.UseMiddleware<RequestBodySizeLimitMiddleware>();
 
-    // Gives status codes produced without an exception (an unmatched route,
-    // say) the same body shape as handled exceptions.
     public static IApplicationBuilder UseWardlineStatusCodeResponses(this IApplicationBuilder app) =>
         app.UseStatusCodePages(async context =>
         {

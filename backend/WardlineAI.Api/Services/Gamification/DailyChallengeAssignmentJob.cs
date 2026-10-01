@@ -3,11 +3,6 @@ using WardlineAI.Api.Configuration;
 
 namespace WardlineAI.Api.Services.Gamification;
 
-// Runs the daily challenge assignment once a night, for the day about to
-// start. Structured like DailyProgressRollupJob and the other nightly jobs:
-// the job owns the clock and nothing else, so RunOnceAsync is the seam that
-// lets everything below it be tested without waiting for the configured
-// hour.
 public sealed class DailyChallengeAssignmentJob(
     IServiceScopeFactory scopeFactory,
     IOptions<ChallengeOptions> options,
@@ -16,8 +11,6 @@ public sealed class DailyChallengeAssignmentJob(
 {
     private readonly ChallengeOptions _options = options.Value;
 
-    // Its own scope: this class outlives any request, and the DbContext
-    // inside must not.
     public async Task<int> RunOnceAsync(CancellationToken cancellationToken = default)
     {
         using var scope = scopeFactory.CreateScope();
@@ -48,8 +41,6 @@ public sealed class DailyChallengeAssignmentJob(
             }
             catch (OperationCanceledException)
             {
-                // Shutdown. Not a fault, and nothing half-written to undo:
-                // each user's assignment is stored on its own.
                 return;
             }
 
@@ -65,18 +56,11 @@ public sealed class DailyChallengeAssignmentJob(
             }
             catch (Exception exception)
             {
-                // A failed sweep must not take the job down with it — anyone
-                // it missed still gets a card from the read path's own
-                // fallback (ChallengeAssignmentService.EnsureAssignedAsync)
-                // the next time they ask, not just from tomorrow's retry.
                 logger.LogError(exception, "The challenge assignment failed. Retrying tomorrow.");
             }
         }
     }
 
-    // The wait until the next configured hour, always at least a minute — a
-    // run that finishes inside its own hour would otherwise compute a delay
-    // of zero and sweep again immediately.
     private TimeSpan UntilNextRun(DateTimeOffset now)
     {
         var next = new DateTimeOffset(

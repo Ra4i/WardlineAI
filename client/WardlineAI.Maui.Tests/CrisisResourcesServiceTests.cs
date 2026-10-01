@@ -1,7 +1,5 @@
 namespace WardlineAI.Maui.Tests;
 
-// TASK-024's own verification line: the local fallback prevents a blank
-// screen on network failure, and it renders for a zero-setup account too.
 public class CrisisResourcesServiceTests
 {
     [Fact]

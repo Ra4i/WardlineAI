@@ -36,9 +36,6 @@ public class TrustedContactsEndpointTests(PostgresFixture fixture)
         Assert.Equal(1, created.Priority);
     }
 
-    // The encryption round trip: what is stored on the row is not the
-    // plaintext, and what comes back out through the API is exactly what went
-    // in.
     [Fact]
     public async Task Stored_contact_info_is_encrypted_and_reads_back_correctly()
     {
@@ -58,8 +55,6 @@ public class TrustedContactsEndpointTests(PostgresFixture fixture)
         var stored = await context.TrustedContacts.SingleAsync(
             contact => contact.Id == Guid.Parse(created!.Id));
 
-        // Never plaintext, even briefly: the raw bytea column must not contain
-        // the name, number or email as readable text.
         Assert.DoesNotContain(
             "Priya", System.Text.Encoding.Latin1.GetString(stored.EncryptedName), StringComparison.Ordinal);
         Assert.DoesNotContain(
@@ -139,8 +134,6 @@ public class TrustedContactsEndpointTests(PostgresFixture fixture)
         await AssertBadRequestShapeAsync(response);
     }
 
-    // TASK-032: a format check alone does not bound length — a regex with no
-    // upper limit on repetition still matches a string of any size.
     [Fact]
     public async Task An_overly_long_email_is_rejected()
     {
@@ -242,8 +235,6 @@ public class TrustedContactsEndpointTests(PostgresFixture fixture)
             "/safe-mode/activate", new { trustedContactIds = new[] { contact!.Id } });
         Assert.Equal(HttpStatusCode.OK, activateResponse.StatusCode);
 
-        // Deleting the designated contact must not fail, and must not leave a
-        // dangling Safe Mode reference behind.
         var deleteResponse = await client.DeleteAsync($"/trusted-contacts/{contact.Id}");
         Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
 
