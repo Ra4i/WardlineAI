@@ -8,6 +8,9 @@ public partial class App : Application
     public App(IServiceProvider services)
     {
         InitializeComponent();
+
+        // Dark mode is out of scope for now; see docs/design-brief.md.
+        UserAppTheme = AppTheme.Light;
         _services = services;
     }
 

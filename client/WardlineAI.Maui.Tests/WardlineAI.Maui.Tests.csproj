@@ -96,6 +96,7 @@
     <Compile Include="..\WardlineAI.Maui\Services\StartupRouter.cs" Link="Services\StartupRouter.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\UserPreferences.cs" Link="Services\UserPreferences.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\WardlineApiClient.cs" Link="Services\WardlineApiClient.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\WelcomeLabels.cs" Link="Services\WelcomeLabels.cs" />
   </ItemGroup>
 
   <!--
