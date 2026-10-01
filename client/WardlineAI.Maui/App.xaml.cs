@@ -11,6 +11,11 @@ public partial class App : Application
 
         // Dark mode is out of scope for now; see docs/design-brief.md.
         UserAppTheme = AppTheme.Light;
+
+        // Shrink the window when the keyboard opens, so a bottom input bar stays above it.
+        Microsoft.Maui.Controls.PlatformConfiguration.AndroidSpecific.Application.UseWindowSoftInputModeAdjust(
+            On<Microsoft.Maui.Controls.PlatformConfiguration.Android>(),
+            Microsoft.Maui.Controls.PlatformConfiguration.AndroidSpecific.WindowSoftInputModeAdjust.Resize);
         _services = services;
     }
 

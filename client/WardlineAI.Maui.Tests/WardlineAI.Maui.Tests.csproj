@@ -24,6 +24,7 @@
     <Compile Include="..\WardlineAI.Maui\Services\AppMode.cs" Link="Services\AppMode.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\AppRoutes.cs" Link="Services\AppRoutes.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Chat\ChatLabels.cs" Link="Services\Chat\ChatLabels.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Chat\ChatMessageParts.cs" Link="Services\Chat\ChatMessageParts.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Chat\FriendChatLabels.cs" Link="Services\Chat\FriendChatLabels.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Chat\FriendChatPanel.cs" Link="Services\Chat\FriendChatPanel.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Dashboard\DashboardCard.cs" Link="Services\Dashboard\DashboardCard.cs" />
