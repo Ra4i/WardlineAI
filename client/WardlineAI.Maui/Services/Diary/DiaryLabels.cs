@@ -56,6 +56,9 @@ public static class DiaryLabels
     public const string CravingLow = "Никакво";
     public const string CravingHigh = "Много силно";
 
+    public const string ScaleOption = "{0}: {1} от {2}";
+    public const string Selected = "избрано";
+
     public static IReadOnlyList<string> TriggerPresets { get; } =
         ["стрес", "самота", "скука", "компания", "конфликт", "умора", "пари", "тъга"];
 
