@@ -1,9 +1,9 @@
 """The one place cross-signal risk prediction is tuned.
 
 Every number that decides whether a prediction is made lives here, on the same
-principle as the C# backend's DiaryInsightsAnalyzer: ``app/risk_prediction.py`` holds the method and no
-magic numbers, so the rule behind a forecast someone reads about themselves can
-be read off this file.
+principle as the C# backend's DiaryInsightsAnalyzer: ``app/risk_prediction.py``
+holds the method and no magic numbers, so the rule behind a forecast someone
+reads about themselves can be read off this file.
 
 The bias is the same one DiaryInsightsAnalyzer's own header states, pushed further. A *prediction*
 is a stronger claim than an insight — it says something about days that have
