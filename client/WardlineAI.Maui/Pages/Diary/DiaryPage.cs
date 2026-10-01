@@ -1,8 +1,15 @@
+using WardlineAI.Maui.Controls;
 
 namespace WardlineAI.Maui.Pages.Diary;
 
 public sealed class DiaryPage : ContentPage
 {
+    // The craving scale is 11 cells wide; six per row keeps each one above 48dp.
+    private const int CravingColumns = 6;
+
+    // Keeps the sticky save bar clear of the floating SOS button (56dp + 16dp margin + gap).
+    private const double SosClearance = 88;
+
     private readonly DiaryService _diary;
     private readonly DiaryInsightsService _insights;
     private readonly DiaryDraftSync _sync;
@@ -14,33 +21,29 @@ public sealed class DiaryPage : ContentPage
 
     private DiaryEntry? _editing;
 
-    private readonly HorizontalStackLayout _moodButtons = new() { Spacing = 8 };
-    private readonly Label _moodValue = new() { Text = DiaryLabels.Unanswered, FontAttributes = FontAttributes.Bold };
+    private readonly SegmentedControl _mood;
+    private readonly Label _moodValue = ValueLabel();
 
-    private readonly Slider _craving = new()
-    {
-        Minimum = DiaryScales.CravingMin,
-        Maximum = DiaryScales.CravingMax,
-    };
+    private readonly SegmentedControl _craving;
+    private readonly Label _cravingValue = ValueLabel();
 
-    private readonly Label _cravingValue = new() { Text = DiaryLabels.Unanswered, FontAttributes = FontAttributes.Bold };
+    private readonly SegmentedControl _usedToday;
 
-    private readonly Button _usedYes = new() { Text = DiaryLabels.Yes };
-    private readonly Button _usedNo = new() { Text = DiaryLabels.No };
+    private readonly FlexLayout _triggerTags = TagFlow();
+    private readonly FlexLayout _helpedTags = TagFlow();
+    private readonly Entry _triggerInput = TagInput();
+    private readonly Entry _helpedInput = TagInput();
 
-    private readonly HorizontalStackLayout _triggerTags = new() { Spacing = 6 };
-    private readonly HorizontalStackLayout _helpedTags = new() { Spacing = 6 };
-    private readonly Entry _triggerInput = new() { Placeholder = DiaryLabels.TagPlaceholder };
-    private readonly Entry _helpedInput = new() { Placeholder = DiaryLabels.TagPlaceholder };
-
-    private readonly Editor _note = new()
+    private readonly BorderlessEditor _note = new()
     {
         Placeholder = DiaryLabels.NotePlaceholder,
         HeightRequest = 96,
     };
 
-    private readonly Button _save = new() { Text = DiaryLabels.Save };
-    private readonly Label _status = new() { IsVisible = false };
+    private readonly Button _save = new() { Text = DiaryLabels.Save, AutomationId = "diary:save" };
+    private readonly Label _status = new() { HorizontalTextAlignment = TextAlignment.Center };
+    private readonly Border _statusChip;
+    private readonly Border _draftNote;
     private readonly VerticalStackLayout _insightCards = new() { Spacing = 12 };
     private readonly VerticalStackLayout _history = new() { Spacing = 12 };
 
@@ -61,13 +64,26 @@ public sealed class DiaryPage : ContentPage
 
         Title = ScreenLabels.Diary;
 
-        BuildMoodButtons();
+        _mood = new SegmentedControl(
+            [.. Enumerable.Range(DiaryScales.MoodMin, DiaryScales.MoodMax - DiaryScales.MoodMin + 1).Select(v => v.ToString())],
+            index => string.Format(DiaryLabels.ScaleOption, DiaryLabels.Mood, index + DiaryScales.MoodMin, DiaryScales.MoodMax),
+            DiaryLabels.Selected,
+            DiaryScales.MoodMax - DiaryScales.MoodMin + 1,
+            index => OnMood(index + DiaryScales.MoodMin));
 
-        _craving.ValueChanged += (_, e) => OnCraving((int)Math.Round(e.NewValue));
-        _craving.DragCompleted += (_, _) => OnCraving((int)Math.Round(_craving.Value));
+        _craving = new SegmentedControl(
+            [.. Enumerable.Range(DiaryScales.CravingMin, DiaryScales.CravingMax - DiaryScales.CravingMin + 1).Select(v => v.ToString())],
+            index => string.Format(DiaryLabels.ScaleOption, DiaryLabels.Craving, index + DiaryScales.CravingMin, DiaryScales.CravingMax),
+            DiaryLabels.Selected,
+            CravingColumns,
+            index => OnCraving(index + DiaryScales.CravingMin));
 
-        _usedYes.Clicked += (_, _) => OnUsedToday(true);
-        _usedNo.Clicked += (_, _) => OnUsedToday(false);
+        _usedToday = new SegmentedControl(
+            [DiaryLabels.Yes, DiaryLabels.No],
+            index => $"{DiaryLabels.UsedToday} {(index == 0 ? DiaryLabels.Yes : DiaryLabels.No)}",
+            DiaryLabels.Selected,
+            2,
+            index => OnUsedToday(index == 0));
 
         _note.TextChanged += async (_, e) =>
         {
@@ -82,36 +98,87 @@ public sealed class DiaryPage : ContentPage
 
         _save.Clicked += (_, _) => _ = SaveAsync();
 
-        Content = new ScrollView
+        _statusChip = new Border
+        {
+            Style = AppResources.StyleOf("Chip"),
+            HorizontalOptions = LayoutOptions.Fill,
+            IsVisible = false,
+            Content = _status,
+        };
+
+        _draftNote = new Border
+        {
+            Style = AppResources.StyleOf("Chip"),
+            Padding = new Thickness(12, 4),
+            IsVisible = false,
+            Content = Caption(DiaryLabels.DraftRecovered),
+        };
+
+        var form = new ScrollView
         {
             Content = new VerticalStackLayout
             {
-                Padding = new Thickness(16, 16, 16, 112),
-                Spacing = 20,
+                Padding = new Thickness(16, 16, 16, 24),
+                Spacing = 24,
                 Children =
                 {
-                    new Label { Text = DiaryLabels.Question, FontSize = 22, FontAttributes = FontAttributes.Bold },
-                    Section(DiaryLabels.Mood, _moodValue, _moodButtons, RangeLabel(DiaryLabels.MoodLow, DiaryLabels.MoodHigh)),
-                    Section(DiaryLabels.Craving, _cravingValue, _craving, RangeLabel(DiaryLabels.CravingLow, DiaryLabels.CravingHigh)),
-                    Section(DiaryLabels.UsedToday, null, new HorizontalStackLayout
+                    new VerticalStackLayout
                     {
                         Spacing = 8,
-                        Children = { _usedYes, _usedNo },
+                        Children =
+                        {
+                            new Label { Text = DiaryLabels.Question, Style = AppResources.StyleOf("TitleLabel") },
+                            _draftNote,
+                        },
+                    },
+                    Section(DiaryLabels.Mood, _moodValue, _mood, EndLabels(
+                        $"{DiaryScales.MoodMin} – {DiaryLabels.MoodLow}",
+                        $"{DiaryScales.MoodMax} – {DiaryLabels.MoodHigh}")),
+                    Section(DiaryLabels.Craving, _cravingValue, _craving, EndLabels(
+                        $"{DiaryScales.CravingMin} – {DiaryLabels.CravingLow}",
+                        $"{DiaryScales.CravingMax} – {DiaryLabels.CravingHigh}")),
+                    Section(DiaryLabels.UsedToday, null, _usedToday),
+                    TagSection(DiaryLabels.Triggers, _triggerTags, _triggerInput, () => _draft.Triggers, RenderTriggerTags),
+                    TagSection(DiaryLabels.WhatHelped, _helpedTags, _helpedInput, () => _draft.WhatHelped, RenderHelpedTags),
+                    Section(DiaryLabels.Note, null, new Border
+                    {
+                        Style = AppResources.StyleOf("InputFrame"),
+                        Content = _note,
                     }),
-                    TagSection(DiaryLabels.Triggers, _triggerTags, _triggerInput, DiaryLabels.TriggerPresets, () => _draft.Triggers, RenderTriggerTags),
-                    TagSection(DiaryLabels.WhatHelped, _helpedTags, _helpedInput, DiaryLabels.HelpedPresets, () => _draft.WhatHelped, RenderHelpedTags),
-                    Section(DiaryLabels.Note, null, _note),
-                    _save,
-                    _status,
 
-                    new Label { Text = DiaryLabels.Insights, FontSize = 18, FontAttributes = FontAttributes.Bold },
+                    new Label { Text = DiaryLabels.Insights, Style = AppResources.StyleOf("HeadingLabel") },
                     _insightCards,
 
-                    new Label { Text = DiaryLabels.History, FontSize = 18, FontAttributes = FontAttributes.Bold },
+                    new Label { Text = DiaryLabels.History, Style = AppResources.StyleOf("HeadingLabel") },
                     _history,
                 },
             },
         };
+
+        // The save button lives outside the scroll area so it is always reachable.
+        var saveBar = new Grid
+        {
+            BackgroundColor = AppResources.ColorOf("Surface"),
+            RowDefinitions = { new RowDefinition(1), new RowDefinition(GridLength.Auto) },
+        };
+
+        saveBar.Add(new BoxView { Color = AppResources.ColorOf("Border") }, 0, 0);
+        saveBar.Add(
+            new VerticalStackLayout
+            {
+                Padding = new Thickness(16, 12, SosClearance, 28),
+                Spacing = 8,
+                Children = { _statusChip, _save },
+            },
+            0,
+            1);
+
+        var page = new Grid { RowDefinitions = { new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto) } };
+
+        page.Add(form, 0, 0);
+        page.Add(saveBar, 0, 1);
+
+        Content = page;
     }
 
     protected override async void OnAppearing()
@@ -171,14 +238,11 @@ public sealed class DiaryPage : ContentPage
 
         if (_panel.Message is { } message)
         {
-            _insightCards.Add(Muted(message));
+            _insightCards.Add(Caption(message));
 
             if (_panel.CanRetry)
             {
-                var retry = new Button { Text = DiaryLabels.Retry, HorizontalOptions = LayoutOptions.Start };
-                retry.Clicked += (_, _) => _ = LoadInsightsAsync();
-
-                _insightCards.Add(retry);
+                _insightCards.Add(RetryButton(() => _ = LoadInsightsAsync()));
             }
 
             return;
@@ -193,33 +257,17 @@ public sealed class DiaryPage : ContentPage
     private static Border InsightCard(DiaryInsight insight) =>
         new()
         {
-            Padding = 12,
-            StrokeThickness = 1,
-            Stroke = Color.FromArgb("#40808080"),
-            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 12 },
+            Style = AppResources.StyleOf("Card"),
             Content = new VerticalStackLayout
             {
                 Spacing = 6,
                 Children =
                 {
                     new Label { Text = insight.Statement },
-                    Muted(insight.Strategy),
+                    Caption(insight.Strategy),
                 },
             },
         };
-
-    private void BuildMoodButtons()
-    {
-        for (var value = DiaryScales.MoodMin; value <= DiaryScales.MoodMax; value++)
-        {
-            var mood = value;
-            var button = new Button { Text = mood.ToString(), WidthRequest = 52 };
-
-            button.Clicked += (_, _) => OnMood(mood);
-
-            _moodButtons.Add(button);
-        }
-    }
 
     private async void OnMood(int mood)
     {
@@ -364,7 +412,7 @@ public sealed class DiaryPage : ContentPage
 
             if (page.Entries.Count == 0)
             {
-                _history.Add(Muted(DiaryLabels.NoEntriesYet));
+                _history.Add(EmptyHistory());
 
                 return;
             }
@@ -376,65 +424,128 @@ public sealed class DiaryPage : ContentPage
         }
         catch (Exception)
         {
-            _history.Add(Muted(DiaryLabels.HistoryFailed));
-
-            var retry = new Button { Text = DiaryLabels.Retry, HorizontalOptions = LayoutOptions.Start };
-            retry.Clicked += (_, _) => _ = LoadHistoryAsync();
-
-            _history.Add(retry);
+            _history.Add(Caption(DiaryLabels.HistoryFailed));
+            _history.Add(RetryButton(() => _ = LoadHistoryAsync()));
         }
     }
 
-    private Border EntryCard(DiaryEntry entry)
-    {
-        var body = new VerticalStackLayout
+    private static Border EmptyHistory() =>
+        new()
         {
-            Spacing = 4,
-            Children =
+            Style = AppResources.StyleOf("Card"),
+            AutomationId = "diary:empty",
+            Padding = new Thickness(16, 24),
+            Content = new Label
             {
-                new Label
-                {
-                    Text = $"{entry.EntryDate:dd.MM.yyyy}",
-                    FontAttributes = FontAttributes.Bold,
-                },
-                Muted($"{DiaryLabels.Mood}: {entry.Mood}/{DiaryScales.MoodMax}   "
-                    + $"{DiaryLabels.Craving}: {entry.Craving}/{DiaryScales.CravingMax}"),
-                Muted(entry.UsedToday ? DiaryLabels.UsedYes : DiaryLabels.UsedNo),
+                Text = DiaryLabels.NoEntriesYet,
+                HorizontalTextAlignment = TextAlignment.Center,
+                TextColor = AppResources.ColorOf("TextMuted"),
             },
         };
 
+    private Border EntryCard(DiaryEntry entry)
+    {
+        var top = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
+        };
+
+        top.Add(
+            new VerticalStackLayout
+            {
+                Spacing = 2,
+                VerticalOptions = LayoutOptions.Center,
+                Children =
+                {
+                    new Label { Text = $"{entry.EntryDate:dd.MM.yyyy}", Style = AppResources.StyleOf("HeadingLabel") },
+                    Caption(entry.UsedToday ? DiaryLabels.UsedYes : DiaryLabels.UsedNo),
+                },
+            },
+            0,
+            0);
+
+        if (entry.IsEditable)
+        {
+            var edit = new Button
+            {
+                Text = DiaryLabels.Update,
+                Style = AppResources.StyleOf("TextButton"),
+                VerticalOptions = LayoutOptions.Center,
+            };
+
+            edit.Clicked += (_, _) => BeginEdit(entry);
+
+            top.Add(edit, 1, 0);
+        }
+
+        var meters = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
+            ColumnSpacing = 16,
+        };
+
+        meters.Add(Meter(DiaryLabels.Mood, entry.Mood, DiaryScales.MoodMax), 0, 0);
+        meters.Add(Meter(DiaryLabels.Craving, entry.Craving, DiaryScales.CravingMax), 1, 0);
+
+        var body = new VerticalStackLayout { Spacing = 8, Children = { top, meters } };
+
         if (entry.Triggers.Count > 0)
         {
-            body.Add(Muted($"{DiaryLabels.Triggers} {string.Join(" · ", entry.Triggers)}"));
+            body.Add(Caption($"{DiaryLabels.Triggers} {string.Join(" · ", entry.Triggers)}"));
         }
 
         if (entry.WhatHelped.Count > 0)
         {
-            body.Add(Muted($"{DiaryLabels.WhatHelped} {string.Join(" · ", entry.WhatHelped)}"));
+            body.Add(Caption($"{DiaryLabels.WhatHelped} {string.Join(" · ", entry.WhatHelped)}"));
         }
 
         if (!string.IsNullOrWhiteSpace(entry.Note))
         {
-            body.Add(Muted(entry.Note));
-        }
-
-        if (entry.IsEditable)
-        {
-            var edit = new Button { Text = DiaryLabels.Update, HorizontalOptions = LayoutOptions.Start };
-
-            edit.Clicked += (_, _) => BeginEdit(entry);
-
-            body.Add(edit);
+            body.Add(Caption(entry.Note));
         }
 
         return new Border
         {
-            Padding = 12,
-            StrokeThickness = 1,
-            Stroke = Color.FromArgb("#40808080"),
-            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 12 },
+            Style = AppResources.StyleOf("ListItem"),
             Content = body,
         };
+    }
+
+    // The number is always written out; the bar is a second cue that is not colour-only.
+    // Filled cells equal the value on both scales (mood 1-5, craving 0-10).
+    private static VerticalStackLayout Meter(string title, int value, int max)
+    {
+        var bar = new Grid { ColumnSpacing = 2, VerticalOptions = LayoutOptions.Center };
+
+        for (var cell = 1; cell <= max; cell++)
+        {
+            bar.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+
+            bar.Add(
+                new BoxView
+                {
+                    HeightRequest = 8,
+                    CornerRadius = 4,
+                    Color = AppResources.ColorOf(cell <= value ? "Primary" : "Border"),
+                },
+                cell - 1,
+                0);
+        }
+
+        var reading = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) },
+            ColumnSpacing = 8,
+        };
+
+        reading.Add(new Label { Text = $"{value}/{max}", FontAttributes = FontAttributes.Bold }, 0, 0);
+        reading.Add(bar, 1, 0);
+
+        var meter = new VerticalStackLayout { Spacing = 2, Children = { Caption(title), reading } };
+
+        SemanticProperties.SetDescription(meter, string.Format(DiaryLabels.ScaleOption, title, value, max));
+
+        return meter;
     }
 
     private void BeginEdit(DiaryEntry entry)
@@ -462,7 +573,6 @@ public sealed class DiaryPage : ContentPage
 
         try
         {
-            _craving.Value = _draft.Craving ?? DiaryScales.CravingMin;
             _note.Text = _draft.Note ?? string.Empty;
         }
         finally
@@ -480,72 +590,131 @@ public sealed class DiaryPage : ContentPage
 
     private void RenderMood()
     {
-        _moodValue.Text = _draft.Mood?.ToString() ?? DiaryLabels.Unanswered;
-
-        for (var index = 0; index < _moodButtons.Count; index++)
-        {
-            if (_moodButtons[index] is Button button)
-            {
-                button.Opacity = _draft.Mood == index + DiaryScales.MoodMin ? 1 : 0.45;
-            }
-        }
+        _moodValue.Text = _draft.Mood is { } mood ? $"{mood} / {DiaryScales.MoodMax}" : DiaryLabels.Unanswered;
+        _mood.Select(_draft.Mood is { } picked ? picked - DiaryScales.MoodMin : null);
 
         RenderSaveState();
     }
 
     private void RenderCraving()
     {
-        _cravingValue.Text = _draft.Craving?.ToString() ?? DiaryLabels.Unanswered;
+        _cravingValue.Text = _draft.Craving is { } craving ? $"{craving} / {DiaryScales.CravingMax}" : DiaryLabels.Unanswered;
+        _craving.Select(_draft.Craving is { } picked ? picked - DiaryScales.CravingMin : null);
 
         RenderSaveState();
     }
 
     private void RenderUsedToday()
     {
-        _usedYes.Opacity = _draft.UsedToday == true ? 1 : 0.45;
-        _usedNo.Opacity = _draft.UsedToday == false ? 1 : 0.45;
+        _usedToday.Select(_draft.UsedToday is { } used ? (used ? 0 : 1) : null);
 
         RenderSaveState();
     }
 
-    private void RenderTriggerTags() => RenderTags(_triggerTags, _draft.Triggers, RenderTriggerTags);
+    private void RenderTriggerTags() =>
+        RenderTags(_triggerTags, _draft.Triggers, DiaryLabels.TriggerPresets, RenderTriggerTags);
 
-    private void RenderHelpedTags() => RenderTags(_helpedTags, _draft.WhatHelped, RenderHelpedTags);
+    private void RenderHelpedTags() =>
+        RenderTags(_helpedTags, _draft.WhatHelped, DiaryLabels.HelpedPresets, RenderHelpedTags);
 
-    private void RenderTags(HorizontalStackLayout host, List<string> tags, Action render)
+    // Suggestions and the user's own words share one list. A chip is filled and bold
+    // when chosen; tapping it again takes it back out.
+    private void RenderTags(FlexLayout host, List<string> tags, IReadOnlyList<string> presets, Action render)
     {
         host.Clear();
 
-        foreach (var tag in tags)
+        var shown = presets
+            .Concat(tags.Where(tag => !presets.Contains(tag, StringComparer.OrdinalIgnoreCase)));
+
+        foreach (var text in shown)
         {
-            var chosen = tag;
-            var chip = new Button { Text = $"{chosen} ✕", FontSize = 12 };
+            var chosen = tags.FirstOrDefault(tag => string.Equals(tag, text, StringComparison.OrdinalIgnoreCase));
 
-            chip.Clicked += (_, _) => RemoveTag(tags, chosen, render);
-
-            host.Add(chip);
+            host.Add(TagChip(text, chosen is not null, async () =>
+            {
+                if (chosen is not null)
+                {
+                    RemoveTag(tags, chosen, render);
+                }
+                else if (DiaryDraft.TryAddTag(tags, text))
+                {
+                    render();
+                    await PersistAsync();
+                }
+            }));
         }
     }
 
-    private void RenderSaveState() => _save.IsEnabled = !_busy && _draft.IsComplete;
+    private static Border TagChip(string text, bool selected, Action tapped)
+    {
+        var chip = new Border
+        {
+            Style = AppResources.StyleOf("Chip"),
+            MinimumHeightRequest = 48,
+            Margin = new Thickness(0, 0, 8, 8),
+            BackgroundColor = AppResources.ColorOf(selected ? "PrimarySoft" : "Surface"),
+            Stroke = AppResources.ColorOf(selected ? "Primary" : "InputBorder"),
+            StrokeThickness = selected ? 2 : 1,
+            Content = new Label
+            {
+                Text = text,
+                VerticalOptions = LayoutOptions.Center,
+                FontAttributes = selected ? FontAttributes.Bold : FontAttributes.None,
+            },
+        };
 
+        SemanticProperties.SetDescription(chip, selected ? $"{text}, {DiaryLabels.Selected}" : text);
+
+        var tap = new TapGestureRecognizer();
+        tap.Tapped += (_, _) => tapped();
+
+        chip.GestureRecognizers.Add(tap);
+
+        return chip;
+    }
+
+    // A disabled button keeps its fill on Android, so dim it to make the state visible.
+    private void RenderSaveState()
+    {
+        _save.IsEnabled = !_busy && _draft.IsComplete;
+        _save.Opacity = _save.IsEnabled ? 1 : 0.5;
+    }
+
+    // The recovered-draft note sits quietly under the title; everything else is
+    // a short confirmation above the save button.
     private void ShowStatus(string? message)
     {
-        _status.Text = message;
-        _status.IsVisible = message is not null;
+        var recovered = message == DiaryLabels.DraftRecovered;
+
+        _draftNote.IsVisible = recovered;
+        _status.Text = recovered ? null : message;
+        _statusChip.IsVisible = message is not null && !recovered;
+
+        // "Saved" is only a moment of reassurance; it should not linger under a fresh form.
+        if (message == DiaryLabels.Saved)
+        {
+            Dispatcher.DispatchDelayed(TimeSpan.FromSeconds(4), () =>
+            {
+                if (_status.Text == DiaryLabels.Saved)
+                {
+                    ShowStatus(null);
+                }
+            });
+        }
     }
 
     private static VerticalStackLayout Section(string title, Label? value, params IView[] content)
     {
-        var heading = new HorizontalStackLayout
+        var heading = new Grid
         {
-            Spacing = 8,
-            Children = { new Label { Text = title, FontAttributes = FontAttributes.Bold } },
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
         };
+
+        heading.Add(new Label { Text = title, Style = AppResources.StyleOf("HeadingLabel") }, 0, 0);
 
         if (value is not null)
         {
-            heading.Add(value);
+            heading.Add(value, 1, 0);
         }
 
         var section = new VerticalStackLayout { Spacing = 8, Children = { heading } };
@@ -560,55 +729,75 @@ public sealed class DiaryPage : ContentPage
 
     private VerticalStackLayout TagSection(
         string title,
-        HorizontalStackLayout chosen,
+        FlexLayout chips,
         Entry input,
-        IReadOnlyList<string> presets,
         Func<List<string>> tags,
         Action render)
     {
-        var presetRow = new HorizontalStackLayout { Spacing = 6 };
-
-        foreach (var preset in presets)
+        var add = new Button
         {
-            var value = preset;
-            var button = new Button { Text = value, FontSize = 12, Opacity = 0.75 };
-
-            button.Clicked += async (_, _) =>
-            {
-                if (DiaryDraft.TryAddTag(tags(), value))
-                {
-                    render();
-                    await PersistAsync();
-                }
-            };
-
-            presetRow.Add(button);
-        }
-
-        var add = new Button { Text = DiaryLabels.AddTag, HorizontalOptions = LayoutOptions.Start };
-        add.Clicked += (_, _) => AddTag(tags(), input, render);
-
-        var entryRow = new VerticalStackLayout { Spacing = 8, Children = { input, add } };
-
-        return Section(
-            title,
-            null,
-            Scroller(chosen),
-            Scroller(presetRow),
-            entryRow);
-    }
-
-    private static ScrollView Scroller(IView content) =>
-        new()
-        {
-            Orientation = ScrollOrientation.Horizontal,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Never,
-            Content = (View)content,
+            Text = DiaryLabels.AddTag,
+            Style = AppResources.StyleOf("SecondaryButton"),
         };
 
-    private static Label RangeLabel(string low, string high) =>
-        Muted($"{low} → {high}");
+        add.Clicked += (_, _) => AddTag(tags(), input, render);
 
-    private static Label Muted(string text) =>
-        new() { Text = text, FontSize = 13, Opacity = 0.7 };
+        var entryRow = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
+            ColumnSpacing = 8,
+        };
+
+        entryRow.Add(new Border { Style = AppResources.StyleOf("InputFrame"), Content = input }, 0, 0);
+        entryRow.Add(add, 1, 0);
+
+        return Section(title, null, chips, entryRow);
+    }
+
+    private static FlexLayout TagFlow() => new() { Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap };
+
+    private static Entry TagInput() => new BorderlessEntry { Placeholder = DiaryLabels.TagPlaceholder };
+
+    private static Grid EndLabels(string low, string high)
+    {
+        var row = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
+        };
+
+        row.Add(Caption(low), 0, 0);
+
+        var right = Caption(high);
+        right.HorizontalTextAlignment = TextAlignment.End;
+
+        row.Add(right, 1, 0);
+
+        return row;
+    }
+
+    private static Button RetryButton(Action retry)
+    {
+        var button = new Button
+        {
+            Text = DiaryLabels.Retry,
+            Style = AppResources.StyleOf("SecondaryButton"),
+            HorizontalOptions = LayoutOptions.Start,
+        };
+
+        button.Clicked += (_, _) => retry();
+
+        return button;
+    }
+
+    private static Label ValueLabel() =>
+        new()
+        {
+            Text = DiaryLabels.Unanswered,
+            FontAttributes = FontAttributes.Bold,
+            TextColor = AppResources.ColorOf("Primary"),
+            VerticalOptions = LayoutOptions.Center,
+        };
+
+    private static Label Caption(string text) =>
+        new() { Text = text, Style = AppResources.StyleOf("CaptionLabel") };
 }

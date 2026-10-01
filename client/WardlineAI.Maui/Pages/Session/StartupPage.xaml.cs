@@ -26,7 +26,7 @@ public partial class StartupPage : ContentPage
     private async Task StartAsync()
     {
         Spinner.IsRunning = true;
-        StatusLabel.Text = "Starting an anonymous session…";
+        StatusLabel.Text = WelcomeLabels.StartingSession;
         UserIdLabel.Text = null;
         RetryButton.IsVisible = false;
 
@@ -39,13 +39,13 @@ public partial class StartupPage : ContentPage
             if (!await AppNavigator.GoAsync(route))
             {
                 Spinner.IsRunning = false;
-                StatusLabel.Text = "Could not open the app's first screen.";
+                StatusLabel.Text = WelcomeLabels.FirstScreenNotOpened;
             }
         }
         catch (Exception)
         {
             Spinner.IsRunning = false;
-            StatusLabel.Text = "Не успяхме да се свържем. Провери връзката си и опитай пак.";
+            StatusLabel.Text = WelcomeLabels.ConnectionFailed;
             RetryButton.IsVisible = true;
         }
     }

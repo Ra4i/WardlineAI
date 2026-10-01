@@ -310,6 +310,7 @@ public class DiaryDraftTests
             DiaryLabels.Yes, DiaryLabels.No, DiaryLabels.Triggers, DiaryLabels.WhatHelped,
             DiaryLabels.Note, DiaryLabels.Save, DiaryLabels.Saved, DiaryLabels.QueuedOffline,
             DiaryLabels.NeedsAttention, DiaryLabels.History, DiaryLabels.NoEntriesYet,
+            DiaryLabels.ScaleOption, DiaryLabels.Selected,
         ];
 
         Assert.All(labels, label => Assert.Contains(label, c => c is >= 'Ѐ' and <= 'ӿ'));

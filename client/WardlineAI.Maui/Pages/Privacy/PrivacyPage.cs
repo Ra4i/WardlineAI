@@ -1,3 +1,5 @@
+using WardlineAI.Maui.Controls;
+
 namespace WardlineAI.Maui.Pages.Privacy;
 
 public sealed class PrivacyPage : ContentPage
@@ -18,7 +20,7 @@ public sealed class PrivacyPage : ContentPage
         {
             Content = new VerticalStackLayout
             {
-                Padding = new Thickness(24, 24, 24, 112),
+                Padding = new Thickness(16, 16, 16, 112),
                 Spacing = 24,
                 Children =
                 {
@@ -49,13 +51,13 @@ public sealed class PrivacyPage : ContentPage
             Spacing = 8,
             Children =
             {
-                new Label { Text = heading, FontSize = 17, FontAttributes = FontAttributes.Bold },
+                new Label { Text = heading, Style = AppResources.StyleOf("HeadingLabel") },
             },
         };
 
         foreach (var paragraph in paragraphs)
         {
-            section.Add(new Label { Text = paragraph, FontSize = 15, Opacity = 0.9 });
+            section.Add(new Label { Text = paragraph, TextColor = AppResources.ColorOf("TextMuted") });
         }
 
         return section;
@@ -66,6 +68,7 @@ public sealed class PrivacyPage : ContentPage
         {
             Text = PrivacyLabels.DeleteButton,
             AutomationId = "privacy:delete",
+            Style = AppResources.StyleOf("SecondaryButton"),
             Command = new Command(async () => await ConfirmAndDeleteAsync()),
         });
 
@@ -112,13 +115,13 @@ public sealed class PrivacyPage : ContentPage
             new Label
             {
                 Text = PrivacyLabels.DeleteFailed,
-                FontSize = 15,
                 HorizontalTextAlignment = TextAlignment.Center,
             },
             new Button
             {
                 Text = PrivacyLabels.Retry,
                 AutomationId = "privacy:retry",
+                Style = AppResources.StyleOf("SecondaryButton"),
                 Command = new Command(async () => await ConfirmAndDeleteAsync()),
             });
 

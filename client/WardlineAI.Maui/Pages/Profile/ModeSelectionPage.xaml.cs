@@ -30,12 +30,12 @@ public partial class ModeSelectionPage : ContentPage
 
             if (!await AppNavigator.GoAsync(route))
             {
-                ShowError("Your choice was saved, but that screen could not be opened.");
+                ShowError(WelcomeLabels.ChoiceSavedButNotOpened);
             }
         }
         catch (Exception)
         {
-            ShowError("Could not save your choice. Please try again.");
+            ShowError(WelcomeLabels.ChoiceNotSaved);
         }
         finally
         {

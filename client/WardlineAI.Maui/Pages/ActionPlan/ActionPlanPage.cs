@@ -1,6 +1,7 @@
 
 namespace WardlineAI.Maui.Pages.ActionPlan;
 
+using WardlineAI.Maui.Controls;
 using ActionPlanModel = WardlineAI.Maui.Services.ActionPlan.ActionPlan;
 
 public sealed class ActionPlanPage : ContentPage
@@ -24,7 +25,7 @@ public sealed class ActionPlanPage : ContentPage
         {
             Content = new VerticalStackLayout
             {
-                Padding = new Thickness(24, 24, 24, 112),
+                Padding = new Thickness(16, 16, 16, 112),
                 Children = { _body },
             },
         };
@@ -76,28 +77,17 @@ public sealed class ActionPlanPage : ContentPage
 
     private void ShowError() =>
         Show(
-            new Label
-            {
-                Text = "Няма връзка със сървъра.",
-                FontSize = 16,
-                HorizontalTextAlignment = TextAlignment.Center,
-            },
+            Centered(new Label { Text = "Няма връзка със сървъра." }),
             RetryButton("plan:retry"));
 
     private void ShowNoPlanYet() =>
         Show(
-            new Label
-            {
-                Text = "Още нямаш план.",
-                FontSize = 20,
-                HorizontalTextAlignment = TextAlignment.Center,
-            },
-            new Label
+            Centered(new Label { Text = "Още нямаш план.", Style = AppResources.StyleOf("TitleLabel") }),
+            Centered(new Label
             {
                 Text = "Попълни въпросника и ще получиш няколко малки стъпки за тази седмица.",
-                FontSize = 15,
-                HorizontalTextAlignment = TextAlignment.Center,
-            },
+                TextColor = AppResources.ColorOf("TextMuted"),
+            }),
             new Button
             {
                 Text = "Към въпросника",
@@ -118,8 +108,7 @@ public sealed class ActionPlanPage : ContentPage
             {
                 Text = plan.Title,
                 AutomationId = "plan:title",
-                FontSize = 22,
-                FontAttributes = FontAttributes.Bold,
+                Style = AppResources.StyleOf("TitleLabel"),
             },
         };
 
@@ -145,46 +134,84 @@ public sealed class ActionPlanPage : ContentPage
         new()
         {
             Text = text,
-            FontSize = 13,
+            Style = AppResources.StyleOf("CaptionLabel"),
             FontAttributes = FontAttributes.Bold,
-            Opacity = 0.7,
             Margin = new Thickness(0, 8, 0, 0),
         };
 
+    // A done task differs by more than colour: a check in a filled circle, and struck-through text.
     private View TaskCard(ActionPlanTask task)
     {
+        var done = task.IsCompleted;
+
+        var control = new Border
+        {
+            WidthRequest = 48,
+            HeightRequest = 48,
+            Padding = 0,
+            StrokeThickness = 2,
+            Stroke = new SolidColorBrush(AppResources.ColorOf("Primary")),
+            BackgroundColor = AppResources.ColorOf(done ? "Primary" : "Surface"),
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 24 },
+            VerticalOptions = LayoutOptions.Center,
+        };
+
+        if (done)
+        {
+            control.Content = new Image
+            {
+                Source = "check",
+                WidthRequest = 24,
+                HeightRequest = 24,
+                HorizontalOptions = LayoutOptions.Center,
+                VerticalOptions = LayoutOptions.Center,
+            };
+        }
+
         var lines = new VerticalStackLayout
         {
             Spacing = 4,
+            VerticalOptions = LayoutOptions.Center,
             Children =
             {
                 new Label
                 {
                     Text = task.Title,
                     AutomationId = $"task:{task.TaskId}",
-                    FontSize = 17,
-                    FontAttributes = FontAttributes.Bold,
-
-                    TextDecorations = task.IsCompleted
-                        ? TextDecorations.Strikethrough
-                        : TextDecorations.None,
+                    Style = AppResources.StyleOf("HeadingLabel"),
+                    TextColor = AppResources.ColorOf(done ? "TextMuted" : "Text"),
+                    TextDecorations = done ? TextDecorations.Strikethrough : TextDecorations.None,
                 },
             },
         };
 
         if (!string.IsNullOrWhiteSpace(task.Description))
         {
-            lines.Add(new Label { Text = task.Description, FontSize = 14, Opacity = 0.85 });
+            lines.Add(new Label { Text = task.Description, TextColor = AppResources.ColorOf("TextMuted") });
         }
+
+        var row = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Star),
+            },
+            ColumnSpacing = 16,
+        };
+
+        row.Add(control, 0);
+        row.Add(lines, 1);
 
         var card = new Border
         {
-            Padding = new Thickness(16),
-            Opacity = task.IsCompleted ? 0.6 : 1,
-            StrokeThickness = 1,
-            Stroke = Color.FromArgb("#40808080"),
-            Content = lines,
+            Style = AppResources.StyleOf("Card"),
+            BackgroundColor = AppResources.ColorOf(done ? "PrimarySoft" : "Surface"),
+            MinimumHeightRequest = 72,
+            Content = row,
         };
+
+        SemanticProperties.SetDescription(card, $"{task.Title}. {(done ? "Изпълнена" : "Не е изпълнена")}");
 
         var tap = new TapGestureRecognizer();
         tap.Tapped += async (_, _) => await ToggleAsync(task);
@@ -232,6 +259,13 @@ public sealed class ActionPlanPage : ContentPage
             HorizontalOptions = LayoutOptions.Center,
             Command = new Command(async () => await LoadAsync()),
         };
+
+    private static Label Centered(Label label)
+    {
+        label.HorizontalTextAlignment = TextAlignment.Center;
+
+        return label;
+    }
 
     private void Show(params IView[] children)
     {

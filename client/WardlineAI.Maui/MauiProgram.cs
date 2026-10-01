@@ -1,3 +1,4 @@
+using WardlineAI.Maui.Controls;
 using WardlineAI.Maui.Pages.Chat;
 
 namespace WardlineAI.Maui;
@@ -8,6 +9,32 @@ public static class MauiProgram
     {
         var builder = MauiApp.CreateBuilder();
         builder.UseMauiApp<App>();
+
+#if ANDROID
+        Microsoft.Maui.Handlers.EditorHandler.Mapper.AppendToMapping(nameof(BorderlessEditor), (handler, view) =>
+        {
+            if (view is BorderlessEditor)
+            {
+                handler.PlatformView.Background = null;
+            }
+        });
+
+        Microsoft.Maui.Handlers.EntryHandler.Mapper.AppendToMapping(nameof(BorderlessEntry), (handler, view) =>
+        {
+            if (view is BorderlessEntry)
+            {
+                handler.PlatformView.Background = null;
+            }
+        });
+
+        Microsoft.Maui.Handlers.PickerHandler.Mapper.AppendToMapping(nameof(BorderlessPicker), (handler, view) =>
+        {
+            if (view is BorderlessPicker)
+            {
+                handler.PlatformView.Background = null;
+            }
+        });
+#endif
 
         builder.Services.AddSingleton<ApiOptions>();
         builder.Services.AddSingleton<ISessionStore, SecureSessionStore>();

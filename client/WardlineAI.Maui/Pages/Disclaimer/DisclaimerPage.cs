@@ -8,33 +8,36 @@ public sealed class DisclaimerPage : ContentPage
         Shell.SetNavBarIsVisible(this, false);
         Shell.SetTabBarIsVisible(this, false);
 
+        var heading = new Label
+        {
+            Text = DisclaimerLabels.Title,
+            Style = AppStyle("TitleLabel"),
+        };
+        SemanticProperties.SetHeadingLevel(heading, SemanticHeadingLevel.Level1);
+
+        // Bottom padding keeps the button clear of the floating SOS button.
         Content = new ScrollView
         {
             Content = new VerticalStackLayout
             {
-                Padding = new Thickness(24),
-                Spacing = 20,
+                Padding = new Thickness(24, 32, 24, 120),
+                Spacing = 24,
                 VerticalOptions = LayoutOptions.Center,
                 Children =
                 {
-                    new Label
+                    heading,
+                    new Border
                     {
-                        Text = DisclaimerLabels.Title,
-                        FontSize = 22,
-                        FontAttributes = FontAttributes.Bold,
-                        HorizontalTextAlignment = TextAlignment.Center,
-                    },
-                    new Label
-                    {
-                        Text = DisclaimerLabels.NotLicensedProvider,
-                        FontSize = 15,
-                        HorizontalTextAlignment = TextAlignment.Center,
-                    },
-                    new Label
-                    {
-                        Text = DisclaimerLabels.StudentProject,
-                        FontSize = 15,
-                        HorizontalTextAlignment = TextAlignment.Center,
+                        Style = AppStyle("Card"),
+                        Content = new VerticalStackLayout
+                        {
+                            Spacing = 16,
+                            Children =
+                            {
+                                new Label { Text = DisclaimerLabels.NotLicensedProvider },
+                                new Label { Text = DisclaimerLabels.StudentProject },
+                            },
+                        },
                     },
                     new Button
                     {
@@ -46,6 +49,8 @@ public sealed class DisclaimerPage : ContentPage
             },
         };
     }
+
+    private static Style AppStyle(string key) => (Style)Application.Current!.Resources[key];
 
     private static async Task AcceptAsync(IDisclaimerConsentStore consent, StartupRouter router)
     {

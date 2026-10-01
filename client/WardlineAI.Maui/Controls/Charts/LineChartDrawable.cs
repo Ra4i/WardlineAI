@@ -14,6 +14,11 @@ public sealed class LineChartDrawable(
             return;
         }
 
+        // Keep the stroke and end dots inside the view instead of clipped at its edge.
+        const float Inset = 4f;
+        dirtyRect = new RectF(
+            dirtyRect.Left + Inset, dirtyRect.Top + Inset, dirtyRect.Width - 2 * Inset, dirtyRect.Height - 2 * Inset);
+
         var span = Math.Max(1, total - 1);
         var index = 0;
 
