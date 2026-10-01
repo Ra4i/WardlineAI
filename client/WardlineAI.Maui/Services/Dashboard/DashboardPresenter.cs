@@ -14,7 +14,7 @@ public sealed class DashboardPresenter
         new("Режим", "Настройки", AppRoutes.Settings);
 
     private readonly DashboardCard _nextStep =
-        new("Следваща стъпка", "Отвори плана", AppRoutes.ActionPlan);
+        new("Следваща стъпка", "Отвори плана", AppRoutes.ActionPlan) { EmptyActionLabel = "Започни плана" };
 
     private readonly DashboardCard _streak =
         new("Серия дни", "Виж напредъка", AppRoutes.Tab(AppMode.Problem, Screen.Progress));
@@ -48,6 +48,31 @@ public sealed class DashboardPresenter
     public DashboardCard? RiskPrediction { get; }
 
     public DashboardCard? LatestBadge { get; }
+
+    // The one card a dashboard leads with; null when it has none.
+    public DashboardCard? Primary => Mode switch
+    {
+        AppMode.Problem => NextStep,
+        AppMode.Parent => Cards.FirstOrDefault(card => card.ActionRoute == AppRoutes.Tab(AppMode.Parent, Screen.Chat)),
+        _ => null,
+    };
+
+    // Cards in the order they are drawn: a failed card first, so its retry is
+    // not buried, then the dashboard's own priority. Cards is left as specified.
+    public IReadOnlyList<DashboardCard> DisplayOrder
+    {
+        get
+        {
+            var priority = DisplayPriority(Mode);
+
+            return
+            [
+                .. Cards
+                    .OrderBy(card => card.CanRetry ? 0 : 1)
+                    .ThenBy(card => priority.IndexOf(card.Title) is var rank and >= 0 ? rank : priority.Count),
+            ];
+        }
+    }
 
     public void Loading()
     {
@@ -142,6 +167,18 @@ public sealed class DashboardPresenter
         RiskPrediction?.Empty();
         LatestBadge?.Empty();
     }
+
+    private static List<string> DisplayPriority(AppMode mode) => mode switch
+    {
+        AppMode.Problem =>
+        [
+            "Следваща стъпка", "Серия дни", "Прогноза за риск", "Последна значка",
+            ScreenLabels.Chat, ScreenLabels.Diary, ScreenLabels.Education,
+            "Оценка на риска", "Режим", ScreenLabels.Sos,
+        ],
+        AppMode.Parent => [ChatLabels.ParentTitle, "Безопасен режим", "Доверен контакт", "Режим"],
+        _ => [],
+    };
 
     private static IReadOnlyList<DashboardCard> CardsFor(
         AppMode mode,

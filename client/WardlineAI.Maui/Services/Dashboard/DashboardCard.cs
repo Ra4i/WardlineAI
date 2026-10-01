@@ -32,6 +32,12 @@ public sealed class DashboardCard
 
     public string ActionRoute { get; }
 
+    // Shown instead of ActionLabel while the card has no data to act on.
+    public string? EmptyActionLabel { get; init; }
+
+    public string CurrentActionLabel =>
+        State is CardState.Empty && EmptyActionLabel is not null ? EmptyActionLabel : ActionLabel;
+
     public CardState State { get; private set; } = CardState.Loading;
 
     public string? Value { get; private set; }
