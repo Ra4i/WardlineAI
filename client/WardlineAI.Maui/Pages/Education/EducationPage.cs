@@ -1,3 +1,5 @@
+using WardlineAI.Maui.Controls;
+
 namespace WardlineAI.Maui.Pages.Education;
 
 public abstract class EducationPage : ContentPage
@@ -22,7 +24,7 @@ public abstract class EducationPage : ContentPage
         {
             Content = new VerticalStackLayout
             {
-                Padding = new Thickness(24, 24, 24, 112),
+                Padding = new Thickness(16, 16, 16, 112),
                 Children = { _list },
             },
         };
@@ -66,16 +68,12 @@ public abstract class EducationPage : ContentPage
 
     private void ShowError() =>
         Show(
-            new Label
-            {
-                Text = EducationLabels.LoadFailed,
-                FontSize = 16,
-                HorizontalTextAlignment = TextAlignment.Center,
-            },
+            StateCard(EducationLabels.LoadFailed),
             new Button
             {
                 Text = EducationLabels.Retry,
                 AutomationId = "education:retry",
+                Style = AppResources.StyleOf("SecondaryButton"),
                 HorizontalOptions = LayoutOptions.Center,
                 Command = new Command(async () => await LoadAsync()),
             });
@@ -84,12 +82,7 @@ public abstract class EducationPage : ContentPage
     {
         if (items.Count == 0)
         {
-            Show(new Label
-            {
-                Text = EducationLabels.Empty,
-                FontSize = 16,
-                HorizontalTextAlignment = TextAlignment.Center,
-            });
+            Show(StateCard(EducationLabels.Empty));
 
             return;
         }
@@ -101,9 +94,7 @@ public abstract class EducationPage : ContentPage
             content.Add(new Label
             {
                 Text = group.Key,
-                FontSize = 13,
-                FontAttributes = FontAttributes.Bold,
-                Opacity = 0.7,
+                Style = AppResources.StyleOf("HeadingLabel"),
                 Margin = new Thickness(0, 8, 0, 0),
             });
 
@@ -113,31 +104,61 @@ public abstract class EducationPage : ContentPage
         Show([.. content]);
     }
 
+    private static Border StateCard(string text) =>
+        new()
+        {
+            Style = AppResources.StyleOf("Card"),
+            Padding = new Thickness(16, 24),
+            Content = new Label
+            {
+                Text = text,
+                HorizontalTextAlignment = TextAlignment.Center,
+                TextColor = AppResources.ColorOf("TextMuted"),
+            },
+        };
+
+    // One card per item: a type tag above the title, a chevron to show it opens.
     private View ItemCard(EducationItem item)
     {
+        var type = EducationLabels.TypeLabel(item.ContentType);
+
         var lines = new VerticalStackLayout
         {
-            Spacing = 4,
+            Spacing = 6,
+            VerticalOptions = LayoutOptions.Center,
             Children =
             {
-                new Label { Text = EducationLabels.TypeLabel(item.ContentType), FontSize = 12, Opacity = 0.65 },
+                new Border
+                {
+                    Style = AppResources.StyleOf("Chip"),
+                    Padding = new Thickness(10, 2),
+                    Content = new Label { Text = type, Style = AppResources.StyleOf("CaptionLabel") },
+                },
                 new Label
                 {
                     Text = item.Title,
                     AutomationId = $"education:item:{item.ContentId}",
-                    FontSize = 17,
-                    FontAttributes = FontAttributes.Bold,
+                    Style = AppResources.StyleOf("HeadingLabel"),
                 },
             },
         };
 
+        var row = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
+            ColumnSpacing = 12,
+        };
+
+        row.Add(lines, 0, 0);
+        row.Add(new Image { Source = "chevron_right", WidthRequest = 20, HeightRequest = 20, VerticalOptions = LayoutOptions.Center }, 1, 0);
+
         var card = new Border
         {
-            Padding = new Thickness(16),
-            StrokeThickness = 1,
-            Stroke = Color.FromArgb("#40808080"),
-            Content = lines,
+            Style = AppResources.StyleOf("ListItem"),
+            Content = row,
         };
+
+        SemanticProperties.SetDescription(card, $"{type}: {item.Title}");
 
         var tap = new TapGestureRecognizer();
         tap.Tapped += async (_, _) =>

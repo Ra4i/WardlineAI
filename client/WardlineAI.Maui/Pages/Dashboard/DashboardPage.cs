@@ -11,7 +11,7 @@ public abstract class DashboardPage : ContentPage
     private readonly GamificationService? _gamification;
     private readonly ISeenBadgesStore? _seenBadges;
     private readonly DashboardPresenter _presenter;
-    private readonly VerticalStackLayout _cards = new() { Spacing = 12 };
+    private readonly VerticalStackLayout _cards = new() { Spacing = 16 };
 
     private bool _loading;
 
@@ -166,9 +166,9 @@ public abstract class DashboardPage : ContentPage
     {
         _cards.Clear();
 
-        foreach (var card in _presenter.Cards)
+        foreach (var card in _presenter.DisplayOrder)
         {
-            _cards.Add(new DashboardCardView(card, OnCardAction));
+            _cards.Add(new DashboardCardView(card, OnCardAction, isPrimary: card == _presenter.Primary && !card.CanRetry));
         }
     }
 

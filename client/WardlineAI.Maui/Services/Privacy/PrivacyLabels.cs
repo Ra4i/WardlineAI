@@ -31,7 +31,7 @@ public static class PrivacyLabels
 
     public const string NoIpRetention =
         "IP адресът ти не се записва в никакъв дневник и не се пази — "
-        + "използва се за миг само за да спрем автоматизирани claims, "
+        + "използва се за миг само за да спрем автоматизирани заявки, "
         + "докато все още нямаш сесиен код.";
 
     public const string AiServiceExplanation =

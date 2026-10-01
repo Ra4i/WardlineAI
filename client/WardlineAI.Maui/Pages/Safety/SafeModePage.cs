@@ -1,3 +1,5 @@
+using WardlineAI.Maui.Controls;
+
 namespace WardlineAI.Maui.Pages.Safety;
 
 public sealed class SafeModePage : ContentPage
@@ -10,15 +12,26 @@ public sealed class SafeModePage : ContentPage
     private readonly SafeModeLocationTimer _locationTimer;
 
     private readonly Switch _toggle = new() { AutomationId = "safe-mode:toggle" };
-    private readonly Label _statusLabel = new() { FontSize = 18, FontAttributes = FontAttributes.Bold };
-    private readonly Entry _thresholdEntry = new() { Keyboard = Keyboard.Numeric, WidthRequest = 80 };
+    private readonly Label _statusLabel = new() { VerticalOptions = LayoutOptions.Center };
+    private readonly Border _statusCard = new();
+    private readonly Entry _thresholdEntry = new BorderlessEntry { Keyboard = Keyboard.Numeric, HorizontalTextAlignment = TextAlignment.Center };
 
     private readonly Label _messageLabel = new()
     {
-        FontSize = 14,
-        HorizontalTextAlignment = TextAlignment.Center,
         IsVisible = false,
         AutomationId = "safe-mode:message",
+    };
+
+    private readonly Border _messageCard = new() { IsVisible = false };
+
+    // A filled dot beside the status text, so "on" differs from "off" by more than colour.
+    private readonly Border _statusDot = new()
+    {
+        WidthRequest = 14,
+        HeightRequest = 14,
+        StrokeThickness = 2,
+        StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 7 },
+        VerticalOptions = LayoutOptions.Center,
     };
 
     private bool _binding;
@@ -44,27 +57,70 @@ public sealed class SafeModePage : ContentPage
         _thresholdEntry.Completed += OnThresholdChanged;
         _thresholdEntry.Unfocused += OnThresholdChanged;
 
-        Content = new ScrollView
+        _messageCard.Style = AppResources.StyleOf("Card");
+        _messageCard.BackgroundColor = AppResources.ColorOf("PrimarySoft");
+        _messageCard.Content = _messageLabel;
+        _messageLabel.TextColor = AppResources.ColorOf("Text");
+
+        _statusCard.Style = AppResources.StyleOf("Card");
+        _statusCard.Padding = new Thickness(16, 12);
+        _statusCard.Content = new HorizontalStackLayout
         {
+            Spacing = 12,
+            Children = { _statusDot, _statusLabel },
+        };
+
+        var thresholdFrame = new Border
+        {
+            Style = AppResources.StyleOf("InputFrame"),
+            WidthRequest = 88,
+            Content = _thresholdEntry,
+        };
+
+        var toggleCard = new Border
+        {
+            Style = AppResources.StyleOf("Card"),
+            Padding = new Thickness(20, 16),
             Content = new VerticalStackLayout
             {
-                Padding = new Thickness(24),
-                Spacing = 20,
+                Spacing = 16,
                 Children =
                 {
-                    new Label { Text = SafetyLabels.SafeModeExplanation, FontSize = 15 },
-                    ToggleRow(SafetyLabels.SafeModeTitle, _toggle),
-                    _statusLabel,
-                    ToggleRow(SafetyLabels.SafeModeThreshold, _thresholdEntry),
-                    _messageLabel,
+                    ToggleRow(SafetyLabels.SafeModeTitle, _toggle, heading: true),
+                    _statusCard,
                 },
             },
         };
 
+        var thresholdCard = new Border
+        {
+            Style = AppResources.StyleOf("Card"),
+            Padding = new Thickness(20, 16),
+            Content = ToggleRow(SafetyLabels.SafeModeThreshold, thresholdFrame),
+        };
+
+        Content = new ScrollView
+        {
+            Content = new VerticalStackLayout
+            {
+                Padding = new Thickness(16, 16, 16, 112),
+                Spacing = 16,
+                Children =
+                {
+                    new Label { Text = SafetyLabels.SafeModeExplanation, TextColor = AppResources.ColorOf("TextMuted") },
+                    toggleCard,
+                    thresholdCard,
+                    _messageCard,
+                },
+            },
+        };
+
+        ShowStatusLook(false);
+        _statusLabel.Text = SafetyLabels.SafeModeOff;
         ShowMessage(null);
     }
 
-    private static Grid ToggleRow(string label, View control)
+    private static Grid ToggleRow(string label, View control, bool heading = false)
     {
         var grid = new Grid
         {
@@ -73,6 +129,11 @@ public sealed class SafeModePage : ContentPage
         };
 
         var text = new Label { Text = label, VerticalOptions = LayoutOptions.Center };
+
+        if (heading)
+        {
+            text.Style = AppResources.StyleOf("HeadingLabel");
+        }
 
         Grid.SetColumn(text, 0);
         Grid.SetColumn(control, 1);
@@ -124,6 +185,7 @@ public sealed class SafeModePage : ContentPage
             _toggle.IsToggled = status.IsActive;
             _thresholdEntry.Text = status.InactivityThresholdMinutes.ToString();
             _statusLabel.Text = status.IsActive ? SafetyLabels.SafeModeOn : SafetyLabels.SafeModeOff;
+            ShowStatusLook(status.IsActive);
 
             SafeModeIndicator.Instance.IsActive = status.IsActive;
 
@@ -241,9 +303,21 @@ public sealed class SafeModePage : ContentPage
     private int? ParseThreshold() =>
         int.TryParse(_thresholdEntry.Text, out var minutes) && minutes > 0 ? minutes : null;
 
+    private void ShowStatusLook(bool isActive)
+    {
+        var primary = AppResources.ColorOf("Primary");
+
+        _statusLabel.TextColor = AppResources.ColorOf(isActive ? "Text" : "TextMuted");
+        _statusLabel.FontAttributes = isActive ? FontAttributes.Bold : FontAttributes.None;
+        _statusCard.BackgroundColor = AppResources.ColorOf(isActive ? "PrimarySoft" : "Surface");
+        _statusDot.BackgroundColor = isActive ? primary : Colors.Transparent;
+        _statusDot.Stroke = new SolidColorBrush(isActive ? primary : AppResources.ColorOf("InputBorder"));
+    }
+
     private void ShowMessage(string? message)
     {
         _messageLabel.Text = message;
         _messageLabel.IsVisible = message is not null;
+        _messageCard.IsVisible = message is not null;
     }
 }

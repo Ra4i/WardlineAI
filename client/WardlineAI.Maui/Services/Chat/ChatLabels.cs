@@ -20,12 +20,16 @@ public static class ChatLabels
     public const string InputPlaceholder = "Напиши нещо…";
     public const string Send = "Изпрати";
 
-    public const string EmptyHistory = "Все още няма съобщения. Напиши нещо, когато си готов(а).";
+    public const string EmptyHistory = "Все още няма съобщения. Напиши нещо, когато поискаш.";
     public const string HistoryFailed = "Разговорът не можа да се зареди.";
     public const string Retry = "Опитай отново";
 
     public const string ReplyFailed =
-        "Съобщението не можа да се получи. Провери връзката си, или потърси помощ отдолу.";
+        "Съобщението не можа да се получи. Провери връзката си и опитай отново.";
+
+    public const string AutomatedReminder = "Автоматичен асистент, не човек и не специалист.";
+    public const string Typing = "Асистентът пише…";
+    public const string Loading = "Зареждаме разговора…";
 
     public const string CrisisPrompt = "Имаш нужда от спешна помощ?";
     public const string CrisisAction = "Виж кризисни ресурси";

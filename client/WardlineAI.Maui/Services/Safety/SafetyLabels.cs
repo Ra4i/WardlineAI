@@ -19,10 +19,26 @@ public static class SafetyLabels
     public const string Cancel = "Отказ";
     public const string Save = "Запази";
 
+    public const string NameRequired = "Напиши име.";
+    public const string PhoneRequired = "Напиши телефонен номер.";
+    public const string PhoneInvalid = "Номерът не изглежда правилно. Използвай цифри, интервали и знака +.";
+    public const string EmailInvalid = "Имейлът не изглежда правилно.";
+    public const string NoContactsHint = "Добави човек, на когото се доверяваш. Той ще бъде уведомен, ако използваш SOS.";
+    public const string DeleteTitle = "Да изтрием ли контакта?";
+    public const string DeleteBody = "{0} вече няма да бъде уведомяван, ако използваш SOS.";
+    public const string SosContactPending = "Доверен контакт ще бъде уведомен.";
+    public const string SosContactNotified = "Довереният контакт е уведомен.";
+
     public const string ConsentTitle = "Преди да добавиш доверен контакт";
     public const string ConsentBody =
         "Доверен контакт ще бъде уведомен, ако използваш SOS. "
         + "Ако включиш Безопасен режим, той ще може да вижда местоположението "
+        + "ти само докато режимът е включен — никога след това.";
+    public const string ConsentSosHeading = "Известие при SOS";
+    public const string ConsentSosItem = "Доверен контакт ще бъде уведомен, ако използваш SOS.";
+    public const string ConsentLocationHeading = "Местоположение";
+    public const string ConsentLocationItem =
+        "Ако включиш Безопасен режим, той ще може да вижда местоположението "
         + "ти само докато режимът е включен — никога след това.";
     public const string ConsentAccept = "Разбирам, продължи";
     public const string ConsentDecline = "Назад";
