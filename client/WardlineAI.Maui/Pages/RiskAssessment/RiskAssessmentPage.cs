@@ -1,9 +1,14 @@
+using WardlineAI.Maui.Controls;
 
 namespace WardlineAI.Maui.Pages.RiskAssessment;
 
 public sealed class RiskAssessmentPage : ContentPage
 {
     private const string Title_ = "Оценка на риска";
+
+    private const string HelperLine = "Няма правилни или грешни отговори. Избери това, което е най-близо до теб.";
+    private const string HighSupport = "Ако ти е много тежко, има хора, които могат да помогнат.";
+    private const string HighLink = "Виж къде да потърсиш помощ";
 
     private readonly RiskAssessmentService _assessments;
     private readonly ActionPlanService _plans;
@@ -89,14 +94,7 @@ public sealed class RiskAssessmentPage : ContentPage
         _busy = true;
         var submission = _flow.BuildSubmission();
 
-        Show(
-            new Label
-            {
-                Text = "Изпращане…",
-                FontSize = 18,
-                HorizontalTextAlignment = TextAlignment.Center,
-            },
-            new ActivityIndicator { IsRunning = true, HorizontalOptions = LayoutOptions.Center });
+        ShowWorking("Изпращане…");
 
         try
         {
@@ -124,14 +122,7 @@ public sealed class RiskAssessmentPage : ContentPage
 
         _busy = true;
 
-        Show(
-            new Label
-            {
-                Text = "Изчисляване…",
-                FontSize = 18,
-                HorizontalTextAlignment = TextAlignment.Center,
-            },
-            new ActivityIndicator { IsRunning = true, HorizontalOptions = LayoutOptions.Center });
+        ShowWorking("Изчисляване…");
 
         try
         {
@@ -150,9 +141,12 @@ public sealed class RiskAssessmentPage : ContentPage
     private void ShowLoading() =>
         Show(new ActivityIndicator { IsRunning = true, HorizontalOptions = LayoutOptions.Center });
 
+    private void ShowWorking(string text) =>
+        Show(Heading(text), new ActivityIndicator { IsRunning = true, HorizontalOptions = LayoutOptions.Center });
+
     private void ShowError(string message) =>
         Show(
-            new Label { Text = message, FontSize = 16, HorizontalTextAlignment = TextAlignment.Center },
+            Body(message),
             new Button
             {
                 Text = "Опитай отново",
@@ -163,12 +157,7 @@ public sealed class RiskAssessmentPage : ContentPage
 
     private void ShowSubmitFailed() =>
         Show(
-            new Label
-            {
-                Text = "Отговорите не бяха изпратени. Опитай отново.",
-                FontSize = 16,
-                HorizontalTextAlignment = TextAlignment.Center,
-            },
+            Body("Отговорите не бяха изпратени. Опитай отново."),
             new Button
             {
                 Text = "Изпрати отново",
@@ -180,6 +169,7 @@ public sealed class RiskAssessmentPage : ContentPage
             {
                 Text = "Назад към въпросите",
                 AutomationId = "assessment:back-to-questions",
+                Style = AppResources.StyleOf("SecondaryButton"),
                 HorizontalOptions = LayoutOptions.Center,
                 Command = new Command(ShowQuestion),
             });
@@ -192,35 +182,102 @@ public sealed class RiskAssessmentPage : ContentPage
             return;
         }
 
-        Show(
-            new Label
+        var content = new List<IView>
+        {
+            BigHeading("Благодарим ти."),
+            LevelCard(label, submitted.Level),
+            Body("Това не е диагноза. То е отправна точка за следващата стъпка.", muted: true),
+        };
+
+        if (submitted.Level == RiskLevels.High)
+        {
+            content.Add(new Border
             {
-                Text = "Благодарим ти.",
-                FontSize = 22,
-                HorizontalTextAlignment = TextAlignment.Center,
-            },
-            new Label
-            {
-                Text = label,
-                AutomationId = "assessment:level",
-                FontSize = 19,
-                FontAttributes = FontAttributes.Bold,
-                HorizontalTextAlignment = TextAlignment.Center,
-            },
-            new Label
-            {
-                Text = "Това не е диагноза. То е отправна точка за следващата стъпка.",
-                FontSize = 14,
-                Opacity = 0.8,
-                HorizontalTextAlignment = TextAlignment.Center,
-            },
-            new Button
-            {
-                Text = "Виж какво можеш да направиш",
-                AutomationId = "assessment:see-plan",
-                HorizontalOptions = LayoutOptions.Center,
-                Command = new Command(async () => await ShowPlanAsync()),
+                Style = AppResources.StyleOf("Card"),
+                BackgroundColor = AppResources.ColorOf("PrimarySoft"),
+                Content = new VerticalStackLayout
+                {
+                    Spacing = 12,
+                    Children =
+                    {
+                        Body(HighSupport),
+                        new Button
+                        {
+                            Text = HighLink,
+                            AutomationId = "assessment:crisis-resources",
+                            Style = AppResources.StyleOf("SecondaryButton"),
+                            Command = new Command(async () => await AppNavigator.GoAsync(AppRoutes.Sos)),
+                        },
+                    },
+                },
             });
+        }
+
+        content.Add(new Button
+        {
+            Text = "Виж какво можеш да направиш",
+            AutomationId = "assessment:see-plan",
+            Command = new Command(async () => await ShowPlanAsync()),
+        });
+
+        Show([.. content]);
+    }
+
+    // The level as a calm three-step scale in the palette. No red: that is for SOS only.
+    private static Border LevelCard(string label, string? level)
+    {
+        var filled = level switch
+        {
+            RiskLevels.Low => 1,
+            RiskLevels.Moderate => 2,
+            _ => 3,
+        };
+
+        var scale = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Star),
+            },
+            ColumnSpacing = 6,
+        };
+
+        for (var step = 0; step < 3; step++)
+        {
+            scale.Add(
+                new Border
+                {
+                    HeightRequest = 12,
+                    StrokeThickness = 1.5,
+                    Stroke = new SolidColorBrush(AppResources.ColorOf(step < filled ? "Primary" : "InputBorder")),
+                    BackgroundColor = AppResources.ColorOf(step < filled ? "Primary" : "Surface"),
+                    StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 6 },
+                },
+                step);
+        }
+
+        return new Border
+        {
+            Style = AppResources.StyleOf("Card"),
+            Padding = new Thickness(20),
+            Content = new VerticalStackLayout
+            {
+                Spacing = 16,
+                Children =
+                {
+                    new Label
+                    {
+                        Text = label,
+                        AutomationId = "assessment:level",
+                        Style = AppResources.StyleOf("TitleLabel"),
+                        HorizontalTextAlignment = TextAlignment.Center,
+                    },
+                    scale,
+                },
+            },
+        };
     }
 
     private async Task ShowPlanAsync()
@@ -232,14 +289,7 @@ public sealed class RiskAssessmentPage : ContentPage
 
         _busy = true;
 
-        Show(
-            new Label
-            {
-                Text = "Подготвяме плана ти…",
-                FontSize = 18,
-                HorizontalTextAlignment = TextAlignment.Center,
-            },
-            new ActivityIndicator { IsRunning = true, HorizontalOptions = LayoutOptions.Center });
+        ShowWorking("Подготвяме плана ти…");
 
         try
         {
@@ -258,18 +308,8 @@ public sealed class RiskAssessmentPage : ContentPage
 
     private void ShowPlanFailed() =>
         Show(
-            new Label
-            {
-                Text = "Планът ти не можа да се подготви.",
-                FontSize = 18,
-                HorizontalTextAlignment = TextAlignment.Center,
-            },
-            new Label
-            {
-                Text = "Отговорите ти са запазени. Опитай пак след малко.",
-                FontSize = 15,
-                HorizontalTextAlignment = TextAlignment.Center,
-            },
+            Heading("Планът ти не можа да се подготви."),
+            Body("Отговорите ти са запазени. Опитай пак след малко.", muted: true),
             new Button
             {
                 Text = "Опитай отново",
@@ -277,28 +317,12 @@ public sealed class RiskAssessmentPage : ContentPage
                 HorizontalOptions = LayoutOptions.Center,
                 Command = new Command(async () => await ShowPlanAsync()),
             },
-            new Button
-            {
-                Text = "Готово",
-                AutomationId = "assessment:done",
-                HorizontalOptions = LayoutOptions.Center,
-                Command = new Command(async () => await AppNavigator.GoBackAsync()),
-            });
+            DoneButton());
 
     private void ShowPendingScore() =>
         Show(
-            new Label
-            {
-                Text = "Благодарим ти.",
-                FontSize = 22,
-                HorizontalTextAlignment = TextAlignment.Center,
-            },
-            new Label
-            {
-                Text = "Отговорите ти са запазени, но резултатът още не е изчислен.",
-                FontSize = 15,
-                HorizontalTextAlignment = TextAlignment.Center,
-            },
+            BigHeading("Благодарим ти."),
+            Body("Отговорите ти са запазени, но резултатът още не е изчислен.", muted: true),
             new Button
             {
                 Text = "Опитай отново",
@@ -306,13 +330,17 @@ public sealed class RiskAssessmentPage : ContentPage
                 HorizontalOptions = LayoutOptions.Center,
                 Command = new Command(async () => await RetryScoreAsync()),
             },
-            new Button
-            {
-                Text = "Готово",
-                AutomationId = "assessment:done",
-                HorizontalOptions = LayoutOptions.Center,
-                Command = new Command(async () => await AppNavigator.GoBackAsync()),
-            });
+            DoneButton());
+
+    private static Button DoneButton() =>
+        new()
+        {
+            Text = "Готово",
+            AutomationId = "assessment:done",
+            Style = AppResources.StyleOf("TextButton"),
+            HorizontalOptions = LayoutOptions.Center,
+            Command = new Command(async () => await AppNavigator.GoBackAsync()),
+        };
 
     private void ShowQuestion()
     {
@@ -328,16 +356,11 @@ public sealed class RiskAssessmentPage : ContentPage
             new Label
             {
                 Text = $"Въпрос {_flow.CurrentNumber} от {_flow.Count}",
-                FontSize = 13,
-                Opacity = 0.7,
+                Style = AppResources.StyleOf("CaptionLabel"),
             },
             new ProgressBar { Progress = _flow.Progress },
-            new Label
-            {
-                Text = question.Prompt,
-                FontSize = 20,
-                FontAttributes = FontAttributes.Bold,
-            },
+            new Label { Text = question.Prompt, Style = AppResources.StyleOf("TitleLabel") },
+            Body(HelperLine, muted: true, centered: false),
         };
 
         var selected = _flow.SelectedValue;
@@ -347,14 +370,20 @@ public sealed class RiskAssessmentPage : ContentPage
             var isSelected = selected == option.Value;
             var value = option.Value;
 
+            // Selected: filled and bold. Unselected: outlined on the surface.
             content.Add(new Button
             {
                 Text = option.Label,
                 AutomationId = $"option:{question.Id}:{value}",
 
-                BorderWidth = isSelected ? 0 : 1,
-                BorderColor = Color.FromArgb("#40808080"),
-                Opacity = isSelected ? 1 : 0.85,
+                BackgroundColor = AppResources.ColorOf(isSelected ? "Primary" : "Surface"),
+                TextColor = AppResources.ColorOf(isSelected ? "White" : "Text"),
+                BorderColor = AppResources.ColorOf(isSelected ? "PrimaryDark" : "InputBorder"),
+                BorderWidth = isSelected ? 2 : 1.5,
+                FontAttributes = isSelected ? FontAttributes.Bold : FontAttributes.None,
+                CornerRadius = 12,
+                MinimumHeightRequest = 56,
+                Padding = new Thickness(16, 12),
                 HorizontalOptions = LayoutOptions.Fill,
                 Command = new Command(() =>
                 {
@@ -378,6 +407,7 @@ public sealed class RiskAssessmentPage : ContentPage
         {
             Text = "Назад",
             AutomationId = "assessment:back",
+            Style = AppResources.StyleOf("SecondaryButton"),
             IsEnabled = flow.CanGoBack,
             Command = new Command(() =>
             {
@@ -405,6 +435,9 @@ public sealed class RiskAssessmentPage : ContentPage
             }),
         };
 
+        Dim(back);
+        Dim(forward);
+
         return new Grid
         {
             ColumnDefinitions =
@@ -417,6 +450,41 @@ public sealed class RiskAssessmentPage : ContentPage
         }
         .Place(back, 0)
         .Place(forward, 1);
+    }
+
+    // Android keeps an explicit background on a disabled button, so show it ourselves.
+    private static void Dim(Button button)
+    {
+        if (button.IsEnabled)
+        {
+            return;
+        }
+
+        button.BackgroundColor = AppResources.ColorOf("PrimarySoft");
+        button.BorderColor = AppResources.ColorOf("Border");
+        button.TextColor = AppResources.ColorOf("TextMuted");
+    }
+
+    private static Label BigHeading(string text) =>
+        new() { Text = text, Style = AppResources.StyleOf("TitleLabel"), HorizontalTextAlignment = TextAlignment.Center };
+
+    private static Label Heading(string text) =>
+        new() { Text = text, Style = AppResources.StyleOf("HeadingLabel"), HorizontalTextAlignment = TextAlignment.Center };
+
+    private static Label Body(string text, bool muted = false, bool centered = true)
+    {
+        var label = new Label
+        {
+            Text = text,
+            HorizontalTextAlignment = centered ? TextAlignment.Center : TextAlignment.Start,
+        };
+
+        if (muted)
+        {
+            label.TextColor = AppResources.ColorOf("TextMuted");
+        }
+
+        return label;
     }
 
     private void Show(params IView[] children)
