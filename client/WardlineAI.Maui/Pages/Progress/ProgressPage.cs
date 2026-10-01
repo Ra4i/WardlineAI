@@ -1,3 +1,4 @@
+using WardlineAI.Maui.Controls;
 using WardlineAI.Maui.Controls.Charts;
 
 namespace WardlineAI.Maui.Pages.Progress;
@@ -7,8 +8,7 @@ public sealed class ProgressPage : ContentPage
     private readonly ProgressService _progress;
     private readonly ProgressPanel _panel = new();
 
-    private readonly Dictionary<string, Button> _rangeButtons = [];
-    private readonly HorizontalStackLayout _rangeRow = new() { Spacing = 8 };
+    private readonly SegmentedControl _rangeRow;
     private readonly VerticalStackLayout _body = new() { Spacing = 20 };
 
     private string _range = ProgressRanges.Default;
@@ -20,7 +20,14 @@ public sealed class ProgressPage : ContentPage
 
         Title = ScreenLabels.Progress;
 
-        BuildRangeRow();
+        _rangeRow = new SegmentedControl(
+            [.. ProgressRanges.All.Select(ProgressLabels.RangeLabel)],
+            index => ProgressLabels.RangeLabel(ProgressRanges.All[index]),
+            DiaryLabels.Selected,
+            ProgressRanges.All.Length,
+            OnRangePicked);
+
+        RenderRangeRow();
 
         Content = new ScrollView
         {
@@ -40,38 +47,20 @@ public sealed class ProgressPage : ContentPage
         await LoadAsync();
     }
 
-    private void BuildRangeRow()
+    private void OnRangePicked(int index)
     {
-        foreach (var range in ProgressRanges.All)
+        var chosen = ProgressRanges.All[index];
+
+        if (_range == chosen)
         {
-            var chosen = range;
-            var button = new Button { Text = ProgressLabels.RangeLabel(range) };
-
-            button.Clicked += (_, _) =>
-            {
-                if (_range == chosen)
-                {
-                    return;
-                }
-
-                _range = chosen;
-                _ = LoadAsync();
-            };
-
-            _rangeButtons[range] = button;
-            _rangeRow.Add(button);
+            return;
         }
 
-        RenderRangeRow();
+        _range = chosen;
+        _ = LoadAsync();
     }
 
-    private void RenderRangeRow()
-    {
-        foreach (var (range, button) in _rangeButtons)
-        {
-            button.Opacity = range == _range ? 1 : 0.45;
-        }
-    }
+    private void RenderRangeRow() => _rangeRow.Select(Array.IndexOf(ProgressRanges.All, _range));
 
     private async Task LoadAsync()
     {
@@ -113,13 +102,13 @@ public sealed class ProgressPage : ContentPage
                 return;
 
             case ProgressPanel.PanelState.Error:
-                _body.Add(Muted(ProgressLabels.Failed));
+                _body.Add(Note(ProgressLabels.Failed));
                 _body.Add(RetryButton());
 
                 return;
 
             case ProgressPanel.PanelState.Empty:
-                _body.Add(Muted(ProgressLabels.NotEnoughHistory));
+                _body.Add(Note(ProgressLabels.NotEnoughHistory));
 
                 return;
         }
@@ -138,7 +127,12 @@ public sealed class ProgressPage : ContentPage
 
     private Button RetryButton()
     {
-        var retry = new Button { Text = ProgressLabels.Retry, HorizontalOptions = LayoutOptions.Start };
+        var retry = new Button
+        {
+            Text = ProgressLabels.Retry,
+            Style = AppResources.StyleOf("SecondaryButton"),
+            HorizontalOptions = LayoutOptions.Start,
+        };
 
         retry.Clicked += (_, _) => _ = LoadAsync();
 
@@ -152,8 +146,7 @@ public sealed class ProgressPage : ContentPage
         return CardSection(ProgressLabels.Streak, new Label
         {
             Text = ProgressLabels.StreakValue(days),
-            FontSize = 28,
-            FontAttributes = FontAttributes.Bold,
+            Style = AppResources.StyleOf("TitleLabel"),
         });
     }
 
@@ -163,7 +156,7 @@ public sealed class ProgressPage : ContentPage
 
         if (segments.Sum(segment => segment.Count) < 2)
         {
-            return CardSection(ProgressLabels.MoodTrend, Muted(ProgressLabels.NotEnoughForChart));
+            return CardSection(ProgressLabels.MoodTrend, Caption(ProgressLabels.NotEnoughForChart));
         }
 
         return CardSection(ProgressLabels.MoodTrend, new GraphicsView
@@ -179,7 +172,7 @@ public sealed class ProgressPage : ContentPage
 
         if (points.Count == 0)
         {
-            return CardSection(ProgressLabels.CompletionRate, Muted(ProgressLabels.NotEnoughForChart));
+            return CardSection(ProgressLabels.CompletionRate, Caption(ProgressLabels.NotEnoughForChart));
         }
 
         return CardSection(ProgressLabels.CompletionRate, new GraphicsView
@@ -198,7 +191,7 @@ public sealed class ProgressPage : ContentPage
 
         if (sleep.Count > 0)
         {
-            body.Add(Muted(ProgressLabels.Sleep));
+            body.Add(Caption(ProgressLabels.Sleep));
             body.Add(new GraphicsView
             {
                 Drawable = new BarChartDrawable(
@@ -209,7 +202,7 @@ public sealed class ProgressPage : ContentPage
 
         if (activity.Count > 0)
         {
-            body.Add(Muted(ProgressLabels.Activity));
+            body.Add(Caption(ProgressLabels.Activity));
             body.Add(new GraphicsView
             {
                 Drawable = new BarChartDrawable(
@@ -224,17 +217,28 @@ public sealed class ProgressPage : ContentPage
     private static Border CardSection(string title, View content) =>
         new()
         {
-            Padding = 12,
-            StrokeThickness = 1,
-            Stroke = Color.FromArgb("#40808080"),
-            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 12 },
+            Style = AppResources.StyleOf("Card"),
             Content = new VerticalStackLayout
             {
                 Spacing = 8,
-                Children = { new Label { Text = title, FontAttributes = FontAttributes.Bold }, content },
+                Children = { new Label { Text = title, Style = AppResources.StyleOf("HeadingLabel") }, content },
             },
         };
 
-    private static Label Muted(string text) =>
-        new() { Text = text, FontSize = 13, Opacity = 0.7 };
+    // A state message (not enough history, load failed) in its own calm card.
+    private static Border Note(string text) =>
+        new()
+        {
+            Style = AppResources.StyleOf("Card"),
+            Padding = new Thickness(16, 24),
+            Content = new Label
+            {
+                Text = text,
+                HorizontalTextAlignment = TextAlignment.Center,
+                TextColor = AppResources.ColorOf("TextMuted"),
+            },
+        };
+
+    private static Label Caption(string text) =>
+        new() { Text = text, Style = AppResources.StyleOf("CaptionLabel") };
 }

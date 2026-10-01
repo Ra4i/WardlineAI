@@ -1,3 +1,5 @@
+using WardlineAI.Maui.Controls;
+
 namespace WardlineAI.Maui.Pages.Gamification;
 
 public sealed class GamificationPage : ContentPage
@@ -8,25 +10,25 @@ public sealed class GamificationPage : ContentPage
     {
         Title = GamificationLabels.Title;
 
-        Content = new VerticalStackLayout
+        Content = new ScrollView
         {
-            Padding = new Thickness(16, 16, 16, 112),
-            Spacing = 12,
-            VerticalOptions = LayoutOptions.Center,
-            Children =
+            Content = new VerticalStackLayout
             {
-                new Label
+                Padding = new Thickness(16, 16, 16, 112),
+                Spacing = 12,
+                Children =
                 {
-                    Text = GamificationLabels.Title,
-                    FontSize = 28,
-                    HorizontalTextAlignment = TextAlignment.Center,
-                },
-                new Label
-                {
-                    Text = _panel.Message,
-                    FontSize = 14,
-                    Opacity = 0.7,
-                    HorizontalTextAlignment = TextAlignment.Center,
+                    new Border
+                    {
+                        Style = AppResources.StyleOf("Card"),
+                        Padding = new Thickness(16, 24),
+                        Content = new Label
+                        {
+                            Text = _panel.Message,
+                            HorizontalTextAlignment = TextAlignment.Center,
+                            TextColor = AppResources.ColorOf("TextMuted"),
+                        },
+                    },
                 },
             },
         };
