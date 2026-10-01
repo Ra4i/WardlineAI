@@ -30,7 +30,7 @@ public sealed class TrustedContactsPage : ContentPage
         {
             Content = new VerticalStackLayout
             {
-                Padding = new Thickness(24, 24, 24, 112),
+                Padding = new Thickness(16, 16, 16, 112),
                 Spacing = 16,
                 Children = { _addButton, _list },
             },

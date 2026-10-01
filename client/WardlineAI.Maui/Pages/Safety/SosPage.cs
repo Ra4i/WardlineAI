@@ -92,7 +92,8 @@ public sealed class SosPage : ContentPage
     {
         _body.Clear();
 
-        foreach (var resource in resources)
+        // The Bulgarian number comes first; OrderBy is stable, so the rest keep their order.
+        foreach (var resource in resources.OrderBy(resource => resource.Region == "BG" ? 0 : 1))
         {
             _body.Add(ResourceCard(resource));
         }

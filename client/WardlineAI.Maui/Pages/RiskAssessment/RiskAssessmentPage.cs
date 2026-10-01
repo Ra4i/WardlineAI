@@ -32,7 +32,7 @@ public sealed class RiskAssessmentPage : ContentPage
         {
             Content = new VerticalStackLayout
             {
-                Padding = new Thickness(24, 24, 24, 112),
+                Padding = new Thickness(16, 16, 16, 112),
                 Children = { _body },
             },
         };

@@ -6,14 +6,14 @@ public sealed class TrustedContactConsentPage : ContentPage
 {
     public TrustedContactConsentPage(IConsentStore consent)
     {
-        Title = SafetyLabels.ConsentTitle;
+        Title = SafetyLabels.ContactsTitle;
         Shell.SetNavBarIsVisible(this, true);
 
         Content = new ScrollView
         {
             Content = new VerticalStackLayout
             {
-                Padding = new Thickness(24, 24, 24, 112),
+                Padding = new Thickness(16, 16, 16, 112),
                 Spacing = 16,
                 VerticalOptions = LayoutOptions.Center,
                 Children =
