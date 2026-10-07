@@ -2,36 +2,64 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:services="clr-namespace:WardlineAI.Maui.Services"
+             xmlns:controls="clr-namespace:WardlineAI.Maui.Controls"
              x:Class="WardlineAI.Maui.Pages.Profile.ModeSelectionPage"
              Shell.NavBarIsVisible="False"
              Shell.TabBarIsVisible="False">
 
-    <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Fill" Spacing="16" Padding="32">
+    <!-- Bottom padding keeps the cards clear of the floating SOS button. -->
+    <ScrollView>
+        <VerticalStackLayout VerticalOptions="Center" Padding="24,32,24,120" Spacing="24">
 
-        <!-- Every label is bound with x:Static rather than typed inline: the
-             spec wording lives in ModeLabels and is asserted by a test. -->
-        <Button x:Name="ProblemButton"
-                Text="{x:Static services:ModeLabels.Problem}"
-                FontSize="20"
-                HeightRequest="64"
-                Clicked="OnProblemSelected" />
+            <VerticalStackLayout Spacing="8">
+                <Label Text="{x:Static services:WelcomeLabels.Welcome}"
+                       Style="{StaticResource TitleLabel}"
+                       SemanticProperties.HeadingLevel="Level1" />
+                <Label Text="{x:Static services:WelcomeLabels.Tagline}"
+                       TextColor="{StaticResource TextMuted}" />
+            </VerticalStackLayout>
 
-        <Button x:Name="ParentButton"
-                Text="{x:Static services:ModeLabels.Parent}"
-                FontSize="20"
-                HeightRequest="64"
-                Clicked="OnParentSelected" />
+            <Border BackgroundColor="{StaticResource PrimarySoft}"
+                    StrokeThickness="0"
+                    Padding="16,12">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="12" />
+                </Border.StrokeShape>
+                <Label Text="{x:Static services:WelcomeLabels.Anonymity}"
+                       TextColor="{StaticResource PrimaryDark}" />
+            </Border>
 
-        <Button x:Name="FriendButton"
-                Text="{x:Static services:ModeLabels.Friend}"
-                FontSize="20"
-                HeightRequest="64"
-                Clicked="OnFriendSelected" />
+            <VerticalStackLayout Spacing="16">
+                <Label Text="{x:Static services:WelcomeLabels.ChooseHeading}"
+                       Style="{StaticResource HeadingLabel}" />
 
-        <Label x:Name="ErrorLabel"
-               IsVisible="False"
-               HorizontalTextAlignment="Center" />
+                <controls:ModeCard x:Name="ProblemButton"
+                                   AutomationId="mode:problem"
+                                   Icon="mode_problem"
+                                   Title="{x:Static services:ModeLabels.Problem}"
+                                   Description="{x:Static services:WelcomeLabels.ProblemDescription}"
+                                   Clicked="OnProblemSelected" />
 
-    </VerticalStackLayout>
+                <controls:ModeCard x:Name="ParentButton"
+                                   AutomationId="mode:parent"
+                                   Icon="mode_parent"
+                                   Title="{x:Static services:ModeLabels.Parent}"
+                                   Description="{x:Static services:WelcomeLabels.ParentDescription}"
+                                   Clicked="OnParentSelected" />
+
+                <Button x:Name="FriendButton"
+                        Text="{x:Static services:ModeLabels.Friend}"
+                        Style="{StaticResource SecondaryButton}"
+                        HeightRequest="64"
+                        Clicked="OnFriendSelected" />
+            </VerticalStackLayout>
+
+            <Label x:Name="ErrorLabel"
+                   IsVisible="False"
+                   HorizontalTextAlignment="Center"
+                   TextColor="{StaticResource TextMuted}" />
+
+        </VerticalStackLayout>
+    </ScrollView>
 
 </ContentPage>

@@ -4,10 +4,6 @@ using System.Net.Http.Json;
 
 namespace WardlineAI.Maui.Services.Session;
 
-// Typed client for /session only. Deliberately registered WITHOUT the
-// authentication handler: that handler asks SessionService for a token, and
-// SessionService gets its tokens from here, so sharing a pipeline would be a
-// cycle.
 public sealed class SessionClient(HttpClient httpClient)
 {
     public async Task<SessionResponse> CreateAsync(CancellationToken cancellationToken = default)
@@ -18,8 +14,6 @@ public sealed class SessionClient(HttpClient httpClient)
         return await ReadAsync(response, cancellationToken);
     }
 
-    // Reissue-on-use. Returns null when the API rejects the token, which means
-    // the caller should create a new session rather than retry.
     public async Task<SessionResponse?> RefreshAsync(string token, CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "/session");

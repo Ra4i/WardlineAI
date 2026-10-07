@@ -2,9 +2,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace WardlineAI.Api.Data;
 
-
-// Starter reference data applied as part of the migration. Values must stay
-// constant: EF Core rejects dynamic values in seed data.
 public static class SeedData
 {
     private static readonly DateTimeOffset SeededAt = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
@@ -59,15 +56,6 @@ public static class SeedData
                 CreatedAt = SeededAt,
                 UpdatedAt = SeededAt,
             },
-            // 112 is the verified pan-European emergency number and Bulgaria's
-            // own national one — it is also what the chat flow's own crisis
-            // nodes already tell a user to call (see
-            // ai-service/app/data/psychologist_flow.json and parent_flow.json),
-            // so this entry makes the crisis-resources screen actually carry
-            // the number this app's own copy promises. TODO: a Bulgaria-specific
-            // addiction/mental-health helpline (name and number) belongs here
-            // too, but none is sourced from an authoritative reference in this
-            // codebase or its docs — do not fill this in with a guessed number.
             new CrisisResource
             {
                 Id = Guid.Parse("2f1a6b1e-0d1f-4c9a-9a3e-1b1f0c5d7a05"),
@@ -80,12 +68,6 @@ public static class SeedData
                 UpdatedAt = SeededAt,
             });
 
-        // Names and descriptions are in Bulgarian like the rest of the app's
-        // wording — see ScreenLabels, ModeLabels, SettingsLabels and every
-        // other user-facing string. These five were originally seeded in
-        // English; the badges themselves have not changed, only their wire
-        // text — see MigrateBadgeTextToBulgarian for the migration that
-        // corrects rows already seeded under the earlier English strings.
         modelBuilder.Entity<Badge>().HasData(
             new Badge
             {
@@ -138,9 +120,6 @@ public static class SeedData
                 UpdatedAt = SeededAt,
             });
 
-        // The daily-challenge library — TASK-027. Five templates over two
-        // event types is enough that a day's pick of up to three can always
-        // avoid repeating at least some of yesterday's — see ChallengeSelection.
         modelBuilder.Entity<ChallengeTemplate>().HasData(
             new ChallengeTemplate
             {
@@ -203,11 +182,6 @@ public static class SeedData
                 UpdatedAt = SeededAt,
             });
 
-        // The starting content library — TASK-029. One row per content type,
-        // spread across modes so mode-filtering has something real to prove:
-        // some rows target one mode, one targets two, and the quiz targets
-        // none — an empty TargetModes list means unrestricted, so it must
-        // show up for every mode.
         modelBuilder.Entity<EducationalContent>().HasData(
             new EducationalContent
             {
@@ -256,8 +230,6 @@ public static class SeedData
                 ContentType = EducationalContentType.Quiz,
                 Body = """{"questions":[{"prompt":"Кое е първата стъпка при криза?","options":["Изслушване","Игнориране"],"correctIndex":0}]}""",
 
-                // Unrestricted: a basics quiz applies regardless of which
-                // mode is asking.
                 TargetModes = [],
                 Category = "Основи",
                 IsPublished = true,
@@ -278,13 +250,6 @@ public static class SeedData
                 UpdatedAt = SeededAt,
             });
 
-        // The risk questionnaire's starting bank: two questions for each of the
-        // six dimensions the product spec names. Seeded through the migration so
-        // a fresh database has a working questionnaire, and editable afterwards
-        // with plain SQL — the client holds no copy of any of this.
-        //
-        // DisplayOrder leaves gaps of ten so a question can be slotted between
-        // two others without renumbering the rest.
         modelBuilder.Entity<RiskAssessmentQuestion>().HasData(
             new RiskAssessmentQuestion
             {

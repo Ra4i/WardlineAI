@@ -1,16 +1,11 @@
 namespace WardlineAI.Maui.Services.Diary;
 
-// Mirrors the API's diary-insights contracts.
-
 public sealed class DiaryInsights : IEquatable<DiaryInsights>
 {
     public string Status { get; init; }
     public IReadOnlyList<DiaryInsight> Insights { get; init; }
     public int EntryCount { get; init; }
 
-    // How many entries are needed before anything is claimed. Zero when nobody
-    // has been asked yet — the AI service owns this number and the app does not
-    // keep a copy, so "три записа още" is only said when the API has said it.
     public int MinimumEntries { get; init; }
 
     public DateTimeOffset? GeneratedAt { get; init; }
@@ -76,11 +71,6 @@ public sealed class DiaryInsight : IEquatable<DiaryInsight>
     public static bool operator !=(DiaryInsight? left, DiaryInsight? right) => !(left == right);
 }
 
-// Whether there was enough diary to say anything at all.
-//
-// The distinction is the whole reason this screen can be honest. "We looked and
-// found no pattern" and "there is not enough diary yet" are opposite messages to
-// someone three days in, and the app says a different thing for each.
 public static class DiaryInsightStatuses
 {
     public const string Ok = "ok";

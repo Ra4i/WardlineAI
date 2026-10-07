@@ -9,20 +9,11 @@ using WardlineAI.Api.Errors;
 
 namespace WardlineAI.Api.Controllers.Education;
 
-// The content library, filtered to one mode — TASK-029. Nothing here writes
-// anything: the library is rows, curated the same way Badge and
-// RiskAssessmentQuestion are, by seed data and, later, plain SQL rather than
-// an admin API this MVP does not need yet.
 [ApiController]
 [Route("education")]
 [Authorize(AuthorizationPolicies.AnonymousSession)]
 public class EducationalContentController(WardlineDbContext database, ICurrentUser currentUser) : ControllerBase
 {
-    // mode is optional, the same arrangement ProgressController's range
-    // follows: omitted, it falls back to the caller's own stored mode — the
-    // literal reading of "filtered to the requesting user's mode" — and an
-    // account that has not chosen one yet sees an empty library rather than
-    // a guess at what they'd want.
     [HttpGet]
     [ProducesResponseType<IReadOnlyList<EducationalContentResponse>>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -56,13 +47,6 @@ public class EducationalContentController(WardlineDbContext database, ICurrentUs
             return Ok(Array.Empty<EducationalContentResponse>());
         }
 
-        // Read into memory before filtering by mode: the library is small
-        // and curated, and TargetModes is a jsonb list rather than a column
-        // Postgres can index or filter on directly — the same "small
-        // reference table, filtered in C#" arrangement RiskAssessmentQuestion
-        // uses for its own IsActive/DisplayOrder read, one step further
-        // because this filter also needs the app's own containment rule
-        // (empty means unrestricted).
         var published = await database.EducationalContent
             .Where(content => content.IsPublished)
             .ToListAsync(cancellationToken);

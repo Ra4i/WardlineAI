@@ -6,14 +6,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace WardlineAI.Api.Tests;
 
-// The questionnaire end to end: what GET serves, what POST accepts, and what
-// ends up in the row TASK-011's scoring will read.
 [Collection(nameof(PostgresCollection))]
 public class RiskAssessmentEndpointTests(PostgresFixture fixture)
 {
     private WardlineApiFactory CreateFactory() => new(connectionString: fixture.ConnectionString);
-
-    // ---- The question bank --------------------------------------------------
 
     [Fact]
     public async Task Questions_cover_all_six_dimensions()
@@ -40,8 +36,6 @@ public class RiskAssessmentEndpointTests(PostgresFixture fixture)
             Assert.True(Guid.TryParse(question.Id, out _));
             Assert.Contains(question.Kind, QuestionKinds.All);
 
-            // A question with no options is a dead end, and one with duplicate
-            // values cannot be scored unambiguously.
             Assert.NotEmpty(question.Options);
             Assert.Equal(
                 question.Options.Count,
@@ -50,9 +44,6 @@ public class RiskAssessmentEndpointTests(PostgresFixture fixture)
         });
     }
 
-    // The bank is data, and the client renders whatever it is handed. This is
-    // the test that says so: a question added by SQL alone shows up in the
-    // questionnaire with no code change anywhere.
     [Fact]
     public async Task A_question_added_to_the_database_is_served_without_a_redeploy()
     {
@@ -70,7 +61,6 @@ public class RiskAssessmentEndpointTests(PostgresFixture fixture)
                 Kind = QuestionKinds.Scale,
                 Options = [new QuestionOption(0, "Да"), new QuestionOption(1, "Не")],
 
-                // Last, so it does not disturb the seeded order.
                 DisplayOrder = 10_000,
             });
 
@@ -120,7 +110,6 @@ public class RiskAssessmentEndpointTests(PostgresFixture fixture)
             var questions = await GetQuestionsAsync(client);
             Assert.DoesNotContain(questions, question => question.Id == retired.ToString());
 
-            // And a submission that omits it still succeeds.
             var response = await SubmitAsync(client, AnswerEverything(questions));
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         }
@@ -129,8 +118,6 @@ public class RiskAssessmentEndpointTests(PostgresFixture fixture)
             await RemoveAddedQuestionsAsync();
         }
     }
-
-    // ---- A successful submission -------------------------------------------
 
     [Fact]
     public async Task A_complete_submission_is_created_and_returns_its_id()
@@ -147,8 +134,6 @@ public class RiskAssessmentEndpointTests(PostgresFixture fixture)
         Assert.True(Guid.TryParse(created.AssessmentId, out _));
     }
 
-    // The task's own completion check: one row, with all six dimensions present
-    // in the stored answers.
     [Fact]
     public async Task A_full_run_produces_one_row_carrying_all_six_dimensions()
     {
@@ -181,8 +166,6 @@ public class RiskAssessmentEndpointTests(PostgresFixture fixture)
         var userId = await CurrentUserIdAsync(client);
         var questions = await GetQuestionsAsync(client);
 
-        // Deliberately not the first option everywhere, so a bug that stores a
-        // fixed value rather than the submitted one shows up.
         var chosen = questions.ToDictionary(
             question => question.Id,
             question => question.Options[^1].Value);
@@ -203,25 +186,19 @@ public class RiskAssessmentEndpointTests(PostgresFixture fixture)
         {
             var question = questions.Single(q => q.Id == answer.QuestionId);
 
-            // The dimension is the API's, taken from the bank — not something
-            // the client got to assert about its own answer.
             Assert.Equal(question.Dimension, answer.Dimension);
             Assert.Contains(answer.Dimension, RiskDimensions.All);
 
             Assert.Equal(chosen[answer.QuestionId], answer.Value);
 
-            // The label is frozen at submission time, so a later rewording of
-            // the bank does not change what this row says was picked.
             Assert.Equal(
                 question.Options.Single(option => option.Value == answer.Value).Label,
                 answer.Label);
         });
     }
 
-    // Scoring is TASK-011 and lives in the Python service. Nothing here may
-    // invent a risk level or a score in the meantime.
     [Fact]
-    public async Task A_submission_is_stored_unscored()
+    public async Task A_submission_is_stored_already_scored()
     {
         using var factory = CreateFactory();
         var client = await CreateSignedInClientAsync(factory);
@@ -233,8 +210,8 @@ public class RiskAssessmentEndpointTests(PostgresFixture fixture)
         await using var context = fixture.CreateContext();
         var assessment = await context.RiskAssessments.SingleAsync(row => row.UserId == userId);
 
-        Assert.Equal(RiskLevels.Pending, assessment.RiskLevel);
-        Assert.Null(assessment.Score);
+        Assert.True(RiskLevels.IsScoredLevel(assessment.RiskLevel));
+        Assert.NotNull(assessment.Score);
     }
 
     [Fact]
@@ -251,12 +228,8 @@ public class RiskAssessmentEndpointTests(PostgresFixture fixture)
 
         await using var context = fixture.CreateContext();
 
-        // Assessments accumulate rather than overwrite: a questionnaire retaken
-        // next month is new evidence, not a correction of the old one.
         Assert.Equal(2, await context.RiskAssessments.CountAsync(row => row.UserId == userId));
     }
-
-    // ---- Rejected submissions ----------------------------------------------
 
     [Fact]
     public async Task An_incomplete_submission_is_rejected_and_stores_nothing()
@@ -267,7 +240,6 @@ public class RiskAssessmentEndpointTests(PostgresFixture fixture)
         var userId = await CurrentUserIdAsync(client);
         var questions = await GetQuestionsAsync(client);
 
-        // Everything but the last question.
         var answers = AnswerEverything(questions).SkipLast(1).ToArray();
 
         var response = await SubmitAsync(client, answers);
@@ -324,7 +296,6 @@ public class RiskAssessmentEndpointTests(PostgresFixture fixture)
             {
                 questionId = question.Id,
 
-                // One question answered with a value it never offered.
                 value = question.Id == questions[0].Id ? 999 : question.Options[0].Value,
             })
             .ToArray();
@@ -356,9 +327,6 @@ public class RiskAssessmentEndpointTests(PostgresFixture fixture)
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    // The dimension is never taken from the client, so there is no key for one
-    // in the request contract — and an attempt to send it is refused rather
-    // than quietly ignored.
     [Fact]
     public async Task A_client_cannot_label_its_own_answer_with_a_dimension()
     {
@@ -378,8 +346,6 @@ public class RiskAssessmentEndpointTests(PostgresFixture fixture)
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
-
-    // ---- Access -------------------------------------------------------------
 
     [Fact]
     public async Task The_questionnaire_requires_a_session()
@@ -413,8 +379,6 @@ public class RiskAssessmentEndpointTests(PostgresFixture fixture)
         Assert.Equal(0, await context.RiskAssessments.CountAsync(row => row.UserId == secondUser));
     }
 
-    // ---- Helpers ------------------------------------------------------------
-
     private static object[] AnswerEverything(IReadOnlyList<QuestionResponse> questions) =>
         [.. questions.Select(question => new { questionId = question.Id, value = question.Options[0].Value })];
 
@@ -438,8 +402,6 @@ public class RiskAssessmentEndpointTests(PostgresFixture fixture)
         return Guid.Parse(profile!.UserId);
     }
 
-    // Leaves the seeded bank as it found it, so the tests that assert on the
-    // whole questionnaire are not at the mercy of ordering.
     private async Task RemoveAddedQuestionsAsync()
     {
         await using var context = fixture.CreateContext();

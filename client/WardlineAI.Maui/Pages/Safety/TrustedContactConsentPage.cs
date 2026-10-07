@@ -1,43 +1,35 @@
+using WardlineAI.Maui.Controls;
+
 namespace WardlineAI.Maui.Pages.Safety;
 
-// Shown before a person's first trusted contact can ever be saved — see
-// TrustedContactsFlow.RouteBeforeAdding, which is what sends someone here.
-// Plain language, stating exactly what adding a contact enables and nothing
-// more: notified on SOS, and able to see a location only while Safe Mode is
-// on — never a general "share your data" consent.
 public sealed class TrustedContactConsentPage : ContentPage
 {
     public TrustedContactConsentPage(IConsentStore consent)
     {
-        Title = SafetyLabels.ConsentTitle;
+        Title = SafetyLabels.ContactsTitle;
         Shell.SetNavBarIsVisible(this, true);
 
         Content = new ScrollView
         {
             Content = new VerticalStackLayout
             {
-                Padding = new Thickness(24),
-                Spacing = 20,
+                Padding = new Thickness(16, 16, 16, 112),
+                Spacing = 16,
                 VerticalOptions = LayoutOptions.Center,
                 Children =
                 {
                     new Label
                     {
                         Text = SafetyLabels.ConsentTitle,
-                        FontSize = 22,
-                        FontAttributes = FontAttributes.Bold,
-                        HorizontalTextAlignment = TextAlignment.Center,
+                        Style = AppResources.StyleOf("TitleLabel"),
                     },
-                    new Label
-                    {
-                        Text = SafetyLabels.ConsentBody,
-                        FontSize = 16,
-                        HorizontalTextAlignment = TextAlignment.Center,
-                    },
+                    Item(SafetyLabels.ConsentSosHeading, SafetyLabels.ConsentSosItem),
+                    Item(SafetyLabels.ConsentLocationHeading, SafetyLabels.ConsentLocationItem),
                     new Button
                     {
                         Text = SafetyLabels.ConsentAccept,
                         AutomationId = "trusted-contacts:consent-accept",
+                        Margin = new Thickness(0, 8, 0, 0),
                         Command = new Command(async () =>
                         {
                             consent.MarkConsented();
@@ -48,10 +40,27 @@ public sealed class TrustedContactConsentPage : ContentPage
                     {
                         Text = SafetyLabels.ConsentDecline,
                         AutomationId = "trusted-contacts:consent-decline",
+                        Style = AppResources.StyleOf("SecondaryButton"),
                         Command = new Command(async () => await AppNavigator.GoBackAsync()),
                     },
                 },
             },
         };
     }
+
+    private static Border Item(string heading, string text) =>
+        new()
+        {
+            Style = AppResources.StyleOf("Card"),
+            Padding = new Thickness(20, 16),
+            Content = new VerticalStackLayout
+            {
+                Spacing = 6,
+                Children =
+                {
+                    new Label { Text = heading, Style = AppResources.StyleOf("HeadingLabel") },
+                    new Label { Text = text },
+                },
+            },
+        };
 }

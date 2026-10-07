@@ -5,17 +5,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace WardlineAI.Api.Tests;
 
-// Ticking a task off, and taking it back.
-//
-// These two endpoints are what produces the history adaptation reads, so what
-// is tested here is less "the flag flipped" than "the record is honest": a
-// double tap does not rewrite when someone did the thing, an undo leaves no
-// timestamp claiming they did, and nobody can write to anyone else's row.
 [Collection(nameof(PostgresCollection))]
 public class ActionPlanTaskCompletionTests(PostgresFixture fixture)
 {
-    // ---- Completing ---------------------------------------------------------
-
     [Fact]
     public async Task Completing_a_task_marks_it_done_and_records_when()
     {
@@ -29,8 +21,6 @@ public class ActionPlanTaskCompletionTests(PostgresFixture fixture)
 
         Assert.True(completed.IsCompleted);
 
-        // The timestamp is the part adaptation depends on, so it is checked on
-        // the row rather than trusted from the response.
         var row = await RowAsync(task.TaskId);
 
         Assert.True(row.IsCompleted);
@@ -38,8 +28,6 @@ public class ActionPlanTaskCompletionTests(PostgresFixture fixture)
         Assert.InRange(row.CompletedAt.Value, before.AddSeconds(-5), after.AddSeconds(5));
     }
 
-    // A double tap, or a retry after a dropped connection, must not move the
-    // time at which someone actually did the thing.
     [Fact]
     public async Task Completing_twice_keeps_the_original_timestamp()
     {
@@ -55,8 +43,6 @@ public class ActionPlanTaskCompletionTests(PostgresFixture fixture)
         Assert.True(again.IsCompleted);
         Assert.Equal(first, (await RowAsync(task.TaskId)).CompletedAt);
     }
-
-    // ---- Undoing ------------------------------------------------------------
 
     [Fact]
     public async Task Undoing_a_completion_clears_both_the_flag_and_the_time()
@@ -74,8 +60,6 @@ public class ActionPlanTaskCompletionTests(PostgresFixture fixture)
 
         Assert.False(row.IsCompleted);
 
-        // Not merely falsy: a row that says "not complete" and still carries a
-        // completion time says both things at once, and adaptation reads it.
         Assert.Null(row.CompletedAt);
     }
 
@@ -109,9 +93,6 @@ public class ActionPlanTaskCompletionTests(PostgresFixture fixture)
         Assert.NotNull(row.CompletedAt);
     }
 
-    // ---- What the plan screen shows -----------------------------------------
-
-    // MUST NOT BREAK: the task list still renders, and now says which are done.
     [Fact]
     public async Task A_completion_shows_on_the_plan_without_disturbing_the_rest()
     {
@@ -124,7 +105,6 @@ public class ActionPlanTaskCompletionTests(PostgresFixture fixture)
 
         var current = await CurrentAsync(client);
 
-        // Same tasks, same order — one of them ticked.
         Assert.Equal(
             plan.Tasks.Select(task => task.TaskId),
             current.Tasks.Select(task => task.TaskId));
@@ -135,10 +115,6 @@ public class ActionPlanTaskCompletionTests(PostgresFixture fixture)
             task => Assert.False(task.IsCompleted));
     }
 
-    // ---- Whose task it is ---------------------------------------------------
-
-    // 404 rather than 403: whether a task id exists is not something to confirm
-    // to someone who cannot read it.
     [Fact]
     public async Task Someone_elses_task_is_not_found()
     {
@@ -157,7 +133,6 @@ public class ActionPlanTaskCompletionTests(PostgresFixture fixture)
             HttpStatusCode.NotFound,
             (await stranger.PatchAsync($"/action-plan-tasks/{task.TaskId}/uncomplete", null)).StatusCode);
 
-        // And the owner's row is untouched by the attempt.
         Assert.False((await RowAsync(task.TaskId)).IsCompleted);
     }
 
@@ -187,9 +162,6 @@ public class ActionPlanTaskCompletionTests(PostgresFixture fixture)
             (await anonymous.PatchAsync($"/action-plan-tasks/{task.TaskId}/complete", null)).StatusCode);
     }
 
-    // A superseded plan's tasks are still the user's own. Someone finishing
-    // yesterday's list did the thing the plan asked, and the record should say
-    // so — adaptation reads history across plans for exactly this reason.
     [Fact]
     public async Task A_task_on_a_superseded_plan_can_still_be_completed()
     {
@@ -208,8 +180,6 @@ public class ActionPlanTaskCompletionTests(PostgresFixture fixture)
 
         Assert.True(completed.IsCompleted);
     }
-
-    // ---- Helpers ------------------------------------------------------------
 
     private const string Title = "Първата крачка: седмица с малки промени";
 
@@ -255,7 +225,6 @@ public class ActionPlanTaskCompletionTests(PostgresFixture fixture)
         return (await response.Content.ReadFromJsonAsync<ActionPlanResponse>())!;
     }
 
-    // A signed-in user with a generated plan.
     private static async Task<ActionPlanResponse> PlanAsync(HttpClient client)
     {
         var questions = await client.GetFromJsonAsync<RiskAssessmentQuestionsResponse>(

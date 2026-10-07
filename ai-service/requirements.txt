@@ -1,2 +1,11 @@
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
+
+# The emotion classifier's runtime dependencies — POST /classify-emotion
+# loads a scikit-learn pipeline (TF-IDF + LogisticRegression) saved as a
+# joblib artifact. See training/train_emotion_classifier.py, which is what
+# actually produces models/emotion_classifier.joblib, and app/emotion_classifier.py,
+# which loads it once at startup.
+scikit-learn==1.9.1
+joblib==1.6.0
+numpy==2.5.3

@@ -2,10 +2,6 @@ using System.Net.Http.Json;
 
 namespace WardlineAI.Maui.Services.Safety;
 
-// CRUD over /trusted-contacts, through the authenticated pipeline like every
-// other feature service. Contact info is sent as plain JSON over HTTPS —
-// encryption happens server side, on the way to the bytea columns — so this
-// class has nothing of its own to protect beyond not logging what it sends.
 public sealed class TrustedContactsService(WardlineApiClient api)
 {
     public async Task<IReadOnlyList<TrustedContact>> ListAsync(CancellationToken cancellationToken = default) =>

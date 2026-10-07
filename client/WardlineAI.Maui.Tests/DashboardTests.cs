@@ -1,16 +1,8 @@
 
 namespace WardlineAI.Maui.Tests;
 
-// The dashboards, as far as they can be checked off a device: what each mode's
-// card set is, and what a load, a failure and a retry do to it.
-//
-// DashboardCardView draws whatever the card says and decides nothing, so there
-// is nothing in it left to test here — which is the point of keeping the four
-// states in DashboardCard rather than in the view.
 public class DashboardTests
 {
-    // ---- The card component's states ----------------------------------------
-
     [Fact]
     public void A_card_starts_loading_and_shows_no_value()
     {
@@ -18,8 +10,6 @@ public class DashboardTests
 
         Assert.Equal(CardState.Loading, card.State);
 
-        // The whole reason for a Loading state: a card that shows "0" while it
-        // waits has reported a measurement it does not have.
         Assert.Null(card.Value);
         Assert.False(card.CanRetry);
     }
@@ -42,7 +32,6 @@ public class DashboardTests
         Assert.Equal(CardState.Error, card.State);
         Assert.True(card.CanRetry);
 
-        // Not a blank card: there is something on screen explaining the state.
         Assert.False(string.IsNullOrWhiteSpace(card.Value));
     }
 
@@ -67,13 +56,10 @@ public class DashboardTests
         Assert.Equal(CardState.Empty, card.State);
         Assert.Equal(DashboardCard.NoDataYet, card.Value);
 
-        // The card is still a way to the screen behind it, not a dead tile.
         Assert.False(card.CanRetry);
         Assert.Equal(AppRoutes.ActionPlan, card.ActionRoute);
     }
 
-    // A link card has nothing to fetch, so it is usable from the moment it
-    // exists — including when the backend is unreachable.
     [Fact]
     public void A_link_card_is_ready_without_a_backend_call()
     {
@@ -83,8 +69,6 @@ public class DashboardTests
         Assert.Null(card.Value);
         Assert.Equal(AppRoutes.Sos, card.ActionRoute);
     }
-
-    // ---- Never fake numbers -------------------------------------------------
 
     [Fact]
     public void No_card_on_any_dashboard_shows_a_number_it_does_not_have()
@@ -108,16 +92,11 @@ public class DashboardTests
             card => Assert.Equal(DashboardCard.NoDataYet, card.Value));
     }
 
-    // Internal task ids are for the source, never for a screen. Asserted across
-    // every mode and every state a card can be left in, because the tag used to
-    // be produced by the card itself and could come back anywhere.
     [Fact]
     public void No_card_on_any_dashboard_ever_shows_an_internal_task_id()
     {
         var presenters = AppModes.All.Select(mode => new DashboardPresenter(mode)).ToList();
 
-        // Freshly built, mid-load, failed, and after a plan that came back empty
-        // — every state the user can actually catch a card in.
         foreach (var presenter in presenters)
         {
             presenter.Loading();
@@ -130,8 +109,6 @@ public class DashboardTests
             card => Assert.DoesNotContain("TASK-", card.Value ?? string.Empty, StringComparison.Ordinal));
     }
 
-    // ---- Each mode's dashboard ----------------------------------------------
-
     [Theory]
     [InlineData(AppMode.Problem, new[]
     {
@@ -140,7 +117,7 @@ public class DashboardTests
     })]
     [InlineData(AppMode.Parent, new[]
     {
-        "Режим", "Доверен контакт", "Безопасен режим", "Асистент за родители", "Насоки",
+        "Режим", "Доверен контакт", "Безопасен режим", "Асистент за родители",
     })]
     [InlineData(AppMode.Friend, new[]
     {
@@ -182,11 +159,6 @@ public class DashboardTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new DashboardPresenter((AppMode)99));
     }
 
-    // ---- The dashboards must not break the navigation shell -----------------
-
-    // The easiest way to break TASK-008 by accident is a card pointing at a
-    // route nobody registered. AppNavigator would refuse it and the button would
-    // simply do nothing, which is exactly the kind of bug that survives to QA.
     [Fact]
     public void Every_card_points_at_a_route_the_shell_knows()
     {
@@ -195,8 +167,6 @@ public class DashboardTests
             card => Assert.True(AppRoutes.IsKnown(card.ActionRoute), $"{card.Title} -> {card.ActionRoute}"));
     }
 
-    // A card whose route belongs to another mode's tab bar would navigate the
-    // user out of their own mode.
     [Theory]
     [InlineData(AppMode.Problem)]
     [InlineData(AppMode.Parent)]
@@ -208,8 +178,6 @@ public class DashboardTests
             .SelectMany(other => AppRoutes.TabsFor(other).Select(screen => AppRoutes.Tab(other, screen)))
             .ToHashSet(StringComparer.Ordinal);
 
-        // Excludes the routes this mode also declares — parent and friend share
-        // screen kinds, but never the same route.
         elsewhere.ExceptWith(AppRoutes.TabsFor(mode).Select(screen => AppRoutes.Tab(mode, screen)));
 
         Assert.All(
@@ -229,8 +197,6 @@ public class DashboardTests
             });
     }
 
-    // ---- What a load and a failure do to a whole dashboard ------------------
-
     [Fact]
     public void A_dashboard_shows_the_mode_the_api_returned_not_the_one_it_assumed()
     {
@@ -239,15 +205,9 @@ public class DashboardTests
         presenter.Loading();
         presenter.Show(AppMode.Parent);
 
-        // Found by title rather than by index: the profile card sits eighth on
-        // this dashboard and first on the other two, and which mode it reports
-        // is what this test is about.
         Assert.Equal(ModeLabels.Parent, ProfileCard(presenter).Value);
     }
 
-    // The requirement is a retry-able error state, not a blank screen. On a
-    // safety app that is more than a nicety: one of the cards still standing on
-    // the problem dashboard is the route to SOS.
     [Fact]
     public void A_failed_load_leaves_every_quick_link_working()
     {
@@ -261,7 +221,6 @@ public class DashboardTests
         Assert.Single(failed);
         Assert.True(failed[0].CanRetry);
 
-        // Everything else is untouched — still readable, still navigable.
         Assert.All(
             presenter.Cards.Except(failed),
             card => Assert.False(card.CanRetry));
@@ -276,13 +235,8 @@ public class DashboardTests
 
         presenter.Failed();
 
-        // A feature that does not exist yet has not failed, and saying it has
-        // would send someone looking for a network problem. Four on this
-        // dashboard: the streak, the risk prediction, the next step and the
-        // badge.
         Assert.Equal(4, presenter.Cards.Count(card => card.State is CardState.Empty));
 
-        // Exactly one card carries the failure, and it is the one with a retry.
         var failed = Assert.Single(presenter.Cards, card => card.State is CardState.Error);
         Assert.True(failed.CanRetry);
     }
@@ -301,10 +255,6 @@ public class DashboardTests
         Assert.DoesNotContain(presenter.Cards, card => card.State is CardState.Error);
     }
 
-    // ---- The next step, from the plan endpoint ------------------------------
-
-    // GET /action-plans/current exists, so this card shows real data rather
-    // than an empty state — the first task the user has not ticked off.
     [Fact]
     public void The_next_step_card_shows_the_first_unfinished_task()
     {
@@ -321,8 +271,6 @@ public class DashboardTests
         Assert.Equal("Раздвижи се 20 минути", card.Value);
     }
 
-    // Someone who has not finished a questionnaire has no plan. That is an
-    // ordinary state, not a failure, and not a reason to invent a step.
     [Fact]
     public void No_plan_yet_leaves_the_next_step_card_empty()
     {
@@ -346,9 +294,6 @@ public class DashboardTests
         Assert.Equal(DashboardCard.NoDataYet, NextStepCard(presenter).Value);
     }
 
-    // What the page does when the plan call throws: the same empty state, so a
-    // dropped connection cannot leave a stale step on screen. The connection
-    // itself is reported by the profile card, which carries the retry.
     [Fact]
     public void A_failed_load_leaves_the_next_step_empty_rather_than_stale()
     {
@@ -362,8 +307,6 @@ public class DashboardTests
         Assert.Equal(DashboardCard.NoDataYet, NextStepCard(presenter).Value);
     }
 
-    // Only the problem dashboard has a plan card, which is how DashboardPage
-    // knows not to fetch a plan it has nowhere to put.
     [Theory]
     [InlineData(AppMode.Parent)]
     [InlineData(AppMode.Friend)]
@@ -373,7 +316,6 @@ public class DashboardTests
 
         Assert.Null(presenter.NextStep);
 
-        // And telling it about a plan anyway changes nothing.
         presenter.ShowNextStep(PlanOf(("Раздвижи се 20 минути", false)));
 
         Assert.DoesNotContain(presenter.Cards, card => card.Title == "Следваща стъпка");
@@ -388,10 +330,6 @@ public class DashboardTests
         Assert.Same(presenter.NextStep, NextStepCard(presenter));
     }
 
-    // ---- The streak, from progress ------------------------------------------
-
-    // GET /progress exists now, so this card shows a real count rather than
-    // an empty state — TASK-016 and TASK-017's own MUST NOT BREAK requirement.
     [Fact]
     public void The_streak_card_shows_the_computed_days()
     {
@@ -403,8 +341,6 @@ public class DashboardTests
         Assert.Equal(ProgressLabels.StreakValue(5), StreakCard(presenter).Value);
     }
 
-    // No progress history is an ordinary state for a new account, not a
-    // reason to show an error of its own.
     [Fact]
     public void No_progress_history_leaves_the_streak_card_empty()
     {
@@ -416,8 +352,6 @@ public class DashboardTests
         Assert.Equal(DashboardCard.NoDataYet, StreakCard(presenter).Value);
     }
 
-    // What the page does when the progress call throws: the same empty state
-    // as no history at all, never a stale number.
     [Fact]
     public void A_failed_load_leaves_the_streak_empty_rather_than_stale()
     {
@@ -431,8 +365,6 @@ public class DashboardTests
         Assert.Equal(DashboardCard.NoDataYet, StreakCard(presenter).Value);
     }
 
-    // Only the problem dashboard measures a substance-free streak — parent and
-    // friend have no diary of their own to count one from.
     [Theory]
     [InlineData(AppMode.Parent)]
     [InlineData(AppMode.Friend)]
@@ -456,10 +388,6 @@ public class DashboardTests
         Assert.Same(presenter.Streak, StreakCard(presenter));
     }
 
-    // ---- The risk prediction, from GET /risk-predictions ---------------------
-
-    // TASK-021's forecast, shown as the plain sentence the AI service wrote —
-    // this card never generates or edits wording of its own.
     [Fact]
     public void The_risk_prediction_card_shows_the_strongest_forecast()
     {
@@ -480,9 +408,6 @@ public class DashboardTests
         Assert.Equal("В петък желанието е по-силно.", card.Value);
     }
 
-    // Not enough diary yet and enough diary with nothing correlated in it both
-    // land on the card's ordinary empty state — the diary screen is where the
-    // two are told apart in words, not a dashboard tile.
     [Fact]
     public void Not_enough_data_leaves_the_risk_prediction_card_empty()
     {
@@ -507,8 +432,6 @@ public class DashboardTests
         Assert.Equal(DashboardCard.NoDataYet, card.Value);
     }
 
-    // What the page does when the predictions call throws: the same empty
-    // state as no forecast at all, never a stale forecast on screen.
     [Fact]
     public void A_failed_load_leaves_the_risk_prediction_empty_rather_than_stale()
     {
@@ -528,8 +451,6 @@ public class DashboardTests
         Assert.Equal(DashboardCard.NoDataYet, RiskPredictionCard(presenter).Value);
     }
 
-    // Only the problem dashboard forecasts risk — parent and friend have no
-    // diary, chat emotion tags or task history of their own to draw one from.
     [Theory]
     [InlineData(AppMode.Parent)]
     [InlineData(AppMode.Friend)]
@@ -558,10 +479,6 @@ public class DashboardTests
         Assert.Same(presenter.RiskPrediction, RiskPredictionCard(presenter));
     }
 
-    // ---- The latest badge, from GET /gamification/badges --------------------
-
-    // TASK-026's own dashboard hook: the newest badge's name, shown plainly —
-    // this card never invents wording of its own.
     [Fact]
     public void The_latest_badge_card_shows_the_newest_badges_name()
     {
@@ -579,7 +496,6 @@ public class DashboardTests
         Assert.Equal("Week of Reflection", card.Value);
     }
 
-    // No badges yet is an ordinary state for a fresh account, not a failure.
     [Fact]
     public void No_badges_yet_leaves_the_badge_card_empty()
     {
@@ -591,8 +507,6 @@ public class DashboardTests
         Assert.Equal(DashboardCard.NoDataYet, BadgeCard(presenter).Value);
     }
 
-    // What the page does when the badges call throws: the same empty state,
-    // never a stale badge name left on screen.
     [Fact]
     public void A_failed_load_leaves_the_badge_card_empty_rather_than_stale()
     {
@@ -606,8 +520,6 @@ public class DashboardTests
         Assert.Equal(DashboardCard.NoDataYet, BadgeCard(presenter).Value);
     }
 
-    // Only the problem dashboard earns points and badges — parent and friend
-    // have no diary, tasks or questionnaire of their own to earn them from.
     [Theory]
     [InlineData(AppMode.Parent)]
     [InlineData(AppMode.Friend)]
@@ -631,9 +543,6 @@ public class DashboardTests
         Assert.Same(presenter.LatestBadge, BadgeCard(presenter));
     }
 
-    // ---- Helpers ------------------------------------------------------------
-
-    // The one card with a load state, wherever its mode places it.
     private static DashboardCard ProfileCard(DashboardPresenter presenter) =>
         presenter.Cards.Single(card => card.Title == "Режим");
 

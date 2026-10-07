@@ -1,19 +1,28 @@
 namespace WardlineAI.Maui.Services;
 
-// Decides where the app opens. Mode lives on the server, so this is also what
-// makes a chosen mode survive a reinstall, not just a restart.
-public sealed class StartupRouter(SessionService session, ProfileService profile)
+using WardlineAI.Maui.Services.Disclaimer;
+
+public sealed class StartupRouter(SessionService session, ProfileService profile, IDisclaimerConsentStore disclaimer)
 {
     public async Task<string> ResolveStartRouteAsync(CancellationToken cancellationToken = default)
     {
-        // Must come first: /profile is authenticated, and on a fresh install
-        // there is no token yet.
         await session.InitializeAsync(cancellationToken);
 
+        if (!disclaimer.HasAccepted)
+        {
+            return $"//{AppRoutes.Disclaimer}";
+        }
+
+        return await ResolveAfterDisclaimerAsync(cancellationToken);
+    }
+
+    public async Task<string> ResolveAfterDisclaimerAsync(CancellationToken cancellationToken = default)
+    {
         var mode = await profile.GetModeAsync(cancellationToken);
 
-        // Mode selection is shown exactly once — on every later launch the
-        // stored mode routes straight past it.
-        return mode is { } chosen ? AppRoutes.AbsoluteFor(chosen) : $"//{AppRoutes.ModeSelection}";
+        // A stored mode that is no longer offered (Friend) goes back to selection.
+        return mode is { } chosen && AppModes.IsSelectable(chosen)
+            ? AppRoutes.AbsoluteFor(chosen)
+            : $"//{AppRoutes.ModeSelection}";
     }
 }

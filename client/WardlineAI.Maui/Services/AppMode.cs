@@ -1,7 +1,5 @@
 namespace WardlineAI.Maui.Services;
 
-// Mirrors WardlineAI.Api.Entities.UserMode. A closed set, not a string:
-// dashboards, navigation and the AI persona all branch on it.
 public enum AppMode
 {
     Problem,
@@ -17,6 +15,16 @@ public static class AppModes
 
     public static IReadOnlyList<AppMode> All { get; } = [AppMode.Problem, AppMode.Parent, AppMode.Friend];
 
+    // Friend mode is unfinished (empty guidance and chat tabs). Flip to true to
+    // offer it again; all of its code is still in place.
+    public const bool FriendModeEnabled = false;
+
+    // A prefix of All, so a Selectable index is also a valid All index.
+    public static IReadOnlyList<AppMode> Selectable { get; } =
+        [AppMode.Problem, AppMode.Parent, .. FriendModeEnabled ? new[] { AppMode.Friend } : []];
+
+    public static bool IsSelectable(AppMode mode) => Selectable.Contains(mode);
+
     public static string ToWire(AppMode mode) => mode switch
     {
         AppMode.Problem => Problem,
@@ -25,9 +33,6 @@ public static class AppModes
         _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unknown mode."),
     };
 
-    // The position a mode sits at in All, or -1 for no mode at all. Mirrors
-    // Languages.IndexOf and exists for the same caller: a picker that has to
-    // show "nothing selected" rather than guess when there is no mode yet.
     public static int IndexOf(AppMode? mode)
     {
         if (mode is not { } value)

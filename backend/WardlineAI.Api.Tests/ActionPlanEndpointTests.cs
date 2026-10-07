@@ -3,32 +3,18 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using WardlineAI.Api.Services.ActionPlan;
 
 namespace WardlineAI.Api.Tests;
 
-// generate → persist → fetch, with the AI service mocked at the transport.
-//
-// What a plan contains is the AI service's business and its pytest suite's to
-// check. What is tested here is everything this backend owns: that tasks land
-// as individual rows, that a failure still yields a usable plan, and that one
-// user's plan is only ever their own.
 [Collection(nameof(PostgresCollection))]
 public class ActionPlanEndpointTests(PostgresFixture fixture)
 {
-    private const string Title = "Първата крачка: седмица с малки промени";
-
-    private static FakeAiService Planning() =>
-        FakeAiService.Scoring(45, RiskLevels.Moderate)
-            .ThenPlanning(FakeAiService.Planning(
-                Title,
-                ("Говори с един човек днес", 0),
-                ("Раздвижи се 20 минути", 1),
-                ("Запиши три реда в дневника", 2)));
+    private static readonly string Title = PlanGeneratorService.PlanTitles[UserModes.Problem][RiskLevels.Low];
+    private static readonly int TaskCount = PlanGeneratorService.TasksPerLevel[RiskLevels.Low];
 
     private WardlineApiFactory CreateFactory(HttpMessageHandler? ai = null) =>
-        new(connectionString: fixture.ConnectionString, aiHandler: ai ?? Planning());
-
-    // ---- The flow that works ------------------------------------------------
+        new(connectionString: fixture.ConnectionString, aiHandler: ai);
 
     [Fact]
     public async Task A_scored_assessment_produces_a_plan_with_tasks()
@@ -40,11 +26,9 @@ public class ActionPlanEndpointTests(PostgresFixture fixture)
 
         Assert.Equal(Title, plan.Title);
         Assert.Equal(ActionPlanStatuses.Active, plan.Status);
-        Assert.Equal(3, plan.Tasks.Count);
+        Assert.Equal(TaskCount, plan.Tasks.Count);
     }
 
-    // The technical requirement: individual rows, never one blob, so TASK-013
-    // can track and adapt each task on its own.
     [Fact]
     public async Task Each_task_is_its_own_row()
     {
@@ -58,12 +42,10 @@ public class ActionPlanEndpointTests(PostgresFixture fixture)
             .Where(task => task.ActionPlanId == Guid.Parse(plan.PlanId))
             .ToListAsync();
 
-        Assert.Equal(3, rows.Count);
+        Assert.Equal(TaskCount, rows.Count);
         Assert.All(rows, row => Assert.False(string.IsNullOrWhiteSpace(row.Title)));
 
-        // Each has its own id and its own completion flag — the two things
-        // per-task tracking needs.
-        Assert.Equal(3, rows.Select(row => row.Id).Distinct().Count());
+        Assert.Equal(TaskCount, rows.Select(row => row.Id).Distinct().Count());
         Assert.All(rows, row => Assert.False(row.IsCompleted));
     }
 
@@ -76,10 +58,8 @@ public class ActionPlanEndpointTests(PostgresFixture fixture)
         var plan = await GenerateAsync(client, await ScoredAssessmentAsync(client));
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
-        // Something to do today, which is what makes the plan answerable.
         Assert.Contains(plan.Tasks, task => task.DueDate == today);
 
-        // And in order, so the list opens with today rather than Thursday.
         Assert.Equal(plan.Tasks.Select(task => task.DueDate).Order(), plan.Tasks.Select(task => task.DueDate));
     }
 
@@ -96,8 +76,7 @@ public class ActionPlanEndpointTests(PostgresFixture fixture)
 
         var structure = JsonSerializer.Deserialize<JsonElement>(row.Structure!);
 
-        Assert.Equal(ActionPlanSources.AiService, structure.GetProperty("source").GetString());
-        Assert.Equal(3, structure.GetProperty("plan").GetProperty("tasks").GetArrayLength());
+        Assert.Equal(TaskCount, structure.GetProperty("tasks").GetArrayLength());
     }
 
     [Fact]
@@ -115,124 +94,56 @@ public class ActionPlanEndpointTests(PostgresFixture fixture)
             current.Tasks.Select(task => task.Title));
     }
 
-    // The user's level and mode are what the AI service personalises on, so
-    // both must actually reach it.
     [Fact]
-    public async Task The_assessments_level_and_the_users_mode_are_forwarded()
+    public async Task The_generated_plans_level_and_mode_match_the_assessment()
     {
-        var plans = FakeAiService.Planning(Title, ("Говори с един човек днес", 0));
-        var ai = FakeAiService.Scoring(80, RiskLevels.High).ThenPlanning(plans);
-
-        using var factory = CreateFactory(ai);
+        using var factory = CreateFactory();
         var client = await SignedInAsync(factory);
         await SetModeAsync(client, UserModes.Parent);
 
-        await GenerateAsync(client, await ScoredAssessmentAsync(client));
+        var plan = await GenerateAsync(client, await WorstScoredAssessmentAsync(client));
 
-        var request = plans.LastRequest();
-
-        Assert.Equal(RiskLevels.High, request.GetProperty("level").GetString());
-        Assert.Equal(UserModes.Parent, request.GetProperty("mode").GetString());
-    }
-
-    // Personalisation depends on it, and passing an empty breakdown would
-    // quietly reduce every plan to level-and-mode.
-    [Fact]
-    public async Task The_scoring_breakdown_is_forwarded_with_real_ratios()
-    {
-        var plans = FakeAiService.Planning(Title, ("Говори с един човек днес", 0));
-        var ai = FakeAiService.Scoring(
-            45,
-            RiskLevels.Moderate,
-            new Dictionary<string, object>
-            {
-                [RiskDimensions.SubstanceUseFrequency] = new { ratio = 1.0, answered = 2 },
-                [RiskDimensions.SchoolProblems] = new { ratio = (double?)null, answered = 0 },
-            }).ThenPlanning(plans);
-
-        using var factory = CreateFactory(ai);
-        var client = await SignedInAsync(factory);
-
-        await GenerateAsync(client, await ScoredAssessmentAsync(client));
-
-        var breakdown = plans.LastRequest().GetProperty("breakdown");
-
-        Assert.Equal(
-            1.0,
-            breakdown.GetProperty(RiskDimensions.SubstanceUseFrequency).GetProperty("ratio").GetDouble());
-    }
-
-    // ---- When generation fails ----------------------------------------------
-
-    [Theory]
-    [InlineData("unreachable")]
-    [InlineData("refused")]
-    [InlineData("empty")]
-    public async Task A_failed_generation_still_gives_the_user_concrete_tasks(string failure)
-    {
-        var plans = failure switch
-        {
-            "unreachable" => FakeAiService.Unreachable(),
-            "refused" => FakeAiService.Failing(HttpStatusCode.InternalServerError),
-            _ => FakeAiService.Returning(new { title = "", tasks = Array.Empty<object>() }),
-        };
-
-        using var factory = CreateFactory(
-            FakeAiService.Scoring(45, RiskLevels.Moderate).ThenPlanning(plans));
-        var client = await SignedInAsync(factory);
-
-        var plan = await GenerateAsync(client, await ScoredAssessmentAsync(client));
-
-        // Never an empty plan screen.
-        Assert.NotEmpty(plan.Tasks);
-        Assert.All(plan.Tasks, task => Assert.False(string.IsNullOrWhiteSpace(task.Title)));
-        Assert.False(string.IsNullOrWhiteSpace(plan.Title));
+        Assert.Equal(PlanGeneratorService.PlanTitles[UserModes.Parent][RiskLevels.High], plan.Title);
+        Assert.Equal(PlanGeneratorService.TasksPerLevel[RiskLevels.High], plan.Tasks.Count);
     }
 
     [Fact]
-    public async Task A_fallback_plan_records_that_it_is_one()
+    public async Task Personalisation_pulls_a_flagged_dimension_into_the_plan()
     {
-        using var factory = CreateFactory(
-            FakeAiService.Scoring(45, RiskLevels.Moderate).ThenPlanning(FakeAiService.Unreachable()));
+        using var factory = CreateFactory();
         var client = await SignedInAsync(factory);
 
-        var plan = await GenerateAsync(client, await ScoredAssessmentAsync(client));
+        var assessmentId = await SubmitDrivenByAsync(client, RiskDimensions.SubstanceUseFrequency);
+        var plan = await GenerateAsync(client, assessmentId);
 
         await using var context = fixture.CreateContext();
         var row = await context.ActionPlans.SingleAsync(p => p.Id == Guid.Parse(plan.PlanId));
 
-        // Distinguishable from a generated plan without guessing from contents.
-        Assert.Equal(
-            ActionPlanSources.Fallback,
-            JsonSerializer.Deserialize<JsonElement>(row.Structure!).GetProperty("source").GetString());
+        var tasks = JsonSerializer.Deserialize<JsonElement>(row.Structure!).GetProperty("tasks");
+
+        Assert.Contains(
+            tasks.EnumerateArray(),
+            task => task.GetProperty("dimension").GetString() == RiskDimensions.SubstanceUseFrequency);
     }
-
-    [Fact]
-    public async Task A_fallback_plans_tasks_are_stored_as_rows_too()
-    {
-        using var factory = CreateFactory(
-            FakeAiService.Scoring(45, RiskLevels.Moderate).ThenPlanning(FakeAiService.Unreachable()));
-        var client = await SignedInAsync(factory);
-
-        var plan = await GenerateAsync(client, await ScoredAssessmentAsync(client));
-
-        await using var context = fixture.CreateContext();
-
-        Assert.Equal(
-            plan.Tasks.Count,
-            await context.ActionPlanTasks.CountAsync(task => task.ActionPlanId == Guid.Parse(plan.PlanId)));
-    }
-
-    // ---- What cannot produce a plan -----------------------------------------
 
     [Fact]
     public async Task An_unscored_assessment_has_no_plan_to_generate()
     {
-        // Scoring unreachable, so the assessment stays pending.
-        using var factory = CreateFactory(FakeAiService.Unreachable());
+        using var factory = CreateFactory();
         var client = await SignedInAsync(factory);
 
         var assessmentId = await SubmitAsync(client);
+
+        await using (var context = fixture.CreateContext())
+        {
+            var assessment = await context.RiskAssessments
+                .SingleAsync(row => row.Id == Guid.Parse(assessmentId));
+
+            assessment.RiskLevel = RiskLevels.Pending;
+
+            await context.SaveChangesAsync();
+        }
+
         var response = await client.PostAsync($"/action-plans/generate/{assessmentId}", null);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -299,13 +210,10 @@ public class ActionPlanEndpointTests(PostgresFixture fixture)
         Assert.Equal(firstPlan.PlanId, (await CurrentAsync(first)).PlanId);
     }
 
-    // ---- Generating more than once ------------------------------------------
-
     [Fact]
     public async Task Generating_twice_for_one_assessment_returns_the_same_plan()
     {
-        var ai = Planning();
-        using var factory = CreateFactory(ai);
+        using var factory = CreateFactory();
         var client = await SignedInAsync(factory);
 
         var assessmentId = await ScoredAssessmentAsync(client);
@@ -316,12 +224,8 @@ public class ActionPlanEndpointTests(PostgresFixture fixture)
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(first.PlanId, second.PlanId);
-
-        // The AI service was asked once, not twice.
-        Assert.Equal(1, ai.PlanCalls);
     }
 
-    // A second questionnaire means a new plan, and only one can be current.
     [Fact]
     public async Task A_new_plan_supersedes_the_last_one()
     {
@@ -337,13 +241,9 @@ public class ActionPlanEndpointTests(PostgresFixture fixture)
         await using var context = fixture.CreateContext();
         var superseded = await context.ActionPlans.SingleAsync(p => p.Id == Guid.Parse(first.PlanId));
 
-        // Kept, not deleted: its tasks are a record of what someone was asked
-        // to do and what they completed.
         Assert.Equal(ActionPlanStatuses.Superseded, superseded.Status);
         Assert.NotEmpty(await context.ActionPlanTasks.Where(t => t.ActionPlanId == superseded.Id).ToListAsync());
     }
-
-    // ---- Helpers ------------------------------------------------------------
 
     private static async Task<ActionPlanResponse> GenerateAsync(HttpClient client, string assessmentId)
     {
@@ -368,8 +268,6 @@ public class ActionPlanEndpointTests(PostgresFixture fixture)
         return plan;
     }
 
-    // A submitted assessment. Submission scores it in the same request, so with
-    // a scoring fake in place this comes back with a level to plan from.
     private static Task<string> ScoredAssessmentAsync(HttpClient client) => SubmitAsync(client);
 
     private static async Task<string> SubmitAsync(HttpClient client)
@@ -381,6 +279,50 @@ public class ActionPlanEndpointTests(PostgresFixture fixture)
 
         var answers = questions.Questions
             .Select(question => new { questionId = question.Id, value = question.Options[0].Value })
+            .ToArray();
+
+        var response = await client.PostAsJsonAsync("/risk-assessment/submit", new { answers });
+        response.EnsureSuccessStatusCode();
+
+        var submitted = await response.Content.ReadFromJsonAsync<RiskAssessmentSubmittedResponse>();
+
+        return submitted!.AssessmentId;
+    }
+
+    private static async Task<string> WorstScoredAssessmentAsync(HttpClient client)
+    {
+        var questions = await client.GetFromJsonAsync<RiskAssessmentQuestionsResponse>(
+            "/risk-assessment/questions");
+
+        Assert.NotNull(questions);
+
+        var answers = questions.Questions
+            .Select(question => new { questionId = question.Id, value = question.Options[^1].Value })
+            .ToArray();
+
+        var response = await client.PostAsJsonAsync("/risk-assessment/submit", new { answers });
+        response.EnsureSuccessStatusCode();
+
+        var submitted = await response.Content.ReadFromJsonAsync<RiskAssessmentSubmittedResponse>();
+
+        return submitted!.AssessmentId;
+    }
+
+    private static async Task<string> SubmitDrivenByAsync(HttpClient client, string drivingDimension)
+    {
+        var questions = await client.GetFromJsonAsync<RiskAssessmentQuestionsResponse>(
+            "/risk-assessment/questions");
+
+        Assert.NotNull(questions);
+
+        var answers = questions.Questions
+            .Select(question => new
+            {
+                questionId = question.Id,
+                value = question.Dimension == drivingDimension
+                    ? question.Options[^1].Value
+                    : question.Options[0].Value,
+            })
             .ToArray();
 
         var response = await client.PostAsJsonAsync("/risk-assessment/submit", new { answers });

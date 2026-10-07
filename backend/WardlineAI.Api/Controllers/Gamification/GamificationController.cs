@@ -6,10 +6,6 @@ using WardlineAI.Api.Data;
 
 namespace WardlineAI.Api.Controllers.Gamification;
 
-// Reads what GamificationService and ChallengeAssignmentService have
-// awarded or assigned. Nothing here awards or assigns anything itself — see
-// those services, and the controllers that call them after the events
-// TASK-026 and TASK-027 name.
 [ApiController]
 [Route("gamification")]
 [Authorize(AuthorizationPolicies.AnonymousSession)]
@@ -32,9 +28,6 @@ public class GamificationController(
         var totalPoints = points?.TotalPoints ?? 0;
         var level = GamificationLevels.Calculate(totalPoints);
 
-        // No row yet is not scored yet, and reads as the documented starting
-        // values rather than a 404 — the same "a fresh account already has an
-        // answer" rule UserPreferences.Default follows.
         return Ok(new UserPointsResponse(totalPoints, level.Level, level.Title, level.PointsToNextLevel));
     }
 
@@ -59,10 +52,6 @@ public class GamificationController(
         return Ok(awarded);
     }
 
-    // Today's challenges, assigning them on the spot if nothing has been
-    // assigned yet — see ChallengeAssignmentService.EnsureAssignedAsync for
-    // why that makes this endpoint immune to the nightly job ever having
-    // been late, disabled, or having failed for this particular user.
     [HttpGet("challenges")]
     [ProducesResponseType<IReadOnlyList<ChallengeResponse>>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

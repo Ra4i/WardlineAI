@@ -5,19 +5,6 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace WardlineAI.Api.Migrations
 {
-    // Adds diary_insights: what the AI service last noticed in someone's diary.
-    //
-    // Purely additive — one new table, nothing existing altered — so it applies
-    // to a live database without touching a diary entry, and Down drops it
-    // without losing anything that cannot be recomputed. That is the point of
-    // the shape: insights are a derived, current reading, and the next sweep
-    // rebuilds every row here from journal_entries, which is the real record.
-    //
-    // One row per user, hence the unique index on user_id: a reading is replaced
-    // rather than appended, because a statement about someone's last three weeks
-    // stops being true as those weeks pass. generated_at is what makes a
-    // superseded reading recognisable, and is indexed because finding stale ones
-    // is exactly what the nightly sweep does.
     public partial class DiaryInsights : Migration
     {
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -60,9 +47,6 @@ namespace WardlineAI.Api.Migrations
                 unique: true);
         }
 
-        // Safe to run: nothing here is a source of truth. The diary itself is
-        // untouched, and re-applying the migration lets the next sweep rebuild
-        // every reading from it.
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(

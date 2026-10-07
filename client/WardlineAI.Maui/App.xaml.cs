@@ -8,14 +8,20 @@ public partial class App : Application
     public App(IServiceProvider services)
     {
         InitializeComponent();
+
+        // Dark mode is out of scope for now; see docs/design-brief.md.
+        UserAppTheme = AppTheme.Light;
+
+        // Shrink the window when the keyboard opens, so a bottom input bar stays above it.
+        Microsoft.Maui.Controls.PlatformConfiguration.AndroidSpecific.Application.UseWindowSoftInputModeAdjust(
+            On<Microsoft.Maui.Controls.PlatformConfiguration.Android>(),
+            Microsoft.Maui.Controls.PlatformConfiguration.AndroidSpecific.WindowSoftInputModeAdjust.Resize);
         _services = services;
     }
 
     protected override Window CreateWindow(IActivationState? activationState) =>
         new(_services.GetRequiredService<AppShell>());
 
-    // Handler for the floating button in SosOverlayTemplate. It lives on App
-    // because the template does: one handler for every page in the app.
     private void OnSosClicked(object? sender, EventArgs e) =>
         _ = AppNavigator.GoAsync(AppRoutes.Sos);
 }

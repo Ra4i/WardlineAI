@@ -3,15 +3,6 @@ using WardlineAI.Api.Data;
 
 namespace WardlineAI.Api.Services.Gamification;
 
-// Advances whatever of today's challenges are mapped to the event that just
-// happened. Declarative by construction: this switches on the event type
-// itself, never on a specific challenge's code — the same rule
-// GamificationConditions follows for badge conditions, so a challenge that
-// reuses an existing event type needs no change here.
-//
-// Called inline, in the same request as the event it completes — the same
-// arrangement GamificationService uses for points and badges, and for the
-// same reason: nothing here makes a network call.
 public sealed class ChallengeCompletionService(WardlineDbContext database, TimeProvider clock)
 {
     public async Task NotifyEventAsync(

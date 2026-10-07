@@ -1,9 +1,5 @@
 namespace WardlineAI.Api.Tests;
 
-// TASK-028's own verification line: level calculation at every threshold
-// boundary, including the max level. Pure logic, no database — the same
-// arrangement AesGcmEncryptionServiceTests uses for a class with no DbContext
-// to wire up.
 public class GamificationLevelsTests
 {
     [Theory]
@@ -46,8 +42,6 @@ public class GamificationLevelsTests
         Assert.Equal(expectedPointsToNext, result.PointsToNextLevel);
     }
 
-    // The max level has nothing further to close — a progress bar reading
-    // this must see "done", not divide by a gap that no longer exists.
     [Fact]
     public void The_max_level_has_no_points_to_next_level()
     {

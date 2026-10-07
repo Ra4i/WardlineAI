@@ -5,30 +5,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace WardlineAI.Api.Migrations
 {
-    // Adds risk_predictions: what the AI service last forecast from someone's
-    // diary, chat and task history together (TASK-021).
-    //
-    // Purely additive — one new table, nothing existing altered — so it
-    // applies to a live database without touching a diary entry, a message or
-    // a task, and Down drops it without losing anything that cannot be
-    // recomputed: a forecast is a derived, current reading, and the next
-    // nightly sweep rebuilds every row here from the source tables, which
-    // remain the real record.
-    //
-    // Its own table rather than a column added to diary_insights, even though
-    // the spec asks to "reuse the diary-insights store" — see RiskPredictions
-    // for why: the two features are refreshed on different signals and
-    // different cadences, and a shared row would make refreshing one silently
-    // touch the freshness of the other, which is exactly what "must not break
-    // diary insights" rules out.
-    //
-    // One row per user, hence the unique index on user_id, and generated_at
-    // indexed for the same reason diary_insights' is: finding stale forecasts
-    // is what the nightly sweep does.
-    /// <inheritdoc />
     public partial class RiskPredictions : Migration
     {
-        /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
@@ -69,10 +47,6 @@ namespace WardlineAI.Api.Migrations
                 unique: true);
         }
 
-        // Safe to run: nothing here is a source of truth. The diary, chat and
-        // task tables are untouched, and re-applying the migration lets the
-        // next sweep rebuild every forecast from them.
-        /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(

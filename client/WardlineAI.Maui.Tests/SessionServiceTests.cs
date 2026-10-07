@@ -24,7 +24,6 @@ public class SessionServiceTests
 
         var first = await CreateService(api, store).InitializeAsync();
 
-        // A new SessionService with the same store is what a restart looks like.
         var second = await CreateService(api, store).InitializeAsync();
 
         Assert.Equal(1, api.SessionsCreated);
@@ -40,7 +39,6 @@ public class SessionServiceTests
         var first = await CreateService(api, store).InitializeAsync();
         var second = await CreateService(api, store).InitializeAsync();
 
-        // Reissue-on-use: same user, fresh token, and the new one is persisted.
         Assert.Equal(1, api.Refreshes);
         Assert.NotEqual(first.Token, second.Token);
         Assert.Equal(second, await store.ReadAsync());

@@ -1,6 +1,5 @@
 namespace WardlineAI.Maui.Services.Safety;
 
-// Mirrors the API's SafeModeStatusResponse.
 public sealed class SafeModeStatus : IEquatable<SafeModeStatus>
 {
     public bool IsActive { get; init; }

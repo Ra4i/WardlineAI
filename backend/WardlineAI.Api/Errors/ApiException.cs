@@ -1,7 +1,5 @@
 namespace WardlineAI.Api.Errors;
 
-// Base for exceptions whose message is safe to return to the caller.
-// Anything else surfaces as a generic 500.
 public abstract class ApiException(string code, string message, int statusCode) : Exception(message)
 {
     public string Code { get; } = code;

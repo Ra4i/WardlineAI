@@ -3,11 +3,6 @@ using System.Text.Json;
 
 namespace WardlineAI.Api.Tests;
 
-// Proves the global camelCase naming policy configured in Program.cs is
-// actually wired into the real request pipeline, not just present in the DI
-// container with no effect. See JsonNamingPolicyTestController: its DTO
-// carries no [JsonPropertyName] attributes, so every key in this response can
-// only be camelCase if the policy is genuinely applied to controller output.
 public class JsonNamingPolicyTests
 {
     [Fact]

@@ -1,9 +1,6 @@
 
-
 namespace WardlineAI.Maui.Pages.Session;
 
-// The launch screen. Establishes the anonymous session, then hands off to mode
-// selection or straight to the chosen mode's dashboard.
 public partial class StartupPage : ContentPage
 {
     private readonly StartupRouter _router;
@@ -21,6 +18,18 @@ public partial class StartupPage : ContentPage
     {
         base.OnAppearing();
 
+        await StartAsync();
+    }
+
+    private async void OnRetryClicked(object? sender, EventArgs e) => await StartAsync();
+
+    private async Task StartAsync()
+    {
+        Spinner.IsRunning = true;
+        StatusLabel.Text = WelcomeLabels.StartingSession;
+        UserIdLabel.Text = null;
+        RetryButton.IsVisible = false;
+
         try
         {
             var route = await _router.ResolveStartRouteAsync();
@@ -30,15 +39,14 @@ public partial class StartupPage : ContentPage
             if (!await AppNavigator.GoAsync(route))
             {
                 Spinner.IsRunning = false;
-                StatusLabel.Text = "Could not open the app's first screen.";
+                StatusLabel.Text = WelcomeLabels.FirstScreenNotOpened;
             }
         }
-        catch (Exception exception)
+        catch (Exception)
         {
-            // Nothing here logs or displays the token.
             Spinner.IsRunning = false;
-            StatusLabel.Text = "Could not reach the API.";
-            UserIdLabel.Text = exception.Message;
+            StatusLabel.Text = WelcomeLabels.ConnectionFailed;
+            RetryButton.IsVisible = true;
         }
     }
 }

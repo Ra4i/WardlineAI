@@ -6,7 +6,6 @@ using WardlineAI.Api.Data;
 
 namespace WardlineAI.Api.Tests;
 
-// Uses its own container: dropping the schema would break the shared fixture.
 public class MigrationReversibilityTests : IAsyncLifetime
 {
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:16").Build();

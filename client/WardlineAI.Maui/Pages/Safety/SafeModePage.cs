@@ -1,17 +1,9 @@
+using WardlineAI.Maui.Controls;
+
 namespace WardlineAI.Maui.Pages.Safety;
 
-// The Safe Mode toggle: fully user-controlled, per TASK-023 — the user
-// decides when it is on and, by way of who is in their trusted-contacts list,
-// who may see it. Turning it on shares location with every contact currently
-// on that list; there is no separate multi-select here, so managing who sees
-// a session is done from TrustedContactsPage rather than duplicated on this
-// screen.
-//
-// This is also the only place location capture starts or stops — see
-// SafeModeLocationTimer, which sends nothing at all once stopped.
 public sealed class SafeModePage : ContentPage
 {
-    // "Every few minutes, not continuous" — see TASK-023.
     private static readonly TimeSpan LocationInterval = TimeSpan.FromMinutes(5);
 
     private readonly SafeModeService _safeMode;
@@ -20,20 +12,28 @@ public sealed class SafeModePage : ContentPage
     private readonly SafeModeLocationTimer _locationTimer;
 
     private readonly Switch _toggle = new() { AutomationId = "safe-mode:toggle" };
-    private readonly Label _statusLabel = new() { FontSize = 18, FontAttributes = FontAttributes.Bold };
-    private readonly Entry _thresholdEntry = new() { Keyboard = Keyboard.Numeric, WidthRequest = 80 };
+    private readonly Label _statusLabel = new() { VerticalOptions = LayoutOptions.Center };
+    private readonly Border _statusCard = new();
+    private readonly Entry _thresholdEntry = new BorderlessEntry { Keyboard = Keyboard.Numeric, HorizontalTextAlignment = TextAlignment.Center };
 
     private readonly Label _messageLabel = new()
     {
-        FontSize = 14,
-        HorizontalTextAlignment = TextAlignment.Center,
         IsVisible = false,
         AutomationId = "safe-mode:message",
     };
 
-    // Set while a value loaded from the server is being written into a
-    // control, so the same event that a tap raises is not read as one — the
-    // same guard SettingsPage uses for its switches.
+    private readonly Border _messageCard = new() { IsVisible = false };
+
+    // A filled dot beside the status text, so "on" differs from "off" by more than colour.
+    private readonly Border _statusDot = new()
+    {
+        WidthRequest = 14,
+        HeightRequest = 14,
+        StrokeThickness = 2,
+        StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 7 },
+        VerticalOptions = LayoutOptions.Center,
+    };
+
     private bool _binding;
     private bool _busy;
 
@@ -57,31 +57,70 @@ public sealed class SafeModePage : ContentPage
         _thresholdEntry.Completed += OnThresholdChanged;
         _thresholdEntry.Unfocused += OnThresholdChanged;
 
-        Content = new ScrollView
+        _messageCard.Style = AppResources.StyleOf("Card");
+        _messageCard.BackgroundColor = AppResources.ColorOf("PrimarySoft");
+        _messageCard.Content = _messageLabel;
+        _messageLabel.TextColor = AppResources.ColorOf("Text");
+
+        _statusCard.Style = AppResources.StyleOf("Card");
+        _statusCard.Padding = new Thickness(16, 12);
+        _statusCard.Content = new HorizontalStackLayout
         {
+            Spacing = 12,
+            Children = { _statusDot, _statusLabel },
+        };
+
+        var thresholdFrame = new Border
+        {
+            Style = AppResources.StyleOf("InputFrame"),
+            WidthRequest = 88,
+            Content = _thresholdEntry,
+        };
+
+        var toggleCard = new Border
+        {
+            Style = AppResources.StyleOf("Card"),
+            Padding = new Thickness(20, 16),
             Content = new VerticalStackLayout
             {
-                Padding = new Thickness(24),
-                Spacing = 20,
+                Spacing = 16,
                 Children =
                 {
-                    new Label { Text = SafetyLabels.SafeModeExplanation, FontSize = 15 },
-                    ToggleRow(SafetyLabels.SafeModeTitle, _toggle),
-                    _statusLabel,
-                    ToggleRow(SafetyLabels.SafeModeThreshold, _thresholdEntry),
-                    _messageLabel,
+                    ToggleRow(SafetyLabels.SafeModeTitle, _toggle, heading: true),
+                    _statusCard,
                 },
             },
         };
 
+        var thresholdCard = new Border
+        {
+            Style = AppResources.StyleOf("Card"),
+            Padding = new Thickness(20, 16),
+            Content = ToggleRow(SafetyLabels.SafeModeThreshold, thresholdFrame),
+        };
+
+        Content = new ScrollView
+        {
+            Content = new VerticalStackLayout
+            {
+                Padding = new Thickness(16, 16, 16, 112),
+                Spacing = 16,
+                Children =
+                {
+                    new Label { Text = SafetyLabels.SafeModeExplanation, TextColor = AppResources.ColorOf("TextMuted") },
+                    toggleCard,
+                    thresholdCard,
+                    _messageCard,
+                },
+            },
+        };
+
+        ShowStatusLook(false);
+        _statusLabel.Text = SafetyLabels.SafeModeOff;
         ShowMessage(null);
     }
 
-    // A label on the left, its control on the right — the same "label /
-    // control" row SettingsPage's switches use, built with Grid.SetColumn
-    // rather than the fluent Row()/Column() helpers, which this MAUI version
-    // does not expose.
-    private static Grid ToggleRow(string label, View control)
+    private static Grid ToggleRow(string label, View control, bool heading = false)
     {
         var grid = new Grid
         {
@@ -90,6 +129,11 @@ public sealed class SafeModePage : ContentPage
         };
 
         var text = new Label { Text = label, VerticalOptions = LayoutOptions.Center };
+
+        if (heading)
+        {
+            text.Style = AppResources.StyleOf("HeadingLabel");
+        }
 
         Grid.SetColumn(text, 0);
         Grid.SetColumn(control, 1);
@@ -141,9 +185,8 @@ public sealed class SafeModePage : ContentPage
             _toggle.IsToggled = status.IsActive;
             _thresholdEntry.Text = status.InactivityThresholdMinutes.ToString();
             _statusLabel.Text = status.IsActive ? SafetyLabels.SafeModeOn : SafetyLabels.SafeModeOff;
+            ShowStatusLook(status.IsActive);
 
-            // The shared banner every screen can show — see App.xaml's
-            // SosOverlayTemplate and SafeModeIndicator.
             SafeModeIndicator.Instance.IsActive = status.IsActive;
 
             if (status.IsActive)
@@ -180,19 +223,14 @@ public sealed class SafeModePage : ContentPage
 
     private async Task TurnOnAsync()
     {
-        // Nobody to share with is refused before anything else is tried —
-        // there is no point asking for a location permission Safe Mode could
-        // not use anyway.
         if (_availableContacts.Count == 0)
         {
             RevertToggle(false);
-            ShowMessage(SafetyLabels.SafeModeNeedsContact);
+
+            Dispatcher.Dispatch(() => ShowMessage(SafetyLabels.SafeModeNeedsContact));
             return;
         }
 
-        // RULE: Safe Mode cannot turn on without location permission, and a
-        // denial is explained rather than silently producing a session that
-        // never sends anything.
         if (!await _geolocation.RequestPermissionAsync())
         {
             RevertToggle(false);
@@ -217,9 +255,6 @@ public sealed class SafeModePage : ContentPage
 
     private async Task TurnOffAsync()
     {
-        // Stopped before the server call, not after: OFF must mean "sending
-        // nothing" the instant the switch moves, not once a request happens
-        // to succeed.
         await _locationTimer.StopAsync();
 
         try
@@ -229,9 +264,6 @@ public sealed class SafeModePage : ContentPage
         }
         catch (Exception)
         {
-            // The timer has already stopped regardless — the one guarantee
-            // this screen must keep is never sending after OFF, not that the
-            // server hears about it immediately.
             SafeModeIndicator.Instance.IsActive = false;
             ShowMessage(SafetyLabels.SafeModeActionFailed);
         }
@@ -264,16 +296,28 @@ public sealed class SafeModePage : ContentPage
         }
         finally
         {
-            _binding = false;
+            Dispatcher.Dispatch(() => _binding = false);
         }
     }
 
     private int? ParseThreshold() =>
         int.TryParse(_thresholdEntry.Text, out var minutes) && minutes > 0 ? minutes : null;
 
+    private void ShowStatusLook(bool isActive)
+    {
+        var primary = AppResources.ColorOf("Primary");
+
+        _statusLabel.TextColor = AppResources.ColorOf(isActive ? "Text" : "TextMuted");
+        _statusLabel.FontAttributes = isActive ? FontAttributes.Bold : FontAttributes.None;
+        _statusCard.BackgroundColor = AppResources.ColorOf(isActive ? "PrimarySoft" : "Surface");
+        _statusDot.BackgroundColor = isActive ? primary : Colors.Transparent;
+        _statusDot.Stroke = new SolidColorBrush(isActive ? primary : AppResources.ColorOf("InputBorder"));
+    }
+
     private void ShowMessage(string? message)
     {
         _messageLabel.Text = message;
         _messageLabel.IsVisible = message is not null;
+        _messageCard.IsVisible = message is not null;
     }
 }

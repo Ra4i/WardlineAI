@@ -5,26 +5,10 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace WardlineAI.Api.Migrations
 {
-    // Reshapes journal_entries from the initial schema's generic note into the
-    // recovery diary: mood, craving, whether they used, triggers, what helped.
-    //
-    // The old and new shapes hold different facts, and there is no honest
-    // conversion between them — a free-text note with the word "лошо" in a mood
-    // column is not a 2 on a five-point scale, and guessing one would put
-    // invented data in front of TASK-015. The table has never been written to
-    // (no endpoint existed until this change), so the rows are cleared rather
-    // than converted, and the columns are then replaced outright.
-    //
-    // The mood column is dropped and re-added rather than altered for a second
-    // reason: Postgres refuses ALTER COLUMN ... TYPE integer from varchar
-    // without a USING clause, so the scaffolded AlterColumn would have failed
-    // on every database it ran against.
     public partial class RecoveryDiary : Migration
     {
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            // Nothing has ever written here; see the note above on why these
-            // rows cannot be carried across.
             migrationBuilder.Sql("DELETE FROM journal_entries;");
 
             migrationBuilder.DropIndex(
@@ -39,10 +23,6 @@ namespace WardlineAI.Api.Migrations
                 name: "mood",
                 table: "journal_entries");
 
-            // No column defaults on the two scales. Every write sets them, and a
-            // DEFAULT 0 would leave the database willing to accept a mood of 0
-            // — a value DiaryScales calls implausible and TASK-015 would read
-            // as real.
             migrationBuilder.AddColumn<int>(
                 name: "mood",
                 table: "journal_entries",
@@ -88,12 +68,6 @@ namespace WardlineAI.Api.Migrations
                 nullable: false,
                 defaultValueSql: "'{\"tags\":[]}'::jsonb");
 
-            // Not part of the diary. A seed label was edited in SeedData without
-            // a migration to carry it, so the model snapshot has been out of
-            // step since; scaffolding this migration picked the difference up.
-            // Left in rather than dropped, because removing it would leave the
-            // snapshot claiming a value the database does not have and the next
-            // migration would scaffold it again.
             migrationBuilder.UpdateData(
                 table: "risk_assessment_questions",
                 keyColumn: "id",
@@ -106,8 +80,6 @@ namespace WardlineAI.Api.Migrations
                 table: "journal_entries",
                 columns: new[] { "user_id", "entry_date" });
 
-            // What makes a retried write safe: one row per (user, client id),
-            // filtered so entries created without one are unaffected.
             migrationBuilder.CreateIndex(
                 name: "ix_journal_entries_user_id_client_entry_id",
                 table: "journal_entries",
@@ -118,8 +90,6 @@ namespace WardlineAI.Api.Migrations
 
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            // Same reasoning in reverse: a diary entry cannot be turned back
-            // into a note, so the rows go rather than being invented.
             migrationBuilder.Sql("DELETE FROM journal_entries;");
 
             migrationBuilder.DropIndex(

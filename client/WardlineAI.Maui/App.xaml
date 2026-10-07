@@ -6,34 +6,40 @@
              x:Class="WardlineAI.Maui.App">
     <Application.Resources>
         <ResourceDictionary>
-            <Color x:Key="Primary">#512BD4</Color>
+            <!-- Design tokens: docs/design-brief.md. Old keys (Primary, White, Sos,
+                 SafeModeBanner) keep their names; Primary changed value. -->
+            <Color x:Key="Primary">#2F6F6B</Color>
+            <Color x:Key="PrimaryDark">#1F4F4C</Color>
+            <Color x:Key="PrimarySoft">#E3EFEC</Color>
+            <Color x:Key="Accent">#E0A458</Color>
+            <Color x:Key="Background">#F7F5F0</Color>
+            <Color x:Key="Surface">#FFFFFF</Color>
+            <Color x:Key="Text">#1F2933</Color>
+            <Color x:Key="TextMuted">#5B6770</Color>
+            <Color x:Key="Border">#E3DFD6</Color>
+            <Color x:Key="InputBorder">#7A8791</Color>
+            <Color x:Key="Danger">#C0392B</Color>
+            <Color x:Key="Success">#3A7D44</Color>
             <Color x:Key="White">White</Color>
             <Color x:Key="Sos">#C62828</Color>
             <Color x:Key="SafeModeBanner">#2E7D32</Color>
 
-            <!-- The SOS entry point.
+            <x:Double x:Key="FontTitle">24</x:Double>
+            <x:Double x:Key="FontHeading">18</x:Double>
+            <x:Double x:Key="FontBody">16</x:Double>
+            <x:Double x:Key="FontCaption">13</x:Double>
+            <x:Double x:Key="Space4">4</x:Double>
+            <x:Double x:Key="Space8">8</x:Double>
+            <x:Double x:Key="Space12">12</x:Double>
+            <x:Double x:Key="Space16">16</x:Double>
+            <x:Double x:Key="Space24">24</x:Double>
+            <x:Double x:Key="Space32">32</x:Double>
+            <x:Double x:Key="MinTouch">48</x:Double>
 
-                 It lives in a ControlTemplate applied to every ContentPage by
-                 the implicit style below, rather than in each page or in a
-                 toolbar, and that is the only way the "reachable from EVERY
-                 screen, any mode, any depth" requirement actually holds: no
-                 page opts in, so no page — including ones added years from now
-                 — can forget. A ToolbarItem would have needed repeating per
-                 page and would vanish wherever the navigation bar is hidden.
-
-                 It navigates by pushing "sos" onto the current stack, so it
-                 never unwinds where the user was. -->
             <ControlTemplate x:Key="SosOverlayTemplate">
                 <Grid>
                     <ContentPresenter />
 
-                    <!-- Safe Mode's status indicator (TASK-023): "clearly
-                         visible whenever on" from any screen, the same
-                         reasoning that puts the SOS button here rather than
-                         on each page. Bound to the one shared instance in
-                         SafeModeIndicator rather than to this page's own
-                         BindingContext, which the ControlTemplate does not
-                         otherwise touch. -->
                     <Border BackgroundColor="{StaticResource SafeModeBanner}"
                             IsVisible="{Binding Source={x:Static safety:SafeModeIndicator.Instance}, Path=IsActive}"
                             HorizontalOptions="Fill"
@@ -52,24 +58,160 @@
                             SemanticProperties.Description="Спешна помощ"
                             BackgroundColor="{StaticResource Sos}"
                             TextColor="{StaticResource White}"
-                            FontSize="18"
+                            BorderColor="{StaticResource White}"
+                            BorderWidth="2"
+                            FontSize="16"
                             FontAttributes="Bold"
-                            WidthRequest="72"
-                            HeightRequest="72"
-                            CornerRadius="36"
+                            Padding="0"
+                            WidthRequest="56"
+                            HeightRequest="56"
+                            CornerRadius="28"
                             HorizontalOptions="End"
                             VerticalOptions="End"
-                            Margin="0,0,20,24" />
+                            Margin="0,0,16,24" />
                 </Grid>
             </ControlTemplate>
 
-            <!-- Implicit and ApplyToDerivedTypes: this reaches every page in
-                 the app without being named anywhere, which is the only way the
-                 "every screen" requirement can hold for screens not yet
-                 written. The single opt-out is SosPage, which clears its own
-                 ControlTemplate — a local value, which outranks a style setter. -->
             <Style TargetType="ContentPage" ApplyToDerivedTypes="True">
                 <Setter Property="ControlTemplate" Value="{StaticResource SosOverlayTemplate}" />
+                <Setter Property="BackgroundColor" Value="{StaticResource Background}" />
+            </Style>
+
+            <!-- Text -->
+            <Style x:Key="BodyLabel" TargetType="Label">
+                <Setter Property="TextColor" Value="{StaticResource Text}" />
+                <Setter Property="FontSize" Value="{StaticResource FontBody}" />
+            </Style>
+            <Style TargetType="Label" BasedOn="{StaticResource BodyLabel}" />
+            <Style x:Key="TitleLabel" TargetType="Label" BasedOn="{StaticResource BodyLabel}">
+                <Setter Property="FontSize" Value="{StaticResource FontTitle}" />
+                <Setter Property="FontAttributes" Value="Bold" />
+            </Style>
+            <Style x:Key="HeadingLabel" TargetType="Label" BasedOn="{StaticResource BodyLabel}">
+                <Setter Property="FontSize" Value="{StaticResource FontHeading}" />
+                <Setter Property="FontAttributes" Value="Bold" />
+            </Style>
+            <Style x:Key="CaptionLabel" TargetType="Label" BasedOn="{StaticResource BodyLabel}">
+                <Setter Property="FontSize" Value="{StaticResource FontCaption}" />
+                <Setter Property="TextColor" Value="{StaticResource TextMuted}" />
+            </Style>
+
+            <!-- Buttons. The implicit Button style is PrimaryButton. -->
+            <Style x:Key="PrimaryButton" TargetType="Button">
+                <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                <Setter Property="TextColor" Value="{StaticResource White}" />
+                <Setter Property="FontSize" Value="{StaticResource FontBody}" />
+                <Setter Property="FontAttributes" Value="Bold" />
+                <Setter Property="CornerRadius" Value="24" />
+                <Setter Property="MinimumHeightRequest" Value="{StaticResource MinTouch}" />
+            </Style>
+            <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}" />
+            <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                <Setter Property="BackgroundColor" Value="{StaticResource Surface}" />
+                <Setter Property="TextColor" Value="{StaticResource Primary}" />
+                <Setter Property="BorderColor" Value="{StaticResource Primary}" />
+                <Setter Property="BorderWidth" Value="1.5" />
+            </Style>
+            <Style x:Key="TextButton" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                <Setter Property="BackgroundColor" Value="Transparent" />
+                <Setter Property="TextColor" Value="{StaticResource Primary}" />
+            </Style>
+            <!-- Same look as the floating button in SosOverlayTemplate; the
+                 template itself is left untouched. -->
+            <Style x:Key="SosButton" TargetType="Button">
+                <Setter Property="BackgroundColor" Value="{StaticResource Sos}" />
+                <Setter Property="TextColor" Value="{StaticResource White}" />
+                <Setter Property="BorderColor" Value="{StaticResource White}" />
+                <Setter Property="BorderWidth" Value="2" />
+                <Setter Property="FontSize" Value="16" />
+                <Setter Property="FontAttributes" Value="Bold" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="WidthRequest" Value="56" />
+                <Setter Property="HeightRequest" Value="56" />
+                <Setter Property="CornerRadius" Value="28" />
+            </Style>
+
+            <!-- Surfaces -->
+            <Style x:Key="Card" TargetType="Border">
+                <Setter Property="BackgroundColor" Value="{StaticResource Surface}" />
+                <Setter Property="Stroke" Value="{StaticResource Border}" />
+                <Setter Property="StrokeThickness" Value="1" />
+                <Setter Property="Padding" Value="16" />
+                <Setter Property="StrokeShape">
+                    <Setter.Value>
+                        <RoundRectangle CornerRadius="12" />
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="ListItem" TargetType="Border" BasedOn="{StaticResource Card}">
+                <Setter Property="Padding" Value="16,12" />
+                <Setter Property="MinimumHeightRequest" Value="{StaticResource MinTouch}" />
+            </Style>
+            <Style x:Key="Chip" TargetType="Border">
+                <Setter Property="BackgroundColor" Value="{StaticResource PrimarySoft}" />
+                <Setter Property="StrokeThickness" Value="0" />
+                <Setter Property="Padding" Value="12,6" />
+                <Setter Property="HorizontalOptions" Value="Start" />
+                <Setter Property="StrokeShape">
+                    <Setter.Value>
+                        <RoundRectangle CornerRadius="16" />
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!-- Optional frame for an Entry/Editor: gives the field a 3:1 boundary. -->
+            <Style x:Key="InputFrame" TargetType="Border">
+                <Setter Property="BackgroundColor" Value="{StaticResource Surface}" />
+                <Setter Property="Stroke" Value="{StaticResource InputBorder}" />
+                <Setter Property="StrokeThickness" Value="1" />
+                <Setter Property="Padding" Value="12,0" />
+                <Setter Property="StrokeShape">
+                    <Setter.Value>
+                        <RoundRectangle CornerRadius="12" />
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Inputs and indicators -->
+            <Style x:Key="InputEntry" TargetType="Entry">
+                <Setter Property="TextColor" Value="{StaticResource Text}" />
+                <Setter Property="PlaceholderColor" Value="{StaticResource TextMuted}" />
+                <Setter Property="FontSize" Value="{StaticResource FontBody}" />
+                <Setter Property="MinimumHeightRequest" Value="{StaticResource MinTouch}" />
+            </Style>
+            <Style TargetType="Entry" BasedOn="{StaticResource InputEntry}" />
+            <Style x:Key="InputEditor" TargetType="Editor">
+                <Setter Property="TextColor" Value="{StaticResource Text}" />
+                <Setter Property="PlaceholderColor" Value="{StaticResource TextMuted}" />
+                <Setter Property="FontSize" Value="{StaticResource FontBody}" />
+                <Setter Property="MinimumHeightRequest" Value="{StaticResource MinTouch}" />
+            </Style>
+            <Style TargetType="Editor" BasedOn="{StaticResource InputEditor}" />
+            <Style x:Key="AppProgressBar" TargetType="ProgressBar">
+                <Setter Property="ProgressColor" Value="{StaticResource Primary}" />
+            </Style>
+            <Style TargetType="ProgressBar" BasedOn="{StaticResource AppProgressBar}" />
+            <Style TargetType="ActivityIndicator">
+                <Setter Property="Color" Value="{StaticResource Primary}" />
+            </Style>
+            <Style TargetType="Switch">
+                <Setter Property="OnColor" Value="{StaticResource Primary}" />
+            </Style>
+            <Style TargetType="CheckBox">
+                <Setter Property="Color" Value="{StaticResource Primary}" />
+            </Style>
+
+            <!-- Shell: navigation bar and tab bar -->
+            <Style TargetType="Shell" ApplyToDerivedTypes="True">
+                <Setter Property="Shell.BackgroundColor" Value="{StaticResource Surface}" />
+                <Setter Property="Shell.ForegroundColor" Value="{StaticResource Primary}" />
+                <Setter Property="Shell.TitleColor" Value="{StaticResource Text}" />
+                <Setter Property="Shell.DisabledColor" Value="{StaticResource TextMuted}" />
+                <Setter Property="Shell.UnselectedColor" Value="{StaticResource TextMuted}" />
+                <Setter Property="Shell.NavBarHasShadow" Value="False" />
+                <Setter Property="Shell.TabBarBackgroundColor" Value="{StaticResource Surface}" />
+                <Setter Property="Shell.TabBarForegroundColor" Value="{StaticResource Primary}" />
+                <Setter Property="Shell.TabBarTitleColor" Value="{StaticResource Primary}" />
+                <Setter Property="Shell.TabBarUnselectedColor" Value="{StaticResource TextMuted}" />
             </Style>
 
         </ResourceDictionary>

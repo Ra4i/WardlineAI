@@ -6,10 +6,6 @@ using WardlineAI.Api.Data;
 
 namespace WardlineAI.Api.Controllers.Safety;
 
-// Crisis centre contacts and national helplines — seeded once in TASK-002 and
-// read here, never written. This is the whole of what the SOS screen depends
-// on the network for; everything else it needs (the bundled fallback copy) is
-// already on the device — see the MAUI client's CrisisResourcesService.
 [ApiController]
 [Route("crisis-resources")]
 [Authorize(AuthorizationPolicies.AnonymousSession)]

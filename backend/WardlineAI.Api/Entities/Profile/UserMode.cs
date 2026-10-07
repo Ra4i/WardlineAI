@@ -1,8 +1,5 @@
 namespace WardlineAI.Api.Entities.Profile;
 
-// Which of the three journeys a user is on. Drives the dashboard they land on
-// and the persona the AI service answers with, so downstream code branches on
-// this — it must stay a closed set, never free text.
 public enum UserMode
 {
     Problem,
@@ -10,8 +7,6 @@ public enum UserMode
     Friend,
 }
 
-// The wire and storage spelling of UserMode. Kept in one place so the API
-// contract, the column values and the CHECK constraint cannot drift apart.
 public static class UserModes
 {
     public const string Problem = "problem";
@@ -28,9 +23,6 @@ public static class UserModes
         _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unknown user mode."),
     };
 
-    // Case-sensitive on purpose: the API accepts exactly the three documented
-    // values, so a client sending "Problem" is corrected now rather than
-    // discovering the inconsistency later.
     public static bool TryParse(string? value, out UserMode mode)
     {
         switch (value)

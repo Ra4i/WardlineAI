@@ -6,22 +6,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace WardlineAI.Api.Tests;
 
-// TASK-033's third walk: the most safety-critical path in the app, run
-// against the real controllers, the real notification service and a real
-// Postgres — see SosEventsController's own header for why the request and
-// delivery are deliberately two separate things, which is exactly what these
-// two scenarios each prove one half of.
-//
-// Real Phase 1-9 code throughout: nothing here is faked except the outbound
-// SMS/email provider — the one genuinely external system this path touches —
-// via ScriptedSmsSender/ScriptedEmailSender, the same fakes
-// SosNotificationServiceTests uses. There is no AI service call anywhere in
-// this path, so AiServiceFixture is not needed here.
 [Collection(nameof(EndToEndCollection))]
 public class SosPathEndToEndTests(PostgresFixture postgres)
 {
-    // ---- A fresh account, nothing configured ---------------------------------
-
     [Fact]
     public async Task A_zero_setup_account_gets_crisis_resources_and_a_logged_trigger()
     {
@@ -29,8 +16,6 @@ public class SosPathEndToEndTests(PostgresFixture postgres)
         var client = await SignedInAsync(factory);
         var userId = await UserIdAsync(client);
 
-        // TASK-024's own guarantee: crisis resources are reachable before
-        // anything else is set up.
         var resourcesResponse = await client.GetAsync("/crisis-resources");
         Assert.Equal(HttpStatusCode.OK, resourcesResponse.StatusCode);
 
@@ -53,8 +38,6 @@ public class SosPathEndToEndTests(PostgresFixture postgres)
         Assert.Equal(SosNotificationStatuses.NotApplicable, stored.NotificationStatus);
     }
 
-    // ---- An account with a configured trusted contact ------------------------
-
     [Fact]
     public async Task A_configured_trusted_contact_is_actually_notified()
     {
@@ -73,14 +56,8 @@ public class SosPathEndToEndTests(PostgresFixture postgres)
         var sos = await sosResponse.Content.ReadFromJsonAsync<SosEventResponse>();
         Assert.NotNull(sos);
 
-        // The request already succeeded, and already says a contact exists to
-        // notify — before any actual delivery attempt has run.
         Assert.Equal(SosNotificationStatuses.Pending, sos.NotificationStatus);
 
-        // The background worker's own job, driven directly here — the same
-        // reasoning SosNotificationServiceTests and ProgressRollupTests both
-        // use for their own background work: this is the real code path a
-        // timer would otherwise take, without a timer in the test to race.
         using (var scope = factory.Services.CreateScope())
         {
             await scope.ServiceProvider
@@ -94,13 +71,9 @@ public class SosPathEndToEndTests(PostgresFixture postgres)
         await using var context = postgres.CreateContext();
         var stored = await context.SosEvents.SingleAsync(row => row.Id == Guid.Parse(sos.Id));
 
-        // sos_events reflects the notification attempt: sent, and the
-        // attempt actually counted.
         Assert.Equal(SosNotificationStatuses.Sent, stored.NotificationStatus);
         Assert.True(stored.NotificationAttempts >= 1);
     }
-
-    // ---- Helpers ------------------------------------------------------------
 
     private static async Task<Guid> UserIdAsync(HttpClient client)
     {

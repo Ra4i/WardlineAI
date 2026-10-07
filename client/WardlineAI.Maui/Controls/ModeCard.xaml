@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="WardlineAI.Maui.Controls.ModeCard">
+
+    <ContentView.Resources>
+        <SolidColorBrush x:Key="PressedStroke" Color="{StaticResource Primary}" />
+        <SolidColorBrush x:Key="PressedFill" Color="{StaticResource PrimarySoft}" />
+    </ContentView.Resources>
+
+    <!-- The card is drawn by CardBorder; the transparent button above it is the
+         tap target and drives the pressed and disabled looks. -->
+    <Grid>
+        <Border x:Name="CardBorder"
+                Style="{StaticResource Card}"
+                MinimumHeightRequest="96"
+                Padding="16">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16" VerticalOptions="Center">
+                <Border x:Name="IconBadge"
+                        BackgroundColor="{StaticResource PrimarySoft}"
+                        StrokeThickness="0"
+                        Padding="0"
+                        WidthRequest="56"
+                        HeightRequest="56"
+                        VerticalOptions="Center">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="28" />
+                    </Border.StrokeShape>
+                    <Image x:Name="IconImage"
+                           WidthRequest="32"
+                           HeightRequest="32"
+                           HorizontalOptions="Center"
+                           VerticalOptions="Center" />
+                </Border>
+
+                <VerticalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
+                    <Label x:Name="TitleLabel" Style="{StaticResource HeadingLabel}" />
+                    <Label x:Name="DescriptionLabel" TextColor="{StaticResource TextMuted}" />
+                </VerticalStackLayout>
+
+                <Image Grid.Column="2"
+                       Source="chevron_right"
+                       WidthRequest="20"
+                       HeightRequest="20"
+                       VerticalOptions="Center" />
+            </Grid>
+        </Border>
+
+        <Button x:Name="TapTarget"
+                BackgroundColor="Transparent"
+                BorderWidth="0"
+                CornerRadius="12"
+                MinimumHeightRequest="0"
+                Clicked="OnTapped">
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroupList>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualState x:Name="Normal" />
+                        <VisualState x:Name="Pressed">
+                            <VisualState.Setters>
+                                <Setter TargetName="CardBorder" Property="Border.Background" Value="{StaticResource PressedFill}" />
+                                <Setter TargetName="CardBorder" Property="Border.Stroke" Value="{StaticResource PressedStroke}" />
+                                <Setter TargetName="IconBadge" Property="Border.BackgroundColor" Value="{StaticResource Surface}" />
+                            </VisualState.Setters>
+                        </VisualState>
+                        <VisualState x:Name="Disabled">
+                            <VisualState.Setters>
+                                <Setter TargetName="CardBorder" Property="Border.Opacity" Value="0.6" />
+                            </VisualState.Setters>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateGroupList>
+            </VisualStateManager.VisualStateGroups>
+        </Button>
+    </Grid>
+
+</ContentView>

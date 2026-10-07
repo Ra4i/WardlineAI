@@ -10,7 +10,6 @@ public class RiskAssessment
     public string RiskLevel { get; set; } = null!;
     public int? Score { get; set; }
 
-    // JSONB.
     public string? Answers { get; set; }
 
     public string? Notes { get; set; }

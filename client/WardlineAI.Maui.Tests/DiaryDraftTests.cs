@@ -1,20 +1,10 @@
 
 namespace WardlineAI.Maui.Tests;
 
-// The offline half of the diary: what survives the app being killed, and what
-// happens to an entry written with no signal.
-//
-// The rule every test here is really checking is the same one: a draft is
-// deleted only when the server has confirmed it stored the entry. Not on a
-// timeout, not on a refusal, not on a relaunch.
 public class DiaryDraftTests
 {
     private static DateTimeOffset Now => DateTimeOffset.UtcNow;
 
-    // ---- Surviving the app being killed -------------------------------------
-
-    // The spec's manual check, as a test: killing the app mid-entry recovers
-    // the draft. A relaunch is new services over the same disk.
     [Fact]
     public async Task An_unfinished_entry_survives_a_relaunch()
     {
@@ -28,7 +18,6 @@ public class DiaryDraftTests
         draft.Triggers.Add("стрес");
         await first.Drafts.SaveDraftAsync(draft, Now);
 
-        // Killed here. Nothing else ran.
         var second = harness.Launch();
         var recovered = await second.Drafts.CurrentDraftAsync();
 
@@ -36,8 +25,38 @@ public class DiaryDraftTests
         Assert.Equal(8, recovered.Craving);
         Assert.Equal(["стрес"], recovered.Triggers);
 
-        // Same draft, so finishing it stores one entry rather than a second.
         Assert.Equal(draft.ClientEntryId, recovered.ClientEntryId);
+    }
+
+    [Fact]
+    public async Task Rapid_unawaited_field_changes_all_persist()
+    {
+        var harness = ClientHarness.Create();
+        var services = harness.Launch();
+        await services.Router.ResolveStartRouteAsync();
+
+        var draft = await services.Drafts.CurrentDraftAsync();
+
+        draft.Mood = 2;
+        var moodSave = services.Drafts.SaveDraftAsync(draft, Now);
+
+        draft.Craving = 7;
+        var cravingSave = services.Drafts.SaveDraftAsync(draft, Now);
+
+        draft.UsedToday = true;
+        var usedTodaySave = services.Drafts.SaveDraftAsync(draft, Now);
+
+        draft.Triggers.Add("стрес");
+        var tagSave = services.Drafts.SaveDraftAsync(draft, Now);
+
+        await Task.WhenAll(moodSave, cravingSave, usedTodaySave, tagSave);
+
+        var recovered = await harness.Launch().Drafts.CurrentDraftAsync();
+
+        Assert.Equal(2, recovered.Mood);
+        Assert.Equal(7, recovered.Craving);
+        Assert.True(recovered.UsedToday);
+        Assert.Equal(["стрес"], recovered.Triggers);
     }
 
     [Fact]
@@ -53,13 +72,11 @@ public class DiaryDraftTests
 
         var result = await services.Drafts.SyncAsync();
 
-        // Kept — it is what the user is in the middle of — but not sent.
         Assert.Equal(0, result.Sent);
         Assert.Equal(0, harness.Api.DiaryCreateAttempts);
         Assert.Equal(3, (await services.Drafts.CurrentDraftAsync()).Mood);
     }
 
-    // Opening the diary and closing it again should leave nothing behind.
     [Fact]
     public async Task An_untouched_draft_is_not_stored()
     {
@@ -71,8 +88,6 @@ public class DiaryDraftTests
         Assert.Empty(await services.Drafts.PendingAsync());
         Assert.True((await services.Drafts.CurrentDraftAsync()).IsEmpty);
     }
-
-    // ---- Writing with no signal ---------------------------------------------
 
     [Fact]
     public async Task An_entry_written_offline_is_kept_and_sent_on_reconnect()
@@ -86,7 +101,6 @@ public class DiaryDraftTests
         var draft = Complete(await services.Drafts.CurrentDraftAsync());
         var offline = await services.Drafts.SubmitAsync(draft, Now);
 
-        // Not sent, and not lost: queued, and the user is told so.
         Assert.Equal(0, offline.Sent);
         Assert.Equal(1, offline.Waiting);
         Assert.True(offline.HasOutstanding);
@@ -101,8 +115,6 @@ public class DiaryDraftTests
         Assert.Empty(await services.Drafts.PendingAsync());
     }
 
-    // The queue has to outlive the process, or "write it now, send it later"
-    // only works if the user keeps the app open.
     [Fact]
     public async Task A_queued_entry_survives_a_relaunch_and_sends_afterwards()
     {
@@ -122,8 +134,6 @@ public class DiaryDraftTests
         Assert.Empty(await second.Drafts.PendingAsync());
     }
 
-    // The whole reason the draft carries a client id. A send whose response
-    // went missing is retried, and the retry must not store the evening twice.
     [Fact]
     public async Task A_retry_after_a_lost_response_does_not_store_a_second_entry()
     {
@@ -133,10 +143,8 @@ public class DiaryDraftTests
 
         var draft = Complete(await services.Drafts.CurrentDraftAsync());
 
-        // The entry lands, but the app never learns that it did.
         await services.Diary.CreateAsync(draft.ToRequest()!);
 
-        // The draft is still queued, so the next pass sends it again.
         await services.Drafts.SubmitAsync(draft, Now);
 
         Assert.Equal(2, harness.Api.DiaryCreateAttempts);
@@ -144,10 +152,6 @@ public class DiaryDraftTests
         Assert.Empty(await services.Drafts.PendingAsync());
     }
 
-    // ---- Refusals ------------------------------------------------------------
-
-    // A 400 is the server saying the entry is wrong. Retrying sends the same
-    // body to the same rejection, so it waits for a person — but it is kept.
     [Fact]
     public async Task A_refused_entry_is_kept_for_the_user_rather_than_dropped()
     {
@@ -167,7 +171,6 @@ public class DiaryDraftTests
 
         Assert.NotNull(pending.LastError);
 
-        // And it is still there after a relaunch, with the reason intact.
         Assert.Single(await harness.Launch().Drafts.PendingAsync());
     }
 
@@ -181,12 +184,10 @@ public class DiaryDraftTests
         harness.Api.RefuseNextDiaryEntry = true;
         await services.Drafts.SubmitAsync(Complete(await services.Drafts.CurrentDraftAsync()), Now);
 
-        // The fake refuses once, so the next pass is the corrected resend.
         Assert.Equal(1, (await services.Drafts.SyncAsync()).Sent);
         Assert.Empty(await services.Drafts.PendingAsync());
     }
 
-    // A disk that cannot be written to must not take the entry with it.
     [Fact]
     public async Task A_store_that_cannot_be_written_does_not_lose_the_entry_in_hand()
     {
@@ -198,18 +199,12 @@ public class DiaryDraftTests
 
         var draft = Complete(await services.Drafts.CurrentDraftAsync());
 
-        // Nothing reached the disk, but the draft is still in hand and still
-        // sends — the in-memory copy is what the screen is holding.
         await services.Drafts.SaveDraftAsync(draft, Now);
         await services.Diary.CreateAsync(draft.ToRequest()!);
 
         Assert.Single((await services.Diary.ListAsync()).Entries);
     }
 
-    // ---- Order ---------------------------------------------------------------
-
-    // A queue that built up offline reaches the server in the order it was
-    // written: the diary is a sequence of days.
     [Fact]
     public async Task A_queue_is_sent_oldest_first()
     {
@@ -229,13 +224,10 @@ public class DiaryDraftTests
 
         Assert.Equal(2, (await services.Drafts.SyncAsync()).Sent);
 
-        // The fake lists newest first, so the later entry leads.
         var entries = (await services.Diary.ListAsync()).Entries;
 
         Assert.Equal([5, 1], entries.Select(entry => entry.Mood));
     }
-
-    // ---- The draft itself ----------------------------------------------------
 
     [Fact]
     public void A_draft_is_not_complete_until_every_required_answer_is_given()
@@ -249,7 +241,6 @@ public class DiaryDraftTests
         draft.Craving = 5;
         Assert.False(draft.IsComplete);
 
-        // The question the diary exists to ask is the last one holding it back.
         draft.UsedToday = false;
         Assert.True(draft.IsComplete);
     }
@@ -275,14 +266,12 @@ public class DiaryDraftTests
         Assert.True(DiaryDraft.TryAddTag(tags, "  стрес "));
         Assert.Equal(["стрес"], tags);
 
-        // The same word, however it was typed.
         Assert.False(DiaryDraft.TryAddTag(tags, "стрес"));
         Assert.False(DiaryDraft.TryAddTag(tags, "Стрес"));
 
         Assert.False(DiaryDraft.TryAddTag(tags, "   "));
         Assert.False(DiaryDraft.TryAddTag(tags, null));
 
-        // Longer than the API accepts, refused here rather than shortened.
         Assert.False(DiaryDraft.TryAddTag(tags, new string('я', DiaryScales.MaxTagLength + 1)));
 
         while (tags.Count < DiaryScales.MaxTags)
@@ -303,8 +292,6 @@ public class DiaryDraftTests
         Assert.Null(draft.ToRequest()!.Note);
     }
 
-    // The client's scales have to match the server's, or the form offers values
-    // the API will refuse.
     [Fact]
     public void The_scales_match_the_ones_the_api_validates_against()
     {
@@ -323,11 +310,11 @@ public class DiaryDraftTests
             DiaryLabels.Yes, DiaryLabels.No, DiaryLabels.Triggers, DiaryLabels.WhatHelped,
             DiaryLabels.Note, DiaryLabels.Save, DiaryLabels.Saved, DiaryLabels.QueuedOffline,
             DiaryLabels.NeedsAttention, DiaryLabels.History, DiaryLabels.NoEntriesYet,
+            DiaryLabels.ScaleOption, DiaryLabels.Selected,
         ];
 
         Assert.All(labels, label => Assert.Contains(label, c => c is >= 'Ѐ' and <= 'ӿ'));
 
-        // And no internal task ids leak onto the screen, as on the dashboard.
         Assert.All(labels, label => Assert.DoesNotContain("TASK-", label, StringComparison.Ordinal));
     }
 

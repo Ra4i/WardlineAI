@@ -1,7 +1,5 @@
 namespace WardlineAI.Maui.Services.RiskPrediction;
 
-// Mirrors the API's risk-predictions contracts.
-
 public sealed class RiskPredictions : IEquatable<RiskPredictions>
 {
     public string Status { get; init; }
@@ -71,10 +69,6 @@ public sealed class RiskPredictionItem : IEquatable<RiskPredictionItem>
     public static bool operator !=(RiskPredictionItem? left, RiskPredictionItem? right) => !(left == right);
 }
 
-// Whether there was enough diary to forecast from at all — the same
-// distinction DiaryInsightStatuses draws, and for the same reason: "we looked
-// and found no pattern" and "there is not enough diary yet" are opposite
-// messages to someone three days in.
 public static class RiskPredictionStatuses
 {
     public const string Ok = "ok";

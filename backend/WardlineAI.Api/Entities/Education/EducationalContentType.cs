@@ -1,8 +1,5 @@
 namespace WardlineAI.Api.Entities.Education;
 
-// Every shape the content library can hold — TASK-029. A closed set: the
-// client needs a viewer for each one, so a row of a kind nothing recognises
-// would be unrenderable rather than merely unusual.
 public enum EducationalContentType
 {
     Video,
@@ -12,9 +9,6 @@ public enum EducationalContentType
     Testimonial,
 }
 
-// The wire and storage spelling of EducationalContentType — the same
-// arrangement RiskDimensions uses for RiskDimension, so the column value,
-// the CHECK constraint and the API contract cannot drift apart.
 public static class EducationalContentTypes
 {
     public const string Video = "video";

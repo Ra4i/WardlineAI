@@ -5,15 +5,6 @@ using WardlineAI.Api.Data;
 
 namespace WardlineAI.Api.Services.Progress;
 
-// Turns one day's diary and task completions into one progress_snapshots row
-// per user who had either.
-//
-// A user is rolled up for a day only if that day gave the app something to say
-// about them — a diary entry, or a task due. A day with neither produces no
-// row and no gap worth showing: there is nothing to leave a gap in, since the
-// app never expected anything of that user on that day. A user WHO IS rolled
-// up gets every column the day could have filled in, and null for the ones it
-// could not — see ProgressSnapshot for why that split matters to the chart.
 public sealed class ProgressRollupService(
     WardlineDbContext database,
     IOptions<ProgressOptions> options,
@@ -22,25 +13,14 @@ public sealed class ProgressRollupService(
 {
     private readonly ProgressOptions _options = options.Value;
 
-    // Rolls up yesterday, UTC — the day that just finished, so a sweep run
-    // early tonight is not still watching a day with hours left to write in.
     public Task<int> RunOnceAsync(CancellationToken cancellationToken = default)
     {
-        var yesterday = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime).AddDays(-1);
+        // Rolls up the previous day: today is still being written to.
+        var yesterday =DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime).AddDays(-1);
 
         return RollUpDayAsync(yesterday, cancellationToken);
     }
 
-    // One day, for every user it applies to. Public and day-parameterised
-    // rather than only reachable through RunOnceAsync, so a test can roll up a
-    // specific day without moving the clock — the same seam TaskAdaptationJob
-    // and DiaryInsightsJob leave through RunOnceAsync, one level more direct
-    // because a rollup is about a day rather than about "now".
-    //
-    // Idempotent: run twice for the same day and the second run updates the
-    // rows the first wrote rather than adding to them — see the unique index
-    // on (user_id, snapshot_date) in WardlineDbContext, which is what makes
-    // that true even if this were ever called concurrently for the same day.
     public async Task<int> RollUpDayAsync(DateOnly day, CancellationToken cancellationToken = default)
     {
         var userIds = await UsersWithSignalAsync(day, cancellationToken);
@@ -69,7 +49,7 @@ public sealed class ProgressRollupService(
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                // One person's row is not the rest of the night's.
+                // One user's bad data must not stop everyone else's rollup.
                 logger.LogError(
                     exception,
                     "Could not roll up progress for user {UserId} on {Day}. Continuing with the rest.",
@@ -80,9 +60,6 @@ public sealed class ProgressRollupService(
         return rolled;
     }
 
-    // Every user with a diary entry that day, or a task due that day, across
-    // every plan they have ever had — a superseded plan's tasks were still
-    // real homework on the day they were due.
     private async Task<List<Guid>> UsersWithSignalAsync(DateOnly day, CancellationToken cancellationToken)
     {
         var diaryUsers = database.JournalEntries
@@ -109,6 +86,8 @@ public sealed class ProgressRollupService(
             .Select(task => task.IsCompleted)
             .ToListAsync(cancellationToken);
 
+        // Upsert, so re-running a day is idempotent. Null fields mean "no data
+        // that day", which is different from a zero.
         var snapshot = await database.ProgressSnapshots
             .FirstOrDefaultAsync(row => row.UserId == userId && row.SnapshotDate == day, cancellationToken);
 
@@ -119,9 +98,6 @@ public sealed class ProgressRollupService(
             database.ProgressSnapshots.Add(snapshot);
         }
 
-        // Rounded to the nearest whole number on each scale rather than kept as
-        // a fraction: DiaryScales is an integer scale, and the chart reads a
-        // day's mood the same way an entry's mood is read.
         snapshot.Mood = entries.Count > 0
             ? (int)Math.Round(entries.Average(entry => entry.Mood), MidpointRounding.AwayFromZero)
             : null;
@@ -137,10 +113,6 @@ public sealed class ProgressRollupService(
         snapshot.TasksTotal = tasksDue.Count > 0 ? tasksDue.Count : null;
         snapshot.TasksCompleted = tasksDue.Count > 0 ? tasksDue.Count(isCompleted => isCompleted) : null;
 
-        // SleepHours and ActivityMinutes are deliberately untouched here: the
-        // rollup owns the diary and task columns, not these, so a value a
-        // future manual-entry feature stored is never overwritten by a sweep
-        // that has no signal of its own to offer for them.
         snapshot.UpdatedAt = now;
 
         await database.SaveChangesAsync(cancellationToken);

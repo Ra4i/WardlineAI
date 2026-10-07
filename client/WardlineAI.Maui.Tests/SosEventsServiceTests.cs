@@ -1,8 +1,5 @@
 namespace WardlineAI.Maui.Tests;
 
-// TASK-024's other rule: logging the trigger is fully decoupled, so
-// SosEventsService must never throw — a failure comes back as null, not an
-// exception a caller would have to guard against.
 public class SosEventsServiceTests
 {
     [Fact]

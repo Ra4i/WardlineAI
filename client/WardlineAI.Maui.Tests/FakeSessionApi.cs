@@ -4,61 +4,29 @@ using System.Text.Json;
 
 namespace WardlineAI.Maui.Tests;
 
-// A stand-in for the API's /session and /profile endpoints, plus one protected
-// route, so the client can be exercised end to end without a server. Mode is
-// held per user, which is what makes a simulated restart meaningful.
 public sealed class FakeSessionApi : HttpMessageHandler
 {
-    // Matches what the client actually sends: PostAsJsonAsync serializes with
-    // web defaults (camelCase) whether or not the DTO carries a
-    // [JsonPropertyName] attribute, so this fake must read it back the same
-    // way rather than with JsonSerializer's plain, case-sensitive default.
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
 
     private readonly HashSet<string> _validTokens = [];
     private readonly Dictionary<string, string?> _modes = [];
     private readonly Dictionary<string, UserPreferences> _preferences = [];
 
-    // Diary entries in the order they were created, with the user they belong
-    // to, so the fake can answer both create and list.
     private readonly List<(string UserId, string ClientEntryId, DiaryEntry Entry)> _diary = [];
 
-    // How many creates actually reached the fake, including refused ones — a
-    // test asserting that a retry stored nothing new needs to know the request
-    // was made rather than skipped.
     public int DiaryCreateAttempts { get; private set; }
 
-    // Simulates no signal. Every diary create throws until it is cleared, which
-    // is the state the draft queue exists for.
     public bool DiaryOffline { get; set; }
 
-    // What GET /diary-insights answers with. Defaults to a fresh account's
-    // honest answer: not enough diary yet, and nothing claimed.
     public DiaryInsights Insights { get; set; } =
         new(DiaryInsightStatuses.NotEnoughData, [], 0, 0, null);
 
-    // Simulates the insights call failing — a 500, a proxy in the way. The diary
-    // screen must keep working around it, since someone whose insights will not
-    // load can still write today's entry.
     public bool FailNextInsights { get; set; }
 
     public int InsightsRequests { get; private set; }
 
-    // Simulates the server refusing the entry: the failure a retry cannot fix.
     public bool RefuseNextDiaryEntry { get; set; }
 
-    // Simulates the server answering every diary create with a non-2xx — a 401
-    // for a token it will not take, a 500 because something broke there.
-    //
-    // Persistent rather than one-shot, unlike RefuseNextDiaryEntry, because of
-    // SessionAuthenticationHandler: a single 401 is answered by throwing the
-    // token away and retrying once with a fresh session, so a one-shot 401
-    // self-heals and never reaches the caller. Only a server that keeps refusing
-    // gets that far, which is the state worth testing.
-    //
-    // The distinction that matters: the server WAS reached. None of these may be
-    // reported to the user as "saved on your phone until there is a connection",
-    // which is the bug this exists to pin down.
     public HttpStatusCode? DiaryEntryStatus { get; set; }
     private int _issued;
 
@@ -68,27 +36,16 @@ public sealed class FakeSessionApi : HttpMessageHandler
 
     public int ModeUpdates { get; private set; }
 
-    // The raw bodies of every PATCH /preferences, so a test can assert that
-    // only the changed key was sent.
     public List<string> ObservedPreferenceUpdates { get; } = [];
 
     public List<string?> ObservedAuthorizationHeaders { get; } = [];
 
-    // Simulates the API refusing the next preferences update — a 400 for a bad
-    // value, a 500, a proxy in the way.
     public bool FailNextPreferencesUpdate { get; set; }
 
-    // Simulates the API refusing the next mode update — a 500, a rejected
-    // value, a proxy in the way. The client must not navigate on a failure.
     public bool FailNextModeUpdate { get; set; }
 
-    // The bodies of every POST /risk-assessment/submit, so a test can assert
-    // what the questionnaire actually put on the wire.
     public List<string> ObservedSubmissions { get; } = [];
 
-    // The question bank, settable because the whole point of TASK-010 is that
-    // the questionnaire is data: a test rewrites this and the client must
-    // render the new set without a line of it changing.
     public List<Question> Questions { get; set; } =
     [
         new Question("q1", "substance_use_frequency", "Колко често?", "scale",
@@ -99,27 +56,16 @@ public sealed class FakeSessionApi : HttpMessageHandler
             [new QuestionOption(0, "Не"), new QuestionOption(1, "Да")]),
     ];
 
-    // Simulates the API refusing the next submission — a 400 for a gap in the
-    // answers, a 500, a proxy in the way.
     public bool FailNextSubmission { get; set; }
 
-    // Simulates the backend storing the answers but not being able to score
-    // them, because the AI service is down: a 201 with scored=false.
     public bool NextSubmissionComesBackUnscored { get; set; }
 
-    // Simulates a retry of scoring failing too, so the page must stay on its
-    // retry state rather than show a result.
     public bool FailNextScore { get; set; }
 
     public int ScoreRetries { get; private set; }
 
-    // The plans generated per user, so "current" answers with what was made
-    // rather than a fresh one each time.
     private readonly Dictionary<string, ActionPlan> _plans = [];
 
-    // Trusted contacts and Safe Mode state, per user — see TrustedContactsService
-    // and SafeModeService. Mirrors the backend's own validation loosely: enough
-    // to exercise the client, not a second copy of TrustedContactsEndpointTests.
     private readonly Dictionary<string, List<FakeContact>> _contacts = [];
     private readonly Dictionary<string, FakeSafeMode> _safeMode = [];
     private int _nextContactId;
@@ -134,44 +80,27 @@ public sealed class FakeSessionApi : HttpMessageHandler
         public List<string> ContactIds = [];
     }
 
-    // The bodies of every POST /safe-mode/location, so a test can assert the
-    // client actually stopped sending them once Safe Mode turned off.
     public List<string> ObservedLocationUpdates { get; } = [];
 
-    // Crisis resources, gamification and SOS-event state — TASK-024/025/026.
-    // Settable per test rather than tracked per user: these fakes exist to
-    // exercise the client's own logic (a fallback, a celebration), which the
-    // real endpoints' full behaviour is already covered by backend tests for.
     public List<CrisisResource> CrisisResources { get; set; } =
     [
         new CrisisResource("server-1", "Server Hotline", "From the network.", "000", null, "GLOBAL"),
     ];
 
-    // Simulates GET /crisis-resources failing outright — the network-failure
-    // scenario CrisisResourcesService's local fallback exists for.
     public bool FailCrisisResources { get; set; }
 
-    // Simulates POST /sos-events failing — a network error, a 500. The
-    // caller (SosEventsService) must swallow this rather than throw.
     public bool FailNextSosTrigger { get; set; }
 
     public int SosTriggers { get; private set; }
 
     public UserPoints Points { get; set; } = new(0, 1);
 
-    // What GET /gamification/badges returns, newest first — settable so a
-    // test can simulate a badge just having been earned.
     public List<BadgeAward> Badges { get; set; } = [];
 
     public int PlansGenerated { get; private set; }
 
-    // Simulates the API failing to generate a plan. The backend substitutes its
-    // own fallback tasks rather than returning an empty plan, so this stands in
-    // for the API itself being unreachable.
     public bool FailNextPlanGeneration { get; set; }
 
-    // Simulates the token being rejected — expired, or the API's signing key
-    // rotated. The client cannot tell the difference and should not care.
     public void RevokeAll() => _validTokens.Clear();
 
     protected override async Task<HttpResponseMessage> SendAsync(
@@ -312,7 +241,6 @@ public sealed class FakeSessionApi : HttpMessageHandler
             return GeneratePlan(userId, path.Split('/')[^1]);
         }
 
-        // Any other route stands in for a protected feature endpoint.
         return new HttpResponseMessage(HttpStatusCode.OK);
     }
 
@@ -330,7 +258,6 @@ public sealed class FakeSessionApi : HttpMessageHandler
         var body = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken);
         var mode = body.TryGetProperty("mode", out var value) ? value.GetString() : null;
 
-        // Mirrors the API: an unrecognised value is a 400 and changes nothing.
         if (!AppModes.TryParse(mode, out var parsed))
         {
             return new HttpResponseMessage(HttpStatusCode.BadRequest);
@@ -341,8 +268,6 @@ public sealed class FakeSessionApi : HttpMessageHandler
         return Json(HttpStatusCode.OK, new ProfileResponse(userId, _modes[userId]));
     }
 
-    // Mirrors the API: an absent key means "leave alone", an unknown key is a
-    // 400, and the complete set always comes back.
     private async Task<HttpResponseMessage> UpdatePreferencesAsync(
         string userId, HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -377,8 +302,6 @@ public sealed class FakeSessionApi : HttpMessageHandler
         return Json(HttpStatusCode.OK, _preferences[userId]);
     }
 
-    // Mirrors the API: every active question answered exactly once with an
-    // offered value, or a 400 and nothing stored.
     private async Task<HttpResponseMessage> SubmitAssessmentAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -422,8 +345,6 @@ public sealed class FakeSessionApi : HttpMessageHandler
             new SubmittedAssessmentResponse(Guid.NewGuid().ToString(), true, 42, RiskLevels.Moderate));
     }
 
-    // Mirrors POST /risk-assessment/{id}/score: scores an assessment whose
-    // answers are already stored, without creating another one.
     private HttpResponseMessage ScoreAssessment(string path)
     {
         ScoreRetries++;
@@ -441,8 +362,6 @@ public sealed class FakeSessionApi : HttpMessageHandler
             new SubmittedAssessmentResponse(id, true, 71, RiskLevels.High));
     }
 
-    // Mirrors POST /action-plans/generate/{id}: idempotent per assessment, and
-    // never an empty task list.
     private HttpResponseMessage GeneratePlan(string userId, string assessmentId)
     {
         if (FailNextPlanGeneration)
@@ -577,8 +496,6 @@ public sealed class FakeSessionApi : HttpMessageHandler
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         }
 
-        // Mirrors the backend cascade: removing a contact removes any Safe
-        // Mode designation naming it.
         _safeMode[userId].ContactIds.Remove(contactId);
 
         return new HttpResponseMessage(HttpStatusCode.NoContent);
@@ -665,8 +582,6 @@ public sealed class FakeSessionApi : HttpMessageHandler
         trustedContactIds = state.ContactIds,
     };
 
-    // Tokens are "userId#sequence" so a test can tell a reissued token from the
-    // one it replaced while still recovering the user behind it.
     private SessionResponse Issue(string userId)
     {
         var token = $"{userId}#{++_issued}";
@@ -677,8 +592,6 @@ public sealed class FakeSessionApi : HttpMessageHandler
 
     private static string UserIdOf(string token) => token.Split('#')[0];
 
-    // Mirrors the API: an entry already stored under this client id comes back
-    // as a 200 rather than being stored again.
     private async Task<HttpResponseMessage> CreateDiaryEntryAsync(
         string userId, HttpRequestMessage request, CancellationToken cancellationToken)
     {

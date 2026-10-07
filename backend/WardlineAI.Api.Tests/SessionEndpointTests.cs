@@ -6,9 +6,6 @@ using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace WardlineAI.Api.Tests;
 
-// Session issuance writes a users row, so these run against the shared
-// throwaway PostgreSQL container rather than the unreachable test connection
-// string.
 [Collection(nameof(PostgresCollection))]
 public class SessionEndpointTests(PostgresFixture fixture)
 {
@@ -43,11 +40,6 @@ public class SessionEndpointTests(PostgresFixture fixture)
         await using var context = fixture.CreateContext();
         var user = await context.Users.SingleAsync(u => u.Id == Guid.Parse(session.UserId));
 
-        // There is no Email, PasswordHash, DisplayName, PhoneNumber or
-        // DateOfBirth to assert is null — the entity has no such properties and
-        // the table has no such columns. SchemaTests holds that line; what is
-        // left to check here is that the row the endpoint writes carries
-        // nothing beyond an opaque id and the documented defaults.
         Assert.NotEqual(Guid.Empty, user.Id);
         Assert.Null(user.Mode);
         Assert.Equal(UserPreferences.Default, user.Preferences);

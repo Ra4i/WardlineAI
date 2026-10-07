@@ -49,8 +49,6 @@ public class SafeModeServiceTests
         Assert.False(status.IsActive);
     }
 
-    // The rule TASK-023 states as plainly as it can be: no location writes
-    // while Safe Mode is off.
     [Fact]
     public async Task A_location_post_while_inactive_is_refused()
     {

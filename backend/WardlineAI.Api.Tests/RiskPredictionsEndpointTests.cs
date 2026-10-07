@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Threading.Channels;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
@@ -11,31 +12,9 @@ using WardlineAI.Api.Services.RiskPrediction;
 
 namespace WardlineAI.Api.Tests;
 
-// TASK-021's backend half: the nightly sweep that gathers a person's diary,
-// chat and task history, calls POST /predict-risk, and stores the answer, and
-// GET /risk-predictions that surfaces it.
-//
-// What a given bundle of history yields is the AI service's decision, proved
-// against synthetic multi-week datasets in its own pytest suite
-// (test_risk_prediction.py). Nothing here re-tests that correlation math.
-// What is tested here is everything this backend owns: that a fresh account
-// is told there is not enough data rather than shown a guess, that a
-// forecast is stored and superseded rather than accumulated, that the three
-// signal sources are actually gathered and forwarded in the lean shape the
-// AI service expects, that forecasting never runs inline with a live chat
-// turn or a diary save, and that a failure over there leaves the last good
-// forecast on someone's screen.
-//
-// The nightly sweep is driven directly rather than by waiting for the
-// configured hour — the same arrangement DiaryInsightsEndpointTests and
-// ProgressRollupTests both use.
 [Collection(nameof(PostgresCollection))]
 public class RiskPredictionsEndpointTests(PostgresFixture fixture)
 {
-    // ---- A fresh account -----------------------------------------------------
-
-    // The task's verification case. Someone who has just installed the app
-    // has no diary to forecast from, and must be told exactly that.
     [Fact]
     public async Task A_fresh_account_is_told_there_is_not_enough_data()
     {
@@ -45,12 +24,13 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
         var predictions = await PredictionsAsync(client);
 
         Assert.Equal(RiskPredictionStatuses.NotEnoughData, predictions.Status);
-        Assert.Empty(predictions.Predictions);
-        Assert.Equal(0, predictions.EntryCount);
+        Assert.Null(predictions.Prediction);
+        Assert.Null(predictions.Confidence);
+        Assert.Null(predictions.Strategy);
+        Assert.Equal(0, predictions.DaysProvided);
         Assert.Null(predictions.GeneratedAt);
     }
 
-    // 200, never 404 — the same reasoning DiaryInsightsController documents.
     [Fact]
     public async Task Predictions_are_always_a_200_even_with_nothing_to_show()
     {
@@ -60,8 +40,6 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/risk-predictions")).StatusCode);
     }
 
-    // Reading predictions must not invent a row for someone with no diary, or
-    // every dormant account would carry one.
     [Fact]
     public async Task Reading_predictions_stores_nothing_for_an_empty_diary()
     {
@@ -76,15 +54,11 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
         Assert.False(await context.RiskPredictions.AnyAsync(row => row.UserId == userId));
     }
 
-    // ---- Storing a forecast ---------------------------------------------------
-
     [Fact]
     public async Task A_forecast_is_stored_and_comes_back_whole()
     {
         var ai = FakeAiService.Unreachable().ThenPredictingRisk(
-            FakeAiService.PredictingRisk(
-                21,
-                ("weekday_spike", "В петък желанието обикновено е по-силно.", "Планирай петъка предварително.")));
+            FakeAiService.PredictingRisk(21, "elevated_risk", 0.81, "Довърши поне една малка задача днес."));
 
         using var factory = CreateFactory(ai);
         var (client, _, userId) = await SignedInAsync(factory);
@@ -95,24 +69,20 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
         var predictions = await PredictionsAsync(client);
 
         Assert.Equal(RiskPredictionStatuses.Ok, predictions.Status);
-        Assert.Equal(21, predictions.EntryCount);
-        Assert.Equal(14, predictions.MinimumEntries);
+        Assert.Equal(21, predictions.DaysProvided);
+        Assert.Equal(14, predictions.MinimumDays);
         Assert.NotNull(predictions.GeneratedAt);
 
-        var prediction = Assert.Single(predictions.Predictions);
-
-        Assert.Equal("weekday_spike", prediction.Kind);
-        Assert.Equal("В петък желанието обикновено е по-силно.", prediction.Statement);
-        Assert.Equal("Планирай петъка предварително.", prediction.Strategy);
+        Assert.Equal("elevated_risk", predictions.Prediction);
+        Assert.Equal(0.81, predictions.Confidence);
+        Assert.Equal("Довърши поне една малка задача днес.", predictions.Strategy);
     }
 
-    // A forecast is a current reading, not a history: a second run replaces
-    // the first rather than sitting beside it.
     [Fact]
     public async Task A_second_forecast_supersedes_the_first_rather_than_accumulating()
     {
         var ai = FakeAiService.Unreachable().ThenPredictingRisk(
-            FakeAiService.PredictingRisk(14, ("trigger_correlation", "Стресът се повтаря.", "Опитай разходка.")));
+            FakeAiService.PredictingRisk(14, "stable", 0.9, "Продължавай със същото."));
 
         using var factory = CreateFactory(ai);
         var (client, _, userId) = await SignedInAsync(factory);
@@ -132,29 +102,6 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
         Assert.True(second.GeneratedAt >= first.GeneratedAt);
     }
 
-    // Enough diary to forecast from and nothing correlated is a different
-    // fact from too little diary to forecast from at all.
-    [Fact]
-    public async Task Finding_no_pattern_is_stored_as_ok_rather_than_as_missing_data()
-    {
-        var ai = FakeAiService.Unreachable().ThenPredictingRisk(FakeAiService.PredictingRiskWithNoPattern(21));
-
-        using var factory = CreateFactory(ai);
-        var (client, _, userId) = await SignedInAsync(factory);
-
-        await CreateEntryAsync(client);
-        await RefreshAsync(factory, userId);
-
-        var predictions = await PredictionsAsync(client);
-
-        Assert.Equal(RiskPredictionStatuses.Ok, predictions.Status);
-        Assert.Empty(predictions.Predictions);
-        Assert.Equal(21, predictions.EntryCount);
-    }
-
-    // A short diary comes back as not-enough-data from the AI service too,
-    // and the backend stores that rather than translating it into "no
-    // patterns" — never a low-confidence guess presented as fact.
     [Fact]
     public async Task A_short_diary_is_stored_as_not_enough_data()
     {
@@ -169,20 +116,17 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
         var predictions = await PredictionsAsync(client);
 
         Assert.Equal(RiskPredictionStatuses.NotEnoughData, predictions.Status);
-        Assert.Equal(5, predictions.EntryCount);
-        Assert.Equal(14, predictions.MinimumEntries);
-        Assert.Empty(predictions.Predictions);
+        Assert.Equal(5, predictions.DaysProvided);
+        Assert.Equal(14, predictions.MinimumDays);
+        Assert.Null(predictions.Prediction);
+        Assert.Null(predictions.Confidence);
+        Assert.Null(predictions.Strategy);
     }
 
-    // ---- What goes over the wire ----------------------------------------------
-
-    // Deliberately a leaner bundle than diary analysis gets: mood, whether the
-    // day was used, what helped, and the note are all irrelevant to a
-    // forecast and none of them are sent.
     [Fact]
     public async Task The_diary_bundle_sent_is_the_lean_shape_not_the_whole_row()
     {
-        var ai = FakeAiService.Unreachable().ThenPredictingRisk(FakeAiService.PredictingRiskWithNoPattern(1));
+        var ai = FakeAiService.Unreachable().ThenPredictingRisk(FakeAiService.PredictingRiskAsTooShort(1));
 
         using var factory = CreateFactory(ai);
         var (client, _, userId) = await SignedInAsync(factory);
@@ -201,21 +145,20 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
         var sent = JsonDocument.Parse(ai.PredictRiskRequests[^1]).RootElement;
         var entry = sent.GetProperty("diary")[0];
 
+        Assert.Equal(2, entry.GetProperty("mood").GetInt32());
         Assert.Equal(9, entry.GetProperty("craving").GetInt32());
-        Assert.Equal("стрес", entry.GetProperty("triggers")[0].GetString());
-        Assert.False(entry.TryGetProperty("mood", out _));
-        Assert.False(entry.TryGetProperty("usedToday", out _));
+        Assert.True(entry.GetProperty("usedToday").GetBoolean());
+        Assert.False(entry.TryGetProperty("triggers", out _));
         Assert.False(entry.TryGetProperty("note", out _));
         Assert.DoesNotContain("не казвам на никого", ai.PredictRiskRequests[^1]);
     }
 
-    // The cross-signal half of this feature: a chat turn's emotion tag is
-    // gathered alongside the diary and forwarded on the day it was sent.
     [Fact]
     public async Task Chat_emotion_tags_are_forwarded_to_the_ai_service()
     {
-        var ai = FakeAiService.ChattingTurn("Разбирам те.", "worry_check")
-            .ThenPredictingRisk(FakeAiService.PredictingRiskWithNoPattern(1));
+        var ai = FakeAiService.Scoring(45, RiskLevels.Moderate)
+            .ThenClassifyingEmotion(FakeAiService.ClassifyingEmotion("sad"))
+            .ThenPredictingRisk(FakeAiService.PredictingRiskAsTooShort(1));
 
         using var factory = CreateFactory(ai);
         var (client, token, userId) = await SignedInAsync(factory);
@@ -223,7 +166,7 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
         await using (var connection = BuildConnection(factory, token))
         {
             await connection.StartAsync();
-            await connection.InvokeAsync<ChatTurnResponse>("SendMessage", "Тежък ден.", null);
+            await ChatTurnFailedAsync(connection, "Тежък ден.");
         }
 
         await CreateEntryAsync(client);
@@ -232,14 +175,9 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
         var sent = JsonDocument.Parse(ai.PredictRiskRequests[^1]).RootElement;
         var chat = Assert.Single(sent.GetProperty("chat").EnumerateArray());
 
-        // "neutral" today, per chat_flow.py's EMOTION_PLACEHOLDER — the real
-        // taxonomy is TASK-019's, and this backend forwards whatever the
-        // stored row carries rather than assuming a vocabulary of its own.
-        Assert.Equal("neutral", chat.GetProperty("emotionTag").GetString());
+        Assert.Equal("sad", chat.GetProperty("emotionTag").GetString());
     }
 
-    // The other cross-signal half: a completed task is gathered alongside the
-    // diary and forwarded with the day it was due.
     [Fact]
     public async Task Completed_task_signals_are_forwarded_to_the_ai_service()
     {
@@ -248,7 +186,7 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
                 "Първата крачка",
                 ("Говори с един човек днес", 0),
                 ("Раздвижи се 20 минути", 1)))
-            .ThenPredictingRisk(FakeAiService.PredictingRiskWithNoPattern(1));
+            .ThenPredictingRisk(FakeAiService.PredictingRiskAsTooShort(1));
 
         using var factory = CreateFactory(ai);
         var (client, _, userId) = await SignedInAsync(factory);
@@ -268,19 +206,24 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
         Assert.Equal(Today().ToString("yyyy-MM-dd"), task.GetProperty("entryDate").GetString());
     }
 
-    // A task not yet due is not a miss, and must not be forwarded as one —
-    // the same rule TaskAdaptationService.HistoryForAsync applies.
     [Fact]
     public async Task An_unstarted_tasks_future_day_is_not_forwarded()
     {
-        var ai = FakeAiService.Scoring(45, RiskLevels.Moderate)
-            .ThenPlanning(FakeAiService.Planning("Първата крачка", ("Задача", 5)))
-            .ThenPredictingRisk(FakeAiService.PredictingRiskWithNoPattern(1));
+        var ai = FakeAiService.Unreachable().ThenPredictingRisk(FakeAiService.PredictingRiskAsTooShort(1));
 
         using var factory = CreateFactory(ai);
         var (client, _, userId) = await SignedInAsync(factory);
 
-        await PlanAsync(client);
+        var plan = await PlanAsync(client);
+
+        await using (var context = fixture.CreateContext())
+        {
+            await context.ActionPlanTasks
+                .Where(task => task.ActionPlanId == Guid.Parse(plan.PlanId))
+                .ExecuteUpdateAsync(setters => setters.SetProperty(
+                    task => task.DueDate, task => task.DueDate!.Value.AddDays(30)));
+        }
+
         await CreateEntryAsync(client);
 
         await RefreshAsync(factory, userId);
@@ -290,12 +233,10 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
         Assert.Equal(0, sent.GetProperty("tasks").GetArrayLength());
     }
 
-    // Only the caller's own history. Sending someone else's would be the
-    // worst possible bug in the most private thing this app stores.
     [Fact]
     public async Task Only_the_users_own_history_is_forecast_from()
     {
-        var ai = FakeAiService.Unreachable().ThenPredictingRisk(FakeAiService.PredictingRiskWithNoPattern(1));
+        var ai = FakeAiService.Unreachable().ThenPredictingRisk(FakeAiService.PredictingRiskAsTooShort(1));
 
         using var factory = CreateFactory(ai);
 
@@ -313,15 +254,11 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
         Assert.Equal(1, sent.GetProperty("diary")[0].GetProperty("craving").GetInt32());
     }
 
-    // ---- Never inline with a live chat turn or a diary save ------------------
-
-    // The hard requirement of this feature: sending a chat message must not
-    // wait on a forecast. With the AI service refusing every /predict-risk
-    // call, a chat turn still succeeds.
     [Fact]
     public async Task Sending_a_chat_message_succeeds_while_risk_prediction_is_failing()
     {
-        var ai = FakeAiService.ChattingTurn("Разбирам те.", "worry_check")
+        var ai = FakeAiService.Scoring(45, RiskLevels.Moderate)
+            .ThenClassifyingEmotion(FakeAiService.ClassifyingEmotion("neutral"))
             .ThenPredictingRisk(FakeAiService.Failing());
 
         using var factory = CreateFactory(ai);
@@ -330,14 +267,11 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
         await using var connection = BuildConnection(factory, token);
         await connection.StartAsync();
 
-        var turn = await connection.InvokeAsync<ChatTurnResponse>("SendMessage", "Здравей.", null);
+        var failed = await ChatTurnFailedAsync(connection, "Здравей.");
 
-        Assert.False(turn.IsError);
+        Assert.False(failed);
     }
 
-    // And a diary save is equally untouched: no request to /predict-risk is
-    // ever made from the save path itself, only from the sweep this suite
-    // drives directly everywhere else.
     [Fact]
     public async Task Saving_a_diary_entry_never_calls_predict_risk()
     {
@@ -350,16 +284,11 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
         Assert.Equal(0, ai.PredictRiskCalls);
     }
 
-    // ---- When the AI service is unavailable -----------------------------------
-
-    // The last good forecast stands. There is deliberately no local fallback:
-    // a prediction this backend invented would be a claim about someone's own
-    // days made by code that has never looked at them.
     [Fact]
     public async Task An_unreachable_ai_service_leaves_the_stored_forecast_alone()
     {
         var working = FakeAiService.Unreachable().ThenPredictingRisk(
-            FakeAiService.PredictingRisk(21, ("emotion_correlation", "«тревожност» се повтаря.", "Обади се на някого.")));
+            FakeAiService.PredictingRisk(21, "high_risk", 0.66, "Обади се на някого."));
 
         using var factory = CreateFactory(working);
         var (client, _, userId) = await SignedInAsync(factory);
@@ -376,11 +305,10 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
         var after = await PredictionsAsync(client);
 
         Assert.Equal(stored.GeneratedAt, after.GeneratedAt);
-        Assert.Equal("«тревожност» се повтаря.", Assert.Single(after.Predictions).Statement);
+        Assert.Equal("high_risk", after.Prediction);
+        Assert.Equal("Обади се на някого.", after.Strategy);
     }
 
-    // A status this backend has never heard of must not be written into a row
-    // and read back later by a screen with no idea what to render for it.
     [Fact]
     public async Task An_unknown_status_is_refused_rather_than_stored()
     {
@@ -398,35 +326,29 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
         Assert.False(await context.RiskPredictions.AnyAsync(row => row.UserId == userId));
     }
 
-    // A forecast with nothing to do about it is dropped rather than shown —
-    // the same rule DiaryInsightSet.From applies.
     [Fact]
-    public async Task A_prediction_with_no_strategy_is_dropped()
+    public async Task A_prediction_with_no_strategy_is_refused_rather_than_stored()
     {
-        var ai = FakeAiService.Unreachable().ThenPredictingRisk(
-            FakeAiService.PredictingRisk(
-                21,
-                ("trigger_correlation", "Стресът се повтаря.", "   "),
-                ("weekday_spike", "Петъкът е по-тежък.", "Планирай предварително.")));
+        var ai = FakeAiService.Unreachable()
+            .ThenPredictingRisk(FakeAiService.PredictingRiskWithoutAStrategy(21));
 
         using var factory = CreateFactory(ai);
         var (client, _, userId) = await SignedInAsync(factory);
 
         await CreateEntryAsync(client);
-        await RefreshAsync(factory, userId);
 
-        var prediction = Assert.Single((await PredictionsAsync(client)).Predictions);
+        Assert.False(await RefreshAsync(factory, userId));
 
-        Assert.Equal("weekday_spike", prediction.Kind);
+        await using var context = fixture.CreateContext();
+
+        Assert.False(await context.RiskPredictions.AnyAsync(row => row.UserId == userId));
     }
-
-    // ---- The nightly sweep -----------------------------------------------------
 
     [Fact]
     public async Task The_nightly_sweep_forecasts_for_someone_nobody_has_asked_about()
     {
         var ai = FakeAiService.Unreachable().ThenPredictingRisk(
-            FakeAiService.PredictingRisk(21, ("weekday_spike", "Петъкът е по-тежък.", "Планирай предварително.")));
+            FakeAiService.PredictingRisk(21, "elevated_risk", 0.7, "Планирай предварително."));
 
         using var factory = CreateFactory(ai);
         var (client, _, userId) = await SignedInAsync(factory);
@@ -446,11 +368,10 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
         Assert.Equal(RiskPredictionStatuses.Ok, row.Status);
     }
 
-    // A forecast taken minutes ago is not retaken.
     [Fact]
     public async Task A_current_forecast_is_not_retaken()
     {
-        var ai = FakeAiService.Unreachable().ThenPredictingRisk(FakeAiService.PredictingRiskWithNoPattern(1));
+        var ai = FakeAiService.Unreachable().ThenPredictingRisk(FakeAiService.PredictingRiskAsTooShort(1));
 
         using var factory = CreateFactory(ai);
         var (client, _, userId) = await SignedInAsync(factory);
@@ -464,8 +385,6 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
         Assert.False(await RefreshAsync(factory, userId));
         Assert.Equal(calls, ai.PredictRiskCalls);
     }
-
-    // ---- Access -----------------------------------------------------------------
 
     [Fact]
     public async Task Predictions_require_a_session()
@@ -481,7 +400,7 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
     public async Task One_persons_predictions_are_not_another_persons()
     {
         var ai = FakeAiService.Unreachable().ThenPredictingRisk(
-            FakeAiService.PredictingRisk(21, ("weekday_spike", "Петъкът е по-тежък.", "Планирай предварително.")));
+            FakeAiService.PredictingRisk(21, "elevated_risk", 0.7, "Планирай предварително."));
 
         using var factory = CreateFactory(ai);
 
@@ -494,13 +413,27 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
         var theirs = await PredictionsAsync(stranger);
 
         Assert.Equal(RiskPredictionStatuses.NotEnoughData, theirs.Status);
-        Assert.Empty(theirs.Predictions);
+        Assert.Null(theirs.Prediction);
     }
-
-    // ---- Helpers ----------------------------------------------------------------
 
     private WardlineApiFactory CreateFactory(FakeAiService? ai = null) =>
         new(connectionString: fixture.ConnectionString, aiHandler: ai);
+
+    private static async Task<bool> ChatTurnFailedAsync(HubConnection connection, string text)
+    {
+        var channel = await connection.StreamAsChannelAsync<ChatStreamChunk>("SendMessage", text);
+        var isError = false;
+
+        await foreach (var chunk in channel.ReadAllAsync())
+        {
+            if (chunk.IsFinal)
+            {
+                isError = chunk.IsError;
+            }
+        }
+
+        return isError;
+    }
 
     private static DateOnly Today() => DateOnly.FromDateTime(DateTime.UtcNow);
 
@@ -518,7 +451,6 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
             })
             .Build();
 
-    // Runs the refresh the nightly sweep runs, in the foreground.
     private static async Task<bool> RefreshAsync(
         WardlineApiFactory factory, Guid userId, bool force = false)
     {
@@ -591,10 +523,6 @@ public class RiskPredictionsEndpointTests(PostgresFixture fixture)
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", session!.SessionToken);
 
-        // Problem mode: what PlanAsync's questionnaire and plan generation
-        // both require, and what ChatHub resolves to the psychologist
-        // persona regardless of — set unconditionally so every test in this
-        // suite can use either path.
         var chosen = await client.PatchAsJsonAsync("/profile/mode", new { mode = UserModes.Problem });
         chosen.EnsureSuccessStatusCode();
 

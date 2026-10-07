@@ -42,9 +42,6 @@ public class AesGcmEncryptionServiceTests
         var first = service.Encrypt("same value");
         var second = service.Encrypt("same value");
 
-        // A fresh random nonce per call, so the ciphertext never repeats even
-        // for identical input — otherwise two contacts who share a name would
-        // be visibly identical in the database.
         Assert.False(first.SequenceEqual(second));
         Assert.Equal("same value", service.Decrypt(first));
         Assert.Equal("same value", service.Decrypt(second));
@@ -58,9 +55,6 @@ public class AesGcmEncryptionServiceTests
 
         ciphertext[^1] ^= 0xFF;
 
-        // One catchable type regardless of which underlying reason caused
-        // it — see DecryptionException. GCM's own authentication is what
-        // actually detects the tamper here.
         var exception = Assert.Throws<DecryptionException>(() => service.Decrypt(ciphertext));
         Assert.IsType<System.Security.Cryptography.AuthenticationTagMismatchException>(exception.InnerException);
     }
@@ -73,11 +67,6 @@ public class AesGcmEncryptionServiceTests
         Assert.Throws<DecryptionException>(() => service.Decrypt([1, 2, 3]));
     }
 
-    // TASK-030's version-tagging groundwork: every ciphertext carries the key
-    // version that produced it, so a deployment that has moved on to a new
-    // key can tell a row from before rotation apart from one written after —
-    // and, until an actual rotation job exists to hold both keys, cannot
-    // accidentally decrypt one with the other's key.
     [Fact]
     public void Every_ciphertext_is_stamped_with_the_configured_key_version()
     {
@@ -101,9 +90,6 @@ public class AesGcmEncryptionServiceTests
         Assert.Contains("2", exception.Message, StringComparison.Ordinal);
         Assert.Contains("1", exception.Message, StringComparison.Ordinal);
 
-        // Not the plaintext being decrypted by the wrong key and coming out
-        // as garbage — a version mismatch is caught before AES-GCM ever
-        // runs, so a rotation-groundwork bug cannot masquerade as tampering.
         Assert.Null(exception.InnerException);
     }
 

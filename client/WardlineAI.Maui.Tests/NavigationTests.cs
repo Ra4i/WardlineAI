@@ -1,19 +1,8 @@
 
 namespace WardlineAI.Maui.Tests;
 
-// The navigation skeleton, checked as far as it can be off a device.
-//
-// What the shell itself does — instantiating pages, drawing tab bars — needs
-// MAUI, and this project deliberately has no MAUI reference (see the csproj).
-// So the split is: everything about *which* routes exist and how they relate is
-// asserted here, and the two facts that need Microsoft.Maui types — that every
-// detail route has a page, and that every declared route is in AppShell.xaml —
-// are startup assertions in RouteRegistrar, whose comparison is
-// AppRoutes.MissingFrom, tested at the bottom of this file.
 public class NavigationTests
 {
-    // ---- Every registered route resolves ------------------------------------
-
     [Fact]
     public void Every_route_in_the_catalog_is_reachable_by_name()
     {
@@ -31,8 +20,6 @@ public class NavigationTests
         Assert.Empty(duplicates);
     }
 
-    // Shell splits a path on '/', so a route containing one would be read as two
-    // segments and never match. Whitespace and casing bite the same way.
     [Fact]
     public void Every_route_is_a_single_lowercase_segment()
     {
@@ -55,21 +42,17 @@ public class NavigationTests
             route => Assert.Contains(route, declared));
     }
 
-    // ---- Navigating to a nonexistent route must not crash --------------------
-
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
     [InlineData(null)]
     [InlineData("nonexistent")]
     [InlineData("//nonexistent")]
-    [InlineData("problem-guidance")]   // a real screen, but not one of problem's
-    [InlineData("Sos")]                // casing: Shell route matching is exact
-    [InlineData("dashboard")]          // a kind, not a route — routes are mode-prefixed
+    [InlineData("problem-guidance")]
+    [InlineData("Sos")]
+    [InlineData("dashboard")]
     public void An_unknown_route_is_refused_rather_than_navigated_to(string? route)
     {
-        // AppNavigator returns false on this instead of handing it to Shell,
-        // which would throw — and an exception out of a navigation is a crash.
         Assert.False(AppRoutes.IsKnown(route));
     }
 
@@ -79,7 +62,6 @@ public class NavigationTests
         Assert.All(AppRoutes.All, route => Assert.True(AppRoutes.IsKnown($"//{route}")));
     }
 
-    // Deep links from a push notification (TASK-025) will carry parameters.
     [Fact]
     public void A_route_with_query_parameters_is_recognised_by_its_path()
     {
@@ -94,8 +76,6 @@ public class NavigationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => Screens.ToSlug((Screen)99));
     }
 
-    // ---- Each mode's tab set is distinct ------------------------------------
-
     [Theory]
     [InlineData(AppMode.Problem, new[]
     {
@@ -103,7 +83,7 @@ public class NavigationTests
     })]
     [InlineData(AppMode.Parent, new[]
     {
-        Screen.Dashboard, Screen.Chat, Screen.Guidance, Screen.Education,
+        Screen.Dashboard, Screen.Chat, Screen.Education,
     })]
     [InlineData(AppMode.Friend, new[]
     {
@@ -114,15 +94,6 @@ public class NavigationTests
         Assert.Equal(expected, AppRoutes.TabsFor(mode));
     }
 
-    // The point of the Screen enum: mode-prefixed route strings differ by
-    // construction, so comparing those would prove nothing. These are the screen
-    // kinds, and no two modes show the same tab bar.
-    //
-    // Sequence, not set, and that is a deliberate reading of the spec: it lists
-    // parent as Dashboard/Chat/Guidance/Education and friend as
-    // Dashboard/Guidance/Education/Chat — the same four kinds in a different
-    // order. What a user sees is an ordered bar, so ordered is what "distinct"
-    // has to mean here. See Parent_and_friend_differ_in_order_not_membership.
     [Fact]
     public void No_two_modes_show_the_same_tab_bar()
     {
@@ -135,19 +106,13 @@ public class NavigationTests
             pair => Assert.False(pair.First.SequenceEqual(pair.Second)));
     }
 
-    // Recorded rather than glossed over: this overlap is what the spec asks for,
-    // not an oversight, and the two modes stay distinct where it counts — the
-    // routes are separate, so parent chat can become the assistant persona of
-    // TASK-020 while friend chat stays the support chat of TASK-018, and each
-    // mode's guidance is written for a different reader.
     [Fact]
-    public void Parent_and_friend_differ_in_order_not_membership()
+    public void Parent_tabs_are_a_strict_subset_of_friend_tabs()
     {
         var parent = AppRoutes.TabsFor(AppMode.Parent);
         var friend = AppRoutes.TabsFor(AppMode.Friend);
 
-        Assert.True(parent.ToHashSet().SetEquals(friend));
-        Assert.False(parent.SequenceEqual(friend));
+        Assert.True(parent.ToHashSet().IsProperSubsetOf(friend));
 
         Assert.Empty(
             AppRoutes.TabsFor(AppMode.Parent)
@@ -155,7 +120,6 @@ public class NavigationTests
                 .Intersect(friend.Select(screen => AppRoutes.Tab(AppMode.Friend, screen)), StringComparer.Ordinal));
     }
 
-    // Problem mode is the one whose membership really is its own.
     [Fact]
     public void Problem_mode_offers_screens_no_other_mode_does()
     {
@@ -179,22 +143,12 @@ public class NavigationTests
         });
     }
 
-    // Android's BottomNavigationView throws above five items. Problem mode has
-    // six screens, so AppShell.xaml groups two of them under one tab; this is
-    // the reminder that a seventh needs the same treatment.
     [Fact]
     public void No_mode_offers_more_screens_than_the_shell_can_show()
     {
         Assert.All(AppModes.All, mode => Assert.InRange(AppRoutes.TabsFor(mode).Count, 1, 6));
     }
 
-    // ---- SOS is reachable from every screen ---------------------------------
-
-    // SOS is deliberately not a tab. A tab belongs to one mode's bar and is
-    // replaced when the user pushes a page on top of it; a pushed route is
-    // reachable from any tab of any mode at any depth, which is the actual
-    // requirement. The always-visible button itself is the ControlTemplate in
-    // App.xaml, applied to every ContentPage by an implicit style.
     [Fact]
     public void Sos_is_a_pushed_route_not_a_tab_in_any_mode()
     {
@@ -209,9 +163,6 @@ public class NavigationTests
     [Fact]
     public void Sos_is_reachable_from_every_mode_without_returning_home()
     {
-        // Relative, not "//sos": it pushes onto whatever stack is showing rather
-        // than replacing it, so the user keeps their place — and it resolves the
-        // same from a dashboard, a chat or a diary, in any mode.
         Assert.DoesNotContain('/', AppRoutes.Sos);
         Assert.True(AppRoutes.IsKnown(AppRoutes.Sos));
 
@@ -219,8 +170,6 @@ public class NavigationTests
             AppModes.All.SelectMany(mode => AppRoutes.TabsFor(mode).Select(screen => AppRoutes.Tab(mode, screen))),
             _ => Assert.True(AppRoutes.IsKnown(AppRoutes.Sos)));
     }
-
-    // ---- Labels -------------------------------------------------------------
 
     [Fact]
     public void Every_screen_has_its_own_label()
@@ -236,8 +185,6 @@ public class NavigationTests
     {
         Assert.Equal(Enum.GetValues<Screen>().Order(), Screens.All.Order());
     }
-
-    // ---- The comparison behind the two startup assertions -------------------
 
     [Fact]
     public void A_complete_registration_is_reported_as_complete()

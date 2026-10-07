@@ -9,9 +9,6 @@ public class CrisisResourcesEndpointTests(PostgresFixture fixture)
 {
     private WardlineApiFactory CreateFactory() => new(connectionString: fixture.ConnectionString);
 
-    // TASK-024's own verification line: a brand-new, zero-setup account can
-    // see crisis resources — no trusted contact, no Safe Mode, nothing
-    // configured beyond having a session at all.
     [Fact]
     public async Task A_fresh_zero_setup_account_can_read_crisis_resources()
     {
@@ -26,14 +23,6 @@ public class CrisisResourcesEndpointTests(PostgresFixture fixture)
         Assert.NotEmpty(resources!);
     }
 
-    // Crisis resources are not mode-scoped — CrisisResourcesController applies
-    // no mode filter, only IsActive — so every signed-in caller sees the same
-    // list regardless of Problem/Parent/Friend mode. The chat flow's own
-    // crisis nodes (ai-service/app/data/psychologist_flow.json,
-    // parent_flow.json) tell a user in immediate danger to call 112; this is
-    // the test that the structured resource list this screen actually renders
-    // carries that same number, not just US/UK/GLOBAL ones a Bulgarian user
-    // cannot use.
     [Fact]
     public async Task A_bulgarian_112_entry_is_present_for_every_caller()
     {

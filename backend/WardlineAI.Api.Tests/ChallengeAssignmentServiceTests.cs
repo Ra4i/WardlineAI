@@ -4,16 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace WardlineAI.Api.Tests;
 
-// The nightly sweep and its on-demand fallback, driven directly — the same
-// arrangement ProgressRollupTests uses for ProgressRollupService, so a test
-// can assign a specific day without moving the clock.
 [Collection(nameof(PostgresCollection))]
 public class ChallengeAssignmentServiceTests(PostgresFixture fixture)
 {
-    // The sweep is global — it assigns every active user in the database, and
-    // WardlineApiFactory's Postgres container is shared across every test in
-    // this collection, so the returned count includes accounts other tests
-    // created too. What this test can assert is this account's own row.
     [Fact]
     public async Task Sweeping_a_day_assigns_this_user_at_least_one_challenge()
     {
@@ -32,9 +25,6 @@ public class ChallengeAssignmentServiceTests(PostgresFixture fixture)
         Assert.InRange(assigned, 1, ChallengeAssignmentService.ChallengesPerDay);
     }
 
-    // Idempotent: a second sweep of the same day must not add to what the
-    // first one wrote — the same rule ProgressRollupService's own idempotency
-    // test follows for snapshots.
     [Fact]
     public async Task Sweeping_the_same_day_twice_does_not_duplicate_assignments()
     {
@@ -56,9 +46,6 @@ public class ChallengeAssignmentServiceTests(PostgresFixture fixture)
         Assert.Equal(rows.Count, distinctTemplates);
     }
 
-    // A soft-deleted user is not owed a fresh set of challenges — the same
-    // "no identity to keep serving" rule every other nightly sweep follows
-    // for a deleted account.
     [Fact]
     public async Task A_deleted_user_is_not_assigned_challenges()
     {
@@ -81,15 +68,6 @@ public class ChallengeAssignmentServiceTests(PostgresFixture fixture)
             .AnyAsync(assignment => assignment.UserId == userId && assignment.AssignedDate == Today()));
     }
 
-    // TASK-027's own fallback rule: if the library has no active templates
-    // when a day is assigned, reusing yesterday's exact set beats an empty
-    // card.
-    //
-    // Disabling every template reaches across the whole shared database —
-    // this collection's Postgres container has no per-test isolation, see
-    // WardlineApiFactory — so the change is always undone in a finally,
-    // whether the assertions pass or fail, rather than leaking into whatever
-    // test runs next.
     [Fact]
     public async Task With_no_active_templates_the_fallback_reuses_yesterdays_set()
     {
@@ -116,8 +94,6 @@ public class ChallengeAssignmentServiceTests(PostgresFixture fixture)
 
         await using (var context = fixture.CreateContext())
         {
-            // Empties the library entirely, the edge case the fallback
-            // exists for.
             await context.ChallengeTemplates.ExecuteUpdateAsync(
                 setters => setters.SetProperty(template => template.IsActive, false));
         }
@@ -139,8 +115,6 @@ public class ChallengeAssignmentServiceTests(PostgresFixture fixture)
                 setters => setters.SetProperty(template => template.IsActive, true));
         }
     }
-
-    // ---- Helpers ------------------------------------------------------------
 
     private static DateOnly Today() => DateOnly.FromDateTime(DateTime.UtcNow);
 

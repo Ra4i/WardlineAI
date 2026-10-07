@@ -1,12 +1,8 @@
 using System.Text.Json;
+using WardlineAI.Maui.Controls;
 
 namespace WardlineAI.Maui.Pages.Education;
 
-// One item from the content library, rendered by its ContentType — TASK-029.
-// The item itself comes from EducationSelection, set by EducationPage just
-// before navigating here: AppNavigator's routes carry no parameters of their
-// own, so this is the one payload this screen needs that the route string
-// cannot carry — see EducationSelection.
 public sealed class EducationItemPage : ContentPage
 {
     private readonly VerticalStackLayout _body = new() { Spacing = 16 };
@@ -19,16 +15,13 @@ public sealed class EducationItemPage : ContentPage
         {
             Content = new VerticalStackLayout
             {
-                Padding = new Thickness(24, 24, 24, 112),
+                Padding = new Thickness(16, 16, 16, 112),
                 Children = { _body },
             },
         };
 
         if (selection.Current is not { } item)
         {
-            // Reached with nothing selected — a stale back-navigation, or a
-            // future deep link this screen does not support yet. Said
-            // plainly rather than shown as a blank or broken page.
             Title = EducationLabels.Unavailable;
             Show(Unavailable());
 
@@ -55,14 +48,9 @@ public sealed class EducationItemPage : ContentPage
         }
         catch (Exception)
         {
-            // A body that does not match its own ContentType's documented
-            // shape must not crash the screen — the library is curated data,
-            // not user input, but "curated" is not the same as "guaranteed".
             return Unavailable();
         }
     }
-
-    // ---- Per-type viewers -----------------------------------------------
 
     private View VideoViewer(EducationItem item)
     {
@@ -80,11 +68,11 @@ public sealed class EducationItemPage : ContentPage
                 : (int?)null;
 
         var stack = new VerticalStackLayout { Spacing = 12 };
-        stack.Add(new Label { Text = item.Title, FontSize = 22, FontAttributes = FontAttributes.Bold });
+        stack.Add(ItemTitle(item));
 
         if (duration is { } totalSeconds)
         {
-            stack.Add(new Label { Text = EducationLabels.Duration(totalSeconds), FontSize = 14, Opacity = 0.7 });
+            stack.Add(Caption(EducationLabels.Duration(totalSeconds)));
         }
 
         stack.Add(new Button
@@ -99,9 +87,6 @@ public sealed class EducationItemPage : ContentPage
                 }
                 catch (Exception)
                 {
-                    // No app on the device handles the link, or the link
-                    // itself is broken. Either way, staying on this screen
-                    // costs the reader nothing.
                 }
             }),
         });
@@ -118,7 +103,7 @@ public sealed class EducationItemPage : ContentPage
         }
 
         var stack = new VerticalStackLayout { Spacing = 12 };
-        stack.Add(new Label { Text = item.Title, FontSize = 22, FontAttributes = FontAttributes.Bold });
+        stack.Add(ItemTitle(item));
 
         foreach (var paragraph in paragraphs.EnumerateArray())
         {
@@ -126,17 +111,13 @@ public sealed class EducationItemPage : ContentPage
 
             if (!string.IsNullOrWhiteSpace(text))
             {
-                stack.Add(new Label { Text = text, FontSize = 16, LineHeight = 1.3 });
+                stack.Add(new Label { Text = text, LineHeight = 1.3 });
             }
         }
 
         return stack;
     }
 
-    // A short branching walk: each step shows a prompt and, if it has any,
-    // a button per choice. Tapping a choice just advances — the body carries
-    // no outcome per choice yet, so every path is the same length today; the
-    // shape leaves room for that without a client change once it does.
     private View SimulationViewer(EducationItem item)
     {
         if (!item.Body.TryGetProperty("steps", out var stepsProp) || stepsProp.ValueKind != JsonValueKind.Array)
@@ -157,18 +138,13 @@ public sealed class EducationItemPage : ContentPage
         void Render()
         {
             container.Clear();
-            container.Add(new Label { Text = item.Title, FontSize = 22, FontAttributes = FontAttributes.Bold });
-            container.Add(new Label
-            {
-                Text = EducationLabels.StepNumber(stepIndex + 1, steps.Count),
-                FontSize = 13,
-                Opacity = 0.7,
-            });
+            container.Add(ItemTitle(item));
+            container.Add(Caption(EducationLabels.StepNumber(stepIndex + 1, steps.Count)));
 
             var step = steps[stepIndex];
             var prompt = step.TryGetProperty("prompt", out var promptProp) ? promptProp.GetString() : null;
 
-            container.Add(new Label { Text = prompt ?? string.Empty, FontSize = 18 });
+            container.Add(new Label { Text = prompt ?? string.Empty, Style = AppResources.StyleOf("HeadingLabel") });
 
             if (step.TryGetProperty("choices", out var choicesProp) && choicesProp.ValueKind == JsonValueKind.Array)
             {
@@ -184,6 +160,7 @@ public sealed class EducationItemPage : ContentPage
                     container.Add(new Button
                     {
                         Text = text,
+                        Style = AppResources.StyleOf("SecondaryButton"),
                         Command = new Command(() =>
                         {
                             if (stepIndex < steps.Count - 1)
@@ -201,6 +178,7 @@ public sealed class EducationItemPage : ContentPage
                 container.Add(new Button
                 {
                     Text = EducationLabels.Back,
+                    Style = AppResources.StyleOf("TextButton"),
                     Command = new Command(() =>
                     {
                         stepIndex--;
@@ -230,16 +208,11 @@ public sealed class EducationItemPage : ContentPage
         void Render()
         {
             container.Clear();
-            container.Add(new Label { Text = item.Title, FontSize = 22, FontAttributes = FontAttributes.Bold });
-            container.Add(new Label
-            {
-                Text = EducationLabels.StepNumber(flow.CurrentNumber, flow.Count),
-                FontSize = 13,
-                Opacity = 0.7,
-            });
+            container.Add(ItemTitle(item));
+            container.Add(Caption(EducationLabels.StepNumber(flow.CurrentNumber, flow.Count)));
 
             var question = flow.Current;
-            container.Add(new Label { Text = question.Prompt, FontSize = 18, FontAttributes = FontAttributes.Bold });
+            container.Add(new Label { Text = question.Prompt, Style = AppResources.StyleOf("HeadingLabel") });
 
             for (var i = 0; i < question.Options.Count; i++)
             {
@@ -249,9 +222,7 @@ public sealed class EducationItemPage : ContentPage
                 container.Add(new Button
                 {
                     Text = question.Options[optionIndex],
-                    BorderWidth = isSelected ? 0 : 1,
-                    BorderColor = Color.FromArgb("#40808080"),
-                    Opacity = isSelected ? 1 : 0.85,
+                    Style = AppResources.StyleOf(isSelected ? "PrimaryButton" : "SecondaryButton"),
                     Command = new Command(() =>
                     {
                         flow.Select(optionIndex);
@@ -263,7 +234,9 @@ public sealed class EducationItemPage : ContentPage
             var back = new Button
             {
                 Text = EducationLabels.Back,
+                Style = AppResources.StyleOf("SecondaryButton"),
                 IsEnabled = flow.CanGoBack,
+                Opacity = flow.CanGoBack ? 1 : 0.5,
                 Command = new Command(() =>
                 {
                     flow.Back();
@@ -275,6 +248,7 @@ public sealed class EducationItemPage : ContentPage
             {
                 Text = flow.IsOnLastQuestion ? EducationLabels.SeeResult : EducationLabels.Forward,
                 IsEnabled = flow.IsOnLastQuestion ? flow.IsComplete : flow.CanGoForward,
+                Opacity = (flow.IsOnLastQuestion ? flow.IsComplete : flow.CanGoForward) ? 1 : 0.5,
                 Command = new Command(() =>
                 {
                     if (flow.IsOnLastQuestion)
@@ -308,14 +282,18 @@ public sealed class EducationItemPage : ContentPage
     private static void ShowQuizResult(VerticalStackLayout container, EducationItem item, EducationQuizFlow flow)
     {
         container.Clear();
-        container.Add(new Label { Text = item.Title, FontSize = 22, FontAttributes = FontAttributes.Bold });
-        container.Add(new Label
+        container.Add(ItemTitle(item));
+        container.Add(new Border
         {
-            Text = EducationLabels.QuizScore(flow.CorrectCount(), flow.Count),
-            AutomationId = "education-item:quiz-score",
-            FontSize = 20,
-            FontAttributes = FontAttributes.Bold,
-            HorizontalTextAlignment = TextAlignment.Center,
+            Style = AppResources.StyleOf("Card"),
+            Padding = new Thickness(16, 24),
+            Content = new Label
+            {
+                Text = EducationLabels.QuizScore(flow.CorrectCount(), flow.Count),
+                AutomationId = "education-item:quiz-score",
+                Style = AppResources.StyleOf("HeadingLabel"),
+                HorizontalTextAlignment = TextAlignment.Center,
+            },
         });
     }
 
@@ -336,14 +314,31 @@ public sealed class EducationItemPage : ContentPage
 
         if (!string.IsNullOrWhiteSpace(author))
         {
-            stack.Add(new Label { Text = $"— {author}", FontSize = 14, Opacity = 0.7 });
+            stack.Add(Caption($"— {author}"));
         }
 
-        return stack;
+        return new Border { Style = AppResources.StyleOf("Card"), Content = stack };
     }
 
-    private static Label Unavailable() =>
-        new() { Text = EducationLabels.Unavailable, FontSize = 16, HorizontalTextAlignment = TextAlignment.Center };
+    // A missing or malformed item gets the same calm card as any other empty state.
+    private static Border Unavailable() =>
+        new()
+        {
+            Style = AppResources.StyleOf("Card"),
+            Padding = new Thickness(16, 24),
+            Content = new Label
+            {
+                Text = EducationLabels.Unavailable,
+                HorizontalTextAlignment = TextAlignment.Center,
+                TextColor = AppResources.ColorOf("TextMuted"),
+            },
+        };
+
+    private static Label ItemTitle(EducationItem item) =>
+        new() { Text = item.Title, Style = AppResources.StyleOf("TitleLabel") };
+
+    private static Label Caption(string text) =>
+        new() { Text = text, Style = AppResources.StyleOf("CaptionLabel") };
 
     private void Show(View content)
     {

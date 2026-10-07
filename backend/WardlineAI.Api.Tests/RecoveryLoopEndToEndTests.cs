@@ -6,14 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace WardlineAI.Api.Tests;
 
-// TASK-033's first walk: the recovery loop, start to finish, against a real
-// Postgres and the real AI service (see AiServiceFixture) rather than
-// FakeAiService — no external LLM sits behind scoring or planning, so there
-// is nothing to mock there. Only the shape of one visit through the loop is
-// asserted here; each step's own edge cases already have a feature-level
-// suite (RiskAssessmentEndpointTests, ActionPlanEndpointTests,
-// ActionPlanTaskCompletionTests, DiaryEntriesEndpointTests,
-// ProgressRollupTests) and are not repeated.
 [Collection(nameof(EndToEndCollection))]
 public class RecoveryLoopEndToEndTests(PostgresFixture postgres, AiServiceFixture aiService)
 {
@@ -23,7 +15,6 @@ public class RecoveryLoopEndToEndTests(PostgresFixture postgres, AiServiceFixtur
         using var factory = CreateFactory();
         var client = factory.CreateClient();
 
-        // ---- Anonymous session ---------------------------------------------
         var sessionResponse = await client.PostAsync("/session", null);
         Assert.Equal(HttpStatusCode.Created, sessionResponse.StatusCode);
 
@@ -33,17 +24,13 @@ public class RecoveryLoopEndToEndTests(PostgresFixture postgres, AiServiceFixtur
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.SessionToken);
         var userId = Guid.Parse(session.UserId);
 
-        // ---- Select a mode ---------------------------------------------------
         var modeResponse = await client.PatchAsJsonAsync("/profile/mode", new { mode = UserModes.Problem });
         modeResponse.EnsureSuccessStatusCode();
 
-        // ---- Submit the risk assessment, scored by the real AI service -------
         var questions = await client.GetFromJsonAsync<RiskAssessmentQuestionsResponse>("/risk-assessment/questions");
         Assert.NotNull(questions);
         Assert.NotEmpty(questions.Questions);
 
-        // The worst option on every question, so scoring has something
-        // real to weigh rather than every answer landing on the same value.
         var answers = questions.Questions
             .Select(question => new { questionId = question.Id, value = question.Options[^1].Value })
             .ToArray();
@@ -54,14 +41,11 @@ public class RecoveryLoopEndToEndTests(PostgresFixture postgres, AiServiceFixtur
         var submitted = await submitResponse.Content.ReadFromJsonAsync<RiskAssessmentSubmittedResponse>();
         Assert.NotNull(submitted);
 
-        // The real AI service, actually reached: a score and a recognised
-        // level, neither invented by this backend.
         Assert.True(submitted.Scored);
         Assert.NotNull(submitted.Score);
         Assert.InRange(submitted.Score.Value, 0, 100);
         Assert.True(RiskLevels.IsScoredLevel(submitted.Level));
 
-        // ---- The generated action plan ----------------------------------------
         var planResponse = await client.PostAsync($"/action-plans/generate/{submitted.AssessmentId}", null);
         Assert.Equal(HttpStatusCode.Created, planResponse.StatusCode);
 
@@ -71,7 +55,6 @@ public class RecoveryLoopEndToEndTests(PostgresFixture postgres, AiServiceFixtur
         Assert.False(string.IsNullOrWhiteSpace(plan.Title));
         Assert.NotEmpty(plan.Tasks);
 
-        // ---- Complete a task -----------------------------------------------
         var task = plan.Tasks[0];
         var completeResponse = await client.PatchAsync($"/action-plan-tasks/{task.TaskId}/complete", null);
         completeResponse.EnsureSuccessStatusCode();
@@ -80,7 +63,6 @@ public class RecoveryLoopEndToEndTests(PostgresFixture postgres, AiServiceFixtur
         Assert.NotNull(completed);
         Assert.True(completed.IsCompleted);
 
-        // ---- Save a diary entry ---------------------------------------------
         var diaryResponse = await client.PostAsJsonAsync("/diary-entries", new
         {
             mood = 4,
@@ -93,7 +75,6 @@ public class RecoveryLoopEndToEndTests(PostgresFixture postgres, AiServiceFixtur
         var diaryEntry = await diaryResponse.Content.ReadFromJsonAsync<DiaryEntryResponse>();
         Assert.NotNull(diaryEntry);
 
-        // ---- The day's progress snapshot reflects all of it -------------------
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
         using (var scope = factory.Services.CreateScope())
@@ -112,7 +93,6 @@ public class RecoveryLoopEndToEndTests(PostgresFixture postgres, AiServiceFixtur
         Assert.NotNull(snapshot.TasksTotal);
         Assert.True(snapshot.TasksTotal >= 1);
 
-        // And GET /progress serves the same day back to the caller.
         var progress = await client.GetFromJsonAsync<ProgressResponse>("/progress?range=7d");
         Assert.NotNull(progress);
         Assert.Contains(progress.Snapshots, day => day.Date == today && day.TasksCompleted == 1);

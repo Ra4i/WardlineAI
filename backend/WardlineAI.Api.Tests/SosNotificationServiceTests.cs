@@ -5,16 +5,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace WardlineAI.Api.Tests;
 
-// TASK-025's own three scenarios: a mocked provider that succeeds, one that
-// fails transiently and then succeeds on retry, and one that fails
-// permanently — each asserted against sos_events.delivery_status, and each
-// alongside proof that the SOS request itself already succeeded regardless
-// (TASK-024's guarantee, which TASK-025 must not weaken).
-//
-// Driven through SosNotificationService.NotifyAsync directly rather than by
-// waiting for the queue's background worker — the same reasoning
-// TaskAdaptationTests drives DailyTaskAdaptationJob.RunOnceAsync: it is the
-// same code path the worker takes, without a timer in it to race.
 [Collection(nameof(PostgresCollection))]
 public class SosNotificationServiceTests(PostgresFixture fixture)
 {
@@ -70,8 +60,6 @@ public class SosNotificationServiceTests(PostgresFixture fixture)
         Assert.Equal(3, sms.Attempts);
     }
 
-    // The email fallback: SMS exhausted, but the contact also has an email —
-    // the event still ends up Sent.
     [Fact]
     public async Task An_email_fallback_after_sms_exhausts_still_reaches_the_contact()
     {
@@ -91,8 +79,6 @@ public class SosNotificationServiceTests(PostgresFixture fixture)
         Assert.Equal(1, email.Attempts);
     }
 
-    // No trusted contact at all: TASK-024's "must still show crisis
-    // resources with no trusted contact" reflected on the event row.
     [Fact]
     public async Task No_trusted_contact_marks_the_event_not_applicable()
     {
@@ -107,9 +93,6 @@ public class SosNotificationServiceTests(PostgresFixture fixture)
         Assert.Equal(SosNotificationStatuses.NotApplicable, stored.NotificationStatus);
     }
 
-    // TASK-025's other rule, restated: the SOS request itself already
-    // returned 201 before any of the above ran — asserted directly, not
-    // inferred from the notification outcome.
     [Fact]
     public async Task The_sos_request_succeeds_even_though_every_delivery_attempt_will_fail()
     {
@@ -127,8 +110,6 @@ public class SosNotificationServiceTests(PostgresFixture fixture)
         Assert.False(body!.ContactNotified);
         Assert.Equal(SosNotificationStatuses.Pending, body.NotificationStatus);
     }
-
-    // ---- Helpers ------------------------------------------------------------
 
     private async Task<SosEvent> LoadEventAsync(string eventId)
     {

@@ -39,7 +39,6 @@ public class ModeSelectionTests
     [Theory]
     [InlineData(AppMode.Problem)]
     [InlineData(AppMode.Parent)]
-    [InlineData(AppMode.Friend)]
     public async Task A_chosen_mode_survives_a_restart_and_skips_selection(AppMode mode)
     {
         var harness = ClientHarness.Create();
@@ -48,11 +47,26 @@ public class ModeSelectionTests
         await first.Router.ResolveStartRouteAsync();
         await first.Profile.SetModeAsync(mode);
 
-        // New services, same keystore and same server: a relaunch.
         var route = await harness.Launch().Router.ResolveStartRouteAsync();
 
         Assert.Equal(AppRoutes.AbsoluteFor(mode), route);
         Assert.Equal(1, harness.Api.SessionsCreated);
+    }
+
+    [Fact]
+    public async Task A_stored_mode_that_is_not_offered_returns_to_selection()
+    {
+        Assert.False(AppModes.IsSelectable(AppMode.Friend));
+
+        var harness = ClientHarness.Create();
+
+        var first = harness.Launch();
+        await first.Router.ResolveStartRouteAsync();
+        await first.Profile.SetModeAsync(AppMode.Friend);
+
+        var route = await harness.Launch().Router.ResolveStartRouteAsync();
+
+        Assert.Equal($"//{AppRoutes.ModeSelection}", route);
     }
 
     [Fact]
@@ -79,7 +93,6 @@ public class ModeSelectionTests
         await services.Router.ResolveStartRouteAsync();
         await services.Profile.SetModeAsync(AppMode.Problem);
 
-        // What Settings will call in TASK-007: the same method, no second path.
         var route = await services.Profile.SetModeAsync(AppMode.Friend);
 
         Assert.Equal("//friend-dashboard", route);
@@ -95,13 +108,10 @@ public class ModeSelectionTests
         await services.Router.ResolveStartRouteAsync();
         harness.Api.FailNextModeUpdate = true;
 
-        // Nothing was stored, so there is nowhere to navigate to: the user has
-        // to stay on the selection screen with all three options still live.
         await Assert.ThrowsAnyAsync<Exception>(() => services.Profile.SetModeAsync(AppMode.Parent));
         Assert.Null(await services.Profile.GetModeAsync());
     }
 
-    // The enum is what keeps an invalid mode from ever reaching the wire.
     [Fact]
     public void A_value_outside_the_enum_is_refused_before_any_request()
     {
@@ -117,8 +127,6 @@ public class ModeSelectionTests
         await services.Router.ResolveStartRouteAsync();
         await services.Profile.GetModeAsync();
 
-        // Every /profile call carried a bearer token, or the fake would have
-        // answered 401 and GetModeAsync would have thrown.
         Assert.NotEqual(0, harness.Api.SessionsCreated);
     }
 }

@@ -1,7 +1,5 @@
 namespace WardlineAI.Api.Services.Notifications;
 
-// The only registered IEmailSender until a provider is chosen — see
-// IEmailSender and LoggingSmsSender's own note.
 public sealed class LoggingEmailSender(ILogger<LoggingEmailSender> logger) : IEmailSender
 {
     public Task<bool> SendAsync(

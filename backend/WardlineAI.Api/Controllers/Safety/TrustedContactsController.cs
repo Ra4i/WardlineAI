@@ -8,15 +8,6 @@ using WardlineAI.Api.Errors;
 
 namespace WardlineAI.Api.Controllers.Safety;
 
-// Who to notify on SOS, and who Safe Mode may share a location with — see
-// TASK-023, which reads these rows but is built on top of this controller,
-// never the other way round.
-//
-// Name, phone number and email are the one kind of content this API stores
-// that identifies someone by name, so they go through IEncryptionService on
-// every write and never sit in a log, a response cache or a database column
-// as plaintext. Everything else about a contact — relationship, priority — is
-// ordinary metadata and stored as-is.
 [ApiController]
 [Route("trusted-contacts")]
 [Authorize(AuthorizationPolicies.AnonymousSession)]
@@ -31,10 +22,6 @@ public partial class TrustedContactsController(
     private const int MaxNameLength = 255;
     private const int MaxRelationshipLength = 100;
 
-    // RFC 5321's own limit on a full email address, and the ceiling every
-    // other free-text field here already has — TASK-032: a format check
-    // alone does not stop an unbounded string, since the regex has no upper
-    // bound on repetition.
     private const int MaxEmailLength = 254;
 
     [HttpPost]
@@ -64,8 +51,6 @@ public partial class TrustedContactsController(
         database.TrustedContacts.Add(contact);
         await database.SaveChangesAsync(cancellationToken);
 
-        // TASK-026, best-effort: for "Trusted Circle" — a failure here must
-        // never turn a saved contact into a failed request.
         try
         {
             await gamification.EvaluateBadgesAsync(userId, cancellationToken);
@@ -123,8 +108,6 @@ public partial class TrustedContactsController(
 
         if (request.Email is not null)
         {
-            // An explicit empty string clears the email; anything else must
-            // still look like one.
             contact.EncryptedEmail = request.Email.Trim().Length == 0
                 ? null
                 : encryption.Encrypt(RequireValidEmailOrNull(request.Email)!);
@@ -155,11 +138,6 @@ public partial class TrustedContactsController(
     {
         var contact = await LoadAsync(id, cancellationToken);
 
-        // Any Safe Mode designation naming this contact is removed by the
-        // database's own cascade (fk_safe_mode_contacts_trusted_contacts_...),
-        // not by anything read here — see SafeModeContact's mapping in
-        // WardlineDbContext. Deleting a contact must never leave a dangling
-        // reference for Safe Mode or SOS to trip over.
         database.TrustedContacts.Remove(contact);
         await database.SaveChangesAsync(cancellationToken);
 
@@ -189,18 +167,10 @@ public partial class TrustedContactsController(
             : throw new ValidationException($"name must be {MaxNameLength} characters or fewer.");
     }
 
-    // Deliberately permissive: digits, spaces and the punctuation a phone
-    // number is actually written with, in any country. What it refuses is
-    // letters and anything that is clearly not a phone number at all — the
-    // rule asks for "malformed" to be caught, not for a specific country's
-    // dialling format to be enforced.
     private static string RequirePhoneNumber(string? phoneNumber)
     {
         var trimmed = phoneNumber?.Trim();
 
-        // The shape check allows punctuation but not letters; the digit count
-        // is what actually distinguishes a phone number from a string of bare
-        // punctuation, which the shape check alone would accept.
         if (string.IsNullOrEmpty(trimmed)
             || !PhonePattern().IsMatch(trimmed)
             || trimmed.Count(char.IsDigit) < 5)

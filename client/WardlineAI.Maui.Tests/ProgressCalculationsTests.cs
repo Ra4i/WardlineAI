@@ -1,13 +1,7 @@
 namespace WardlineAI.Maui.Tests;
 
-// TASK-017's client-side transforms, tested the way the spec asks for: no
-// device, just arithmetic against raw snapshots the way GET /progress would
-// actually hand them over — sparse, with gaps a real day of no diary or no
-// due task would leave.
 public class ProgressCalculationsTests
 {
-    // ---- StreakDays -----------------------------------------------------------
-
     [Fact]
     public void No_snapshots_is_a_streak_of_zero()
     {
@@ -42,13 +36,9 @@ public class ProgressCalculationsTests
             Snapshot(today.AddDays(-3), usedToday: false),
         };
 
-        // The run before the use does not count toward a streak that broke.
         Assert.Equal(2, ProgressCalculations.StreakDays(snapshots));
     }
 
-    // The rollup writes yesterday's row tonight, so there is never a snapshot
-    // for today — the streak has to be answerable anyway, anchored on the
-    // newest day this app actually has a reading for.
     [Fact]
     public void The_streak_is_anchored_on_the_newest_snapshot_not_on_today()
     {
@@ -63,8 +53,6 @@ public class ProgressCalculationsTests
         Assert.Equal(2, ProgressCalculations.StreakDays(snapshots));
     }
 
-    // A day with no row at all is not evidence of a substance-free day, and
-    // must stop the count exactly like a day that reports actual use.
     [Fact]
     public void A_missing_day_stops_the_count_like_a_used_day_would()
     {
@@ -74,15 +62,12 @@ public class ProgressCalculationsTests
         {
             Snapshot(today, usedToday: false),
 
-            // today - 1 is missing entirely.
             Snapshot(today.AddDays(-2), usedToday: false),
         };
 
         Assert.Equal(1, ProgressCalculations.StreakDays(snapshots));
     }
 
-    // A row can exist for a day with a task due but no diary entry — usedToday
-    // is null then, not false, and must not be read as a clean day.
     [Fact]
     public void A_day_with_no_diary_signal_stops_the_count()
     {
@@ -97,8 +82,6 @@ public class ProgressCalculationsTests
 
         Assert.Equal(1, ProgressCalculations.StreakDays(snapshots));
     }
-
-    // ---- MoodSegments -----------------------------------------------------------
 
     [Fact]
     public void No_mood_data_is_no_segments()
@@ -125,8 +108,6 @@ public class ProgressCalculationsTests
         Assert.Equal([3, 4, 2], segment.Select(point => point.Mood));
     }
 
-    // A gap in the diary must read as a break on the chart, not a smoothed
-    // line across days nobody described.
     [Fact]
     public void A_gap_in_the_dates_splits_the_run_into_two_segments()
     {
@@ -136,7 +117,6 @@ public class ProgressCalculationsTests
         {
             Snapshot(today.AddDays(-5), mood: 3),
 
-            // A four-day gap.
             Snapshot(today, mood: 4),
         };
 
@@ -147,8 +127,6 @@ public class ProgressCalculationsTests
         Assert.Single(segments[1]);
     }
 
-    // A row that exists but has no mood — a day with a task due and no diary
-    // entry — is a gap too, exactly like a missing row.
     [Fact]
     public void A_row_with_a_null_mood_breaks_the_run_like_a_missing_row()
     {
@@ -181,8 +159,6 @@ public class ProgressCalculationsTests
 
         Assert.Equal([1, 5], segment.Select(point => point.Mood));
     }
-
-    // ---- CompletionRatePoints ---------------------------------------------------
 
     [Fact]
     public void A_day_with_no_tasks_due_contributes_no_point()
@@ -218,8 +194,6 @@ public class ProgressCalculationsTests
         Assert.Equal([today.AddDays(-1), today], points.Select(point => point.Date));
     }
 
-    // ---- Sleep / activity --------------------------------------------------------
-
     [Fact]
     public void No_sleep_or_activity_reading_reports_no_data()
     {
@@ -251,8 +225,6 @@ public class ProgressCalculationsTests
 
         Assert.Equal(6.5, point.Hours);
     }
-
-    // ---- Helpers ------------------------------------------------------------------
 
     private static DateOnly Today() => DateOnly.FromDateTime(DateTime.UtcNow);
 

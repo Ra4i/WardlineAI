@@ -1,9 +1,5 @@
 namespace WardlineAI.Api.Services.Notifications;
 
-// The only registered ISmsSender until a vendor is chosen and configured —
-// see ISmsSender. Deliberately returns false rather than true: pretending to
-// send would make sos_events.delivery_status lie about whether anyone was
-// actually reached.
 public sealed class LoggingSmsSender(ILogger<LoggingSmsSender> logger) : ISmsSender
 {
     public Task<bool> SendAsync(

@@ -1,9 +1,6 @@
 
 namespace WardlineAI.Maui.Tests;
 
-// The multi-step questionnaire as logic: stepping, the progress indicator, back
-// navigation, and what a finished run posts. The page draws this and adds
-// nothing to it, so everything worth asserting about the flow is here.
 public class QuestionnaireFlowTests
 {
     [Fact]
@@ -18,8 +15,6 @@ public class QuestionnaireFlowTests
         Assert.False(flow.IsOnLastQuestion);
     }
 
-    // An empty bank has no first step. The caller shows the error state rather
-    // than a questionnaire with nothing on it.
     [Fact]
     public void An_empty_questionnaire_is_refused()
     {
@@ -31,7 +26,6 @@ public class QuestionnaireFlowTests
     {
         var flow = Flow();
 
-        // Never empty on the first question: the step being answered counts.
         Assert.Equal(1d / 3d, flow.Progress, 6);
 
         Answer(flow, 0);
@@ -52,8 +46,6 @@ public class QuestionnaireFlowTests
         Assert.Equal(3, flow.Count);
     }
 
-    // The rule the Next button enforces: the API rejects a submission with a
-    // gap, so a skip would only surface as a 400 several questions later.
     [Fact]
     public void An_unanswered_question_blocks_moving_on()
     {
@@ -92,8 +84,6 @@ public class QuestionnaireFlowTests
         Assert.Equal(2, flow.SelectedValue);
     }
 
-    // What back-navigation is for: changing an answer already given, and having
-    // the change be the one that gets submitted.
     [Fact]
     public void An_answer_changed_after_going_back_replaces_the_first_one()
     {
@@ -105,8 +95,6 @@ public class QuestionnaireFlowTests
 
         Assert.Equal(2, flow.SelectedValue);
 
-        // Forward without re-answering q1, so what reaches the submission is
-        // the changed answer rather than a fresh one.
         flow.Forward();
         Answer(flow, 0);
         flow.Select(0);
@@ -127,9 +115,6 @@ public class QuestionnaireFlowTests
         Assert.Equal(1, flow.SelectedValue);
     }
 
-    // Nothing on the screen can produce a value the question does not offer, but
-    // the flow refuses one anyway rather than storing an answer the API would
-    // reject at the end of the run.
     [Fact]
     public void A_value_the_question_does_not_offer_is_ignored()
     {
@@ -169,8 +154,6 @@ public class QuestionnaireFlowTests
         Assert.True(flow.IsComplete);
     }
 
-    // Answering out of order — forward, back, change — still submits one answer
-    // per question in the questionnaire's own order.
     [Fact]
     public void A_submission_carries_every_answer_in_the_questionnaires_order()
     {
@@ -194,8 +177,6 @@ public class QuestionnaireFlowTests
         Assert.Throws<InvalidOperationException>(() => flow.BuildSubmission());
     }
 
-    // The client does not label its own answers: the API looks the dimension up
-    // from the bank, because a client that could label them could mislabel them.
     [Fact]
     public void A_submission_does_not_claim_what_an_answer_measures()
     {
@@ -209,8 +190,6 @@ public class QuestionnaireFlowTests
         Assert.DoesNotContain("Dimension", properties);
     }
 
-    // The client holds no copy of the questionnaire, so a bank it has never seen
-    // before walks exactly the same.
     [Fact]
     public void A_questionnaire_the_client_has_never_seen_walks_the_same()
     {
