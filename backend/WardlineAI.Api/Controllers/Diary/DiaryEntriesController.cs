@@ -5,6 +5,7 @@ using WardlineAI.Api.Authentication;
 using WardlineAI.Api.Data;
 using WardlineAI.Api.Errors;
 using WardlineAI.Api.Services.Diary;
+using WardlineAI.Api.Services.Encryption;
 
 namespace WardlineAI.Api.Controllers.Diary;
 
@@ -15,6 +16,7 @@ public class DiaryEntriesController(
     WardlineDbContext database,
     ICurrentUser currentUser,
     DiaryInsightsQueue insights,
+    IEncryptionService encryption,
     GamificationService gamification,
     ChallengeCompletionService challengeCompletion,
     TimeProvider clock,
@@ -67,9 +69,9 @@ public class DiaryEntriesController(
             Mood = mood,
             Craving = craving,
             UsedToday = usedToday,
-            Triggers = triggers,
-            WhatHelped = whatHelped,
-            Note = note,
+            EncryptedTriggers = DiaryTagsEncryption.Encrypt(encryption, triggers),
+            EncryptedWhatHelped = DiaryTagsEncryption.Encrypt(encryption, whatHelped),
+            EncryptedNote = note is null ? null : encryption.Encrypt(note),
             ClientEntryId = clientEntryId,
         };
 
@@ -203,17 +205,21 @@ public class DiaryEntriesController(
 
         if (request.Triggers is not null)
         {
-            entry.Triggers = RequireUsableTags(request.Triggers, nameof(request.Triggers));
+            entry.EncryptedTriggers = DiaryTagsEncryption.Encrypt(
+                encryption, RequireUsableTags(request.Triggers, nameof(request.Triggers)));
         }
 
         if (request.WhatHelped is not null)
         {
-            entry.WhatHelped = RequireUsableTags(request.WhatHelped, nameof(request.WhatHelped));
+            entry.EncryptedWhatHelped = DiaryTagsEncryption.Encrypt(
+                encryption, RequireUsableTags(request.WhatHelped, nameof(request.WhatHelped)));
         }
 
         if (request.Note is not null)
         {
-            entry.Note = NormaliseNote(request.Note);
+            var note = NormaliseNote(request.Note);
+
+            entry.EncryptedNote = note is null ? null : encryption.Encrypt(note);
         }
 
         entry.UpdatedAt = clock.GetUtcNow();
@@ -292,16 +298,16 @@ public class DiaryEntriesController(
 
     private DateOnly Today() => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
 
-    private static DiaryEntryResponse Describe(JournalEntry entry, DateOnly today) =>
+    private DiaryEntryResponse Describe(JournalEntry entry, DateOnly today) =>
         new(
             entry.Id.ToString(),
             entry.EntryDate,
             entry.Mood,
             entry.Craving,
             entry.UsedToday,
-            entry.Triggers.Tags,
-            entry.WhatHelped.Tags,
-            entry.Note,
+            DiaryTagsEncryption.Decrypt(encryption, entry.EncryptedTriggers).Tags,
+            DiaryTagsEncryption.Decrypt(encryption, entry.EncryptedWhatHelped).Tags,
+            entry.EncryptedNote is null ? null : encryption.Decrypt(entry.EncryptedNote),
             entry.IsEditableOn(today),
             entry.CreatedAt,
             entry.UpdatedAt);

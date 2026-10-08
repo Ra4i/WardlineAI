@@ -2,12 +2,14 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using WardlineAI.Api.Configuration;
 using WardlineAI.Api.Data;
+using WardlineAI.Api.Services.Encryption;
 
 namespace WardlineAI.Api.Services.Diary;
 
 public sealed class DiaryInsightsService(
     WardlineDbContext database,
     IOptions<DiaryInsightsOptions> options,
+    IEncryptionService encryption,
     TimeProvider clock,
     ILogger<DiaryInsightsService> logger)
 {
@@ -166,8 +168,8 @@ public sealed class DiaryInsightsService(
                 entry.Mood,
                 entry.Craving,
                 entry.UsedToday,
-                entry.Triggers,
-                entry.WhatHelped,
+                entry.EncryptedTriggers,
+                entry.EncryptedWhatHelped,
             })
             .ToListAsync(cancellationToken);
 
@@ -178,8 +180,8 @@ public sealed class DiaryInsightsService(
                 row.Mood,
                 row.Craving,
                 row.UsedToday,
-                row.Triggers.Tags,
-                row.WhatHelped.Tags)),
+                DiaryTagsEncryption.Decrypt(encryption, row.EncryptedTriggers).Tags,
+                DiaryTagsEncryption.Decrypt(encryption, row.EncryptedWhatHelped).Tags)),
         ];
     }
 

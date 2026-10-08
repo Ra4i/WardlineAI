@@ -45,8 +45,8 @@ public class SchemaTests(PostgresFixture fixture)
         {
             "journal_entries",
             [
-                "id", "user_id", "entry_date", "mood", "craving", "used_today", "triggers",
-                "what_helped", "note", "client_entry_id", "created_at", "updated_at",
+                "id", "user_id", "entry_date", "mood", "craving", "used_today", "encrypted_triggers",
+                "encrypted_what_helped", "encrypted_note", "client_entry_id", "created_at", "updated_at",
             ]
         },
         {

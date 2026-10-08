@@ -333,6 +333,18 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<byte[]>("EncryptedNote")
+                        .HasColumnType("bytea")
+                        .HasColumnName("encrypted_note");
+
+                    b.Property<byte[]>("EncryptedTriggers")
+                        .HasColumnType("bytea")
+                        .HasColumnName("encrypted_triggers");
+
+                    b.Property<byte[]>("EncryptedWhatHelped")
+                        .HasColumnType("bytea")
+                        .HasColumnName("encrypted_what_helped");
+
                     b.Property<DateOnly>("EntryDate")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("date")
@@ -342,17 +354,6 @@ namespace WardlineAI.Api.Migrations
                     b.Property<int>("Mood")
                         .HasColumnType("integer")
                         .HasColumnName("mood");
-
-                    b.Property<string>("Note")
-                        .HasColumnType("text")
-                        .HasColumnName("note");
-
-                    b.Property<string>("Triggers")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("jsonb")
-                        .HasColumnName("triggers")
-                        .HasDefaultValueSql("'{\"tags\":[]}'::jsonb");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
@@ -367,13 +368,6 @@ namespace WardlineAI.Api.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
-
-                    b.Property<string>("WhatHelped")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("jsonb")
-                        .HasColumnName("what_helped")
-                        .HasDefaultValueSql("'{\"tags\":[]}'::jsonb");
 
                     b.HasKey("Id")
                         .HasName("pk_journal_entries");

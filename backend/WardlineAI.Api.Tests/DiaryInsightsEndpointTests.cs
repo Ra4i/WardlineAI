@@ -404,8 +404,6 @@ public class DiaryInsightsEndpointTests(PostgresFixture fixture)
                 Mood = mood,
                 Craving = craving,
                 UsedToday = false,
-                Triggers = DiaryTags.Empty,
-                WhatHelped = DiaryTags.Empty,
                 CreatedAt = now,
                 UpdatedAt = now,
             });

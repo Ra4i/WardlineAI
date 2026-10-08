@@ -1,6 +1,5 @@
 namespace WardlineAI.Api.Entities.Diary;
 
-using DiaryTagsEntity = WardlineAI.Api.Entities.DiaryTags;
 using UserEntity = WardlineAI.Api.Entities.User;
 
 public class JournalEntry
@@ -16,10 +15,13 @@ public class JournalEntry
 
     public bool UsedToday { get; set; }
 
-    public DiaryTagsEntity Triggers { get; set; } = DiaryTagsEntity.Empty;
-    public DiaryTagsEntity WhatHelped { get; set; } = DiaryTagsEntity.Empty;
+    // Free text and tags are what a person writes about their recovery, so they
+    // are stored encrypted (IEncryptionService). Triggers and WhatHelped hold a
+    // DiaryTags document as JSON; null reads as "none". Nothing queries inside them.
+    public byte[]? EncryptedTriggers { get; set; }
+    public byte[]? EncryptedWhatHelped { get; set; }
 
-    public string? Note { get; set; }
+    public byte[]? EncryptedNote { get; set; }
 
     public string? ClientEntryId { get; set; }
 

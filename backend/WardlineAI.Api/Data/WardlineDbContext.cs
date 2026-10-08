@@ -203,23 +203,6 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
 
-            foreach (var tags in new[]
-                     {
-                         entity.Property(e => e.Triggers),
-                         entity.Property(e => e.WhatHelped),
-                     })
-            {
-                tags.HasColumnType("jsonb")
-                    .HasDefaultValueSql($"'{DiaryTags.Empty.ToJson()}'::jsonb")
-                    .HasConversion(
-                        value => value.ToJson(),
-                        json => DiaryTags.FromJson(json),
-                        new ValueComparer<DiaryTags>(
-                            (left, right) => left!.Equals(right),
-                            value => value.GetHashCode(),
-                            value => value));
-            }
-
             entity.HasOne(e => e.User)
                 .WithMany(u => u.JournalEntries)
                 .HasForeignKey(e => e.UserId)
