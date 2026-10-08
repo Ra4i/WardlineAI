@@ -23,7 +23,7 @@ from app.risk_predictor_labels import (
 )
 from training.generate_synthetic_risk_data import WINDOW_DAYS, generate_dataset
 
-client = TestClient(app)
+client = TestClient(app, headers={"X-Api-Key": app.state.settings.api_key})
 
 START = date(2026, 3, 2)
 

@@ -1,0 +1,12 @@
+# Local development only. Docker Compose loads this file automatically on top of
+# docker-compose.yml, so `docker compose up` publishes the Postgres and AI
+# service ports to the host (psql, GET http://localhost:8001/health). Leave it
+# out of anything exposed to a network: docker compose -f docker-compose.yml up
+services:
+  postgres:
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+
+  ai-service:
+    ports:
+      - "${AI_SERVICE_PORT:-8001}:8001"

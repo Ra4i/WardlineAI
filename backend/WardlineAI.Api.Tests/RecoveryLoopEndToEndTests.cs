@@ -103,5 +103,6 @@ public class RecoveryLoopEndToEndTests(PostgresFixture postgres, AiServiceFixtur
         configurationOverrides: new Dictionary<string, string?>
         {
             ["AiService:BaseUrl"] = aiService.BaseUrl,
+            ["AiService:ApiKey"] = AiServiceFixture.ApiKey,
         });
 }

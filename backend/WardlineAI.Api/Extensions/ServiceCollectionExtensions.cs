@@ -412,6 +412,7 @@ public static class ServiceCollectionExtensions
 
             client.BaseAddress = new Uri(options.BaseUrl);
             client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+            client.DefaultRequestHeaders.Add(AiServiceClient.ApiKeyHeader, options.ApiKey);
         });
 
         return services;

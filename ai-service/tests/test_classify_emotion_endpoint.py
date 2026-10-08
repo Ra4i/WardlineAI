@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from app.emotion_labels import CRISIS_RISK_TAG, EMOTION_TAGS
 from app.main import app
 
-client = TestClient(app)
+client = TestClient(app, headers={"X-Api-Key": app.state.settings.api_key})
 
 REPRESENTATIVE_MESSAGES: dict[str, str] = {
     "neutral": "Днес бях на работа и след това се прибрах вкъщи.",

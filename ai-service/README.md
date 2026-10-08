@@ -62,10 +62,10 @@ before trusting a retrained artifact.
 
 There is also an older, separate **POST /predict-risk** endpoint
 (`app/risk_prediction.py`) that answers the same kind of question with
-hand-tuned statistical correlation rules instead of a trained model. It is
-what the C# backend's nightly job calls today; `/predict-risk-ml` is not
-wired into that job yet (see `training/train_risk_predictor.py`'s module
-docstring).
+hand-tuned statistical correlation rules instead of a trained model. The
+C# backend does not call it: its risk prediction job calls `/predict-risk-ml`
+(`AiServiceClient.PredictRiskAsync`), and the only other endpoint it calls is
+`/classify-emotion`.
 
 ## Model Limitations
 

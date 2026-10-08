@@ -1,6 +1,8 @@
+import secrets
 from datetime import date
 
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, Request, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.config import Settings
@@ -110,8 +112,30 @@ def create_app() -> FastAPI:
     settings = Settings.from_env()
     settings.validate()
 
-    app = FastAPI(title="WardlineAI AI Service")
+    # The generated docs and schema are routes too, and /health is the only one
+    # that may be open, so they are switched off rather than left unauthenticated.
+    app = FastAPI(title="WardlineAI AI Service", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
+
+    expected_key = settings.api_key.encode()
+
+    # Middleware rather than a route dependency: it runs before the request body
+    # is parsed, so an unauthenticated caller gets a 401 whatever it sends, and
+    # no route can be added later without being covered. /health is the one
+    # exception.
+    @app.middleware("http")
+    async def require_api_key(request: Request, call_next):
+        if request.url.path != "/health":
+            provided = request.headers.get("x-api-key")
+
+            # Compared as bytes: compare_digest raises on a non-ASCII str.
+            if provided is None or not secrets.compare_digest(provided.encode(), expected_key):
+                return JSONResponse(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    content={"detail": "A valid X-Api-Key header is required."},
+                )
+
+        return await call_next(request)
 
     app.state.emotion_classifier = EmotionClassifier(model_path=settings.emotion_model_path)
 

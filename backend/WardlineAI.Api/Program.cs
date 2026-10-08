@@ -4,6 +4,11 @@ using WardlineAI.Api.Configuration;
 using WardlineAI.Api.Extensions;
 using WardlineAI.Api.Hubs;
 
+if (await HealthCheckCommand.RunIfRequestedAsync(args) is { } healthCheckExitCode)
+{
+    return healthCheckExitCode;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.WebHost.ConfigureKestrel(serverOptions =>
@@ -70,5 +75,7 @@ app.MapHub<ChatHub>("/hubs/chat");
 await app.MigrateWardlineDatabaseAsync();
 
 app.Run();
+
+return 0;
 
 public partial class Program;

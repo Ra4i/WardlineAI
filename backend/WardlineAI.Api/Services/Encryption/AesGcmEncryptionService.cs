@@ -31,7 +31,7 @@ public sealed class AesGcmEncryptionService : IEncryptionService
                 "Encryption:Key must be base64-encoded.", exception);
         }
 
-        if (_key.Length is not (16 or 24 or 32))
+        if (!EncryptionOptions.ValidKeyLengthsInBytes.Contains(_key.Length))
         {
             throw new InvalidOperationException(
                 "Encryption:Key must decode to 16, 24 or 32 bytes for AES-128/192/256.");

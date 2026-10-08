@@ -7,6 +7,10 @@ public sealed class AiServiceFixture : IAsyncLifetime
 {
     private const ushort ContainerPort = 8001;
 
+    // The container refuses to start without a key; tests that point the API at
+    // it must send the same one (AiService:ApiKey).
+    public const string ApiKey = "end-to-end-test-ai-service-api-key";
+
     private IContainer _container = null!;
 
     public string BaseUrl => $"http://{_container.Hostname}:{_container.GetMappedPublicPort(ContainerPort)}";
@@ -21,6 +25,7 @@ public sealed class AiServiceFixture : IAsyncLifetime
         await image.CreateAsync();
 
         _container = new ContainerBuilder(image)
+            .WithEnvironment("AI_SERVICE_API_KEY", ApiKey)
             .WithPortBinding(ContainerPort, true)
             .WithWaitStrategy(Wait.ForUnixContainer()
                 .UntilHttpRequestIsSucceeded(request => request.ForPath("/health").ForPort(ContainerPort)))

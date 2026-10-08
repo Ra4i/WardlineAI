@@ -1,11 +1,20 @@
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Options;
+using WardlineAI.Api.Configuration;
 using WardlineAI.Api.Entities.RiskPrediction;
 using WardlineAI.Api.Services.RiskPrediction;
 
 namespace WardlineAI.Api.Services;
 
-public sealed class AiServiceClient(HttpClient httpClient, ILogger<AiServiceClient> logger)
+public sealed class AiServiceClient(
+    HttpClient httpClient, ILogger<AiServiceClient> logger, IOptions<AiServiceOptions> options)
 {
+    public const string ApiKeyHeader = "X-Api-Key";
+
+    // One try plus one retry. Both calls below are idempotent (they read, score
+    // and return; nothing is stored), which is the only reason a retry is safe.
+    private const int MaxAttempts = 2;
+
     public async Task<bool> IsHealthyAsync(CancellationToken cancellationToken = default)
     {
         using var response = await httpClient.GetAsync("/health", cancellationToken);
@@ -24,8 +33,7 @@ public sealed class AiServiceClient(HttpClient httpClient, ILogger<AiServiceClie
 
         try
         {
-            using var response = await httpClient.PostAsJsonAsync(
-                "/predict-risk-ml", request, cancellationToken);
+            using var response = await PostWithOneRetryAsync("/predict-risk-ml", request, cancellationToken);
 
             if (!response.IsSuccessStatusCode)
             {
@@ -87,7 +95,7 @@ public sealed class AiServiceClient(HttpClient httpClient, ILogger<AiServiceClie
 
         try
         {
-            using var response = await httpClient.PostAsJsonAsync("/classify-emotion", request, cancellationToken);
+            using var response = await PostWithOneRetryAsync("/classify-emotion", request, cancellationToken);
 
             if (!response.IsSuccessStatusCode)
             {
@@ -121,6 +129,58 @@ public sealed class AiServiceClient(HttpClient httpClient, ILogger<AiServiceClie
             return null;
         }
     }
+
+    // Retries once, after a short pause, on a timeout, a transport failure or a
+    // 5xx. A 4xx is the caller's mistake and is returned at once. When the retry
+    // fails too, the transport exception propagates or the 5xx response is
+    // returned, so the callers' existing handling (log, return null) still applies.
+    private async Task<HttpResponseMessage> PostWithOneRetryAsync<T>(
+        string path, T body, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            HttpResponseMessage response;
+
+            try
+            {
+                response = await httpClient.PostAsJsonAsync(path, body, cancellationToken);
+            }
+            catch (Exception exception) when (
+                attempt < MaxAttempts
+                && (exception is HttpRequestException or TaskCanceledException)
+                && !cancellationToken.IsCancellationRequested)
+            {
+                // TaskCanceledException is how HttpClient reports a timeout.
+                logger.LogWarning(
+                    "The AI service call to {Path} failed ({Reason}); retrying once.",
+                    path,
+                    exception.GetType().Name);
+
+                await PauseBeforeRetryAsync(cancellationToken);
+
+                continue;
+            }
+
+            if ((int)response.StatusCode >= 500 && attempt < MaxAttempts)
+            {
+                logger.LogWarning(
+                    "The AI service answered {Path} with {StatusCode}; retrying once.",
+                    path,
+                    (int)response.StatusCode);
+
+                response.Dispose();
+
+                await PauseBeforeRetryAsync(cancellationToken);
+
+                continue;
+            }
+
+            return response;
+        }
+    }
+
+    private Task PauseBeforeRetryAsync(CancellationToken cancellationToken) =>
+        Task.Delay(options.Value.RetryDelayMilliseconds, cancellationToken);
 }
 
 file sealed record ClassifyEmotionRequest([property: JsonPropertyName("message")] string Message);

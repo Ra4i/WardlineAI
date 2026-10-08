@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from app import risk_prediction_config as tuning
 from app.main import app
 
-client = TestClient(app)
+client = TestClient(app, headers={"X-Api-Key": app.state.settings.api_key})
 
 START = date(2026, 3, 2)
 
