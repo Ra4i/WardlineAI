@@ -543,6 +543,24 @@ public class DashboardTests
         Assert.Same(presenter.LatestBadge, BadgeCard(presenter));
     }
 
+    [Fact]
+    public void The_badge_card_offers_an_action_only_while_the_gamification_screen_is_shown()
+    {
+        var card = BadgeCard(new DashboardPresenter(AppMode.Problem));
+
+        Assert.Equal(AppFeatures.GamificationEnabled, card.HasAction);
+    }
+
+    [Fact]
+    public void Every_other_card_keeps_its_action()
+    {
+        Assert.All(
+            AppModes.All
+                .SelectMany(mode => new DashboardPresenter(mode).Cards)
+                .Where(card => card.Title != "Последна значка"),
+            card => Assert.True(card.HasAction, card.Title));
+    }
+
     private static DashboardCard ProfileCard(DashboardPresenter presenter) =>
         presenter.Cards.Single(card => card.Title == "Режим");
 

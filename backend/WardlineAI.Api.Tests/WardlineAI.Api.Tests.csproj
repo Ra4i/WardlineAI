@@ -19,6 +19,16 @@
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.11" />
   </ItemGroup>
 
+  <!--
+    The client's bundled crisis-resource fallback is linked in as source (it has
+    no MAUI types) so CrisisResourcesDriftTests can compare it with the seed.
+  -->
+  <ItemGroup>
+    <Compile Include="..\..\client\WardlineAI.Maui\Services\Safety\CrisisResource.cs" Link="ClientFallback\CrisisResource.cs" />
+    <Compile Include="..\..\client\WardlineAI.Maui\Services\Safety\CrisisResourcesService.cs" Link="ClientFallback\CrisisResourcesService.cs" />
+    <Compile Include="..\..\client\WardlineAI.Maui\Services\WardlineApiClient.cs" Link="ClientFallback\WardlineApiClient.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\WardlineAI.Api\WardlineAI.Api.csproj" />
   </ItemGroup>

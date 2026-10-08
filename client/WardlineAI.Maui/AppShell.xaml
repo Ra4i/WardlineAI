@@ -40,6 +40,7 @@
                           Title="{x:Static services:ScreenLabels.Progress}" />
 
             <ShellContent Route="problem-gamification"
+                          IsVisible="{x:Static services:AppFeatures.GamificationEnabled}"
                           Title="{x:Static services:ScreenLabels.Gamification}"
                           ContentTemplate="{DataTemplate gamification:GamificationPage}" />
         </Tab>

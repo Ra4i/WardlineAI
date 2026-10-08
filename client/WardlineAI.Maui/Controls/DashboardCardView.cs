@@ -52,6 +52,13 @@ public sealed class DashboardCardView : Border
             }
         }
 
+        if (!(card.HasAction || card.CanRetry))
+        {
+            Content = body;
+
+            return;
+        }
+
         var action = new Button
         {
             Text = card.CanRetry ? DashboardCard.RetryLabel : card.CurrentActionLabel,

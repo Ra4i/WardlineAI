@@ -32,6 +32,9 @@ public sealed class DashboardCard
 
     public string ActionRoute { get; }
 
+    // False for a card that only displays a value, e.g. one whose target screen is hidden.
+    public bool HasAction { get; init; } = true;
+
     // Shown instead of ActionLabel while the card has no data to act on.
     public string? EmptyActionLabel { get; init; }
 

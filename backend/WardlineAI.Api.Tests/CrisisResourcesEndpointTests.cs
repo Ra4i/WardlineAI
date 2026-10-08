@@ -32,9 +32,11 @@ public class CrisisResourcesEndpointTests(PostgresFixture fixture)
         var resources = await client.GetFromJsonAsync<List<CrisisResourceResponse>>("/crisis-resources");
 
         Assert.NotNull(resources);
-        var bulgaria = Assert.Single(resources, resource => resource.Region == "BG");
+        var emergency = Assert.Single(resources, resource => resource.PhoneNumber == "112");
 
-        Assert.Equal("112", bulgaria.PhoneNumber);
+        Assert.Equal("BG", emergency.Region);
+        Assert.Equal("112 — Единен европейски номер за спешни повиквания", emergency.Name);
+        Assert.Equal("Безплатен, денонощен номер за спешна помощ в България и навсякъде в ЕС.", emergency.Description);
     }
 
     [Fact]

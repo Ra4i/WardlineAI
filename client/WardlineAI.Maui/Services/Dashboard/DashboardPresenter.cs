@@ -23,7 +23,10 @@ public sealed class DashboardPresenter
         new("Прогноза за риск", "Виж дневника", AppRoutes.Tab(AppMode.Problem, Screen.Diary));
 
     private readonly DashboardCard _latestBadge =
-        new("Последна значка", "Виж постиженията", AppRoutes.Tab(AppMode.Problem, Screen.Gamification));
+        new("Последна значка", "Виж постиженията", AppRoutes.Tab(AppMode.Problem, Screen.Gamification))
+        {
+            HasAction = AppFeatures.GamificationEnabled,
+        };
 
     public DashboardPresenter(AppMode mode)
     {

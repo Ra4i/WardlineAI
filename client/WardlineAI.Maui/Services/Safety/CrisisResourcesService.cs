@@ -4,36 +4,27 @@ namespace WardlineAI.Maui.Services.Safety;
 
 public sealed class CrisisResourcesService(WardlineApiClient api)
 {
+    public const string EmergencyNumber = "112";
+
+    // Mirrors the active rows of the backend seed (SeedData.cs); a backend test
+    // fails when the two sets of phone numbers differ.
     public static IReadOnlyList<CrisisResource> BundledFallback { get; } =
     [
         new CrisisResource(
-            "bundled-988",
-            "988 Suicide & Crisis Lifeline",
-            "Free, confidential 24/7 crisis support across the United States.",
-            "988",
-            "https://988lifeline.org",
-            "US"),
-        new CrisisResource(
-            "bundled-crisis-text-line",
-            "Crisis Text Line",
-            "24/7 text-based crisis support.",
-            "741741",
-            "https://www.crisistextline.org",
-            "US"),
-        new CrisisResource(
-            "bundled-samaritans",
-            "Samaritans",
-            "24/7 confidential emotional support in the UK and Ireland.",
-            "116123",
-            "https://www.samaritans.org",
-            "UK"),
-        new CrisisResource(
-            "bundled-iasp",
-            "International Association for Suicide Prevention",
-            "Directory of crisis centres worldwide.",
+            "bundled-112",
+            "112 — Единен европейски номер за спешни повиквания",
+            "Безплатен, денонощен номер за спешна помощ в България и навсякъде в ЕС.",
+            EmergencyNumber,
             null,
-            "https://www.iasp.info/resources/Crisis_Centres/",
-            "GLOBAL"),
+            "BG"),
+    ];
+
+    // The emergency number first, then Bulgarian resources, then the rest;
+    // OrderBy is stable, so each group keeps its order.
+    public static IReadOnlyList<CrisisResource> Ordered(IEnumerable<CrisisResource> resources) =>
+    [
+        .. resources.OrderBy(resource =>
+            resource.PhoneNumber == EmergencyNumber ? 0 : resource.Region == "BG" ? 1 : 2),
     ];
 
     public async Task<IReadOnlyList<CrisisResource>> GetAsync(CancellationToken cancellationToken = default)
