@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using WardlineAI.Api.Configuration;
 
 namespace WardlineAI.Api.Data;
 
@@ -12,7 +13,7 @@ public class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<WardlineDb
             ?? "Host=localhost;Database=wardlineai;Username=postgres;Password=postgres";
 
         var options = new DbContextOptionsBuilder<WardlineDbContext>()
-            .UseNpgsql(connectionString)
+            .UseNpgsql(PostgresConnectionString.ToNpgsql(connectionString))
             .UseSnakeCaseNamingConvention()
             .Options;
 

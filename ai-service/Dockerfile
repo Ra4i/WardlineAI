@@ -17,4 +17,6 @@ COPY models ./models
 
 EXPOSE 8001
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001"]
+# A host that assigns the port through PORT (Render does) wins; otherwise 8001.
+# sh -c so ${PORT:-8001} is expanded, and exec so uvicorn is PID 1 and gets signals.
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8001}"]

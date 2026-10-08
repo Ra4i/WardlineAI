@@ -108,7 +108,7 @@ public static class ServiceCollectionExtensions
             var databaseOptions = provider.GetRequiredService<IOptions<DatabaseOptions>>().Value;
 
             options
-                .UseNpgsql(databaseOptions.ConnectionString)
+                .UseNpgsql(PostgresConnectionString.ToNpgsql(databaseOptions.ConnectionString))
                 .UseSnakeCaseNamingConvention();
         });
 

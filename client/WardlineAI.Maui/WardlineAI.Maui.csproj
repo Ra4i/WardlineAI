@@ -39,9 +39,13 @@
 
         dotnet build -p:WardlineApiBaseUrl=http://192.168.0.42:5242
 
-      Plain HTTP for local development only — AndroidManifest.xml opts into
-      cleartext traffic to match, and both must change together when this points
-      at a deployed API over HTTPS.
+      The default below is the Android emulator's alias for the development
+      machine, so a fresh checkout works against `dotnet run` on the host.
+      Plain HTTP is allowed only in Debug builds and only to 10.0.2.2 and
+      localhost (Platforms/Android/NetworkSecurity). A Release build must point
+      at an https:// address, because Release permits no cleartext traffic at
+      all; the SignalR chat connection follows the same address, so https:// also
+      means wss://.
 
       Either way the value is still compiled in, so changing it needs a
       rebuild and redeploy — that part is inherent to a mobile client, not
@@ -50,8 +54,35 @@
       http://localhost:5242 as your .csproj.user override is the fix that
       stops it moving at all.
     -->
-    <WardlineApiBaseUrl Condition="'$(WardlineApiBaseUrl)' == ''">http://192.168.0.3:5242</WardlineApiBaseUrl>
+    <WardlineApiBaseUrl Condition="'$(WardlineApiBaseUrl)' == ''">http://10.0.2.2:5242</WardlineApiBaseUrl>
   </PropertyGroup>
+
+  <!--
+    Android's network security config decides which hosts may use plain HTTP.
+    There is one resource, res/xml/network_security_config.xml, whose content
+    depends on the build configuration: Debug allows cleartext to 10.0.2.2 and
+    localhost only, everything else allows none. Android ignores
+    usesCleartextTraffic once a network security config is present, so the
+    manifest names the config rather than setting that flag.
+  -->
+  <ItemGroup Condition="$(TargetFramework.Contains('-android'))">
+    <AndroidResource Include="Platforms\Android\NetworkSecurity\network_security_config.debug.xml"
+                     Link="Platforms\Android\Resources\xml\network_security_config.xml"
+                     Condition="'$(Configuration)' == 'Debug'" />
+    <AndroidResource Include="Platforms\Android\NetworkSecurity\network_security_config.release.xml"
+                     Link="Platforms\Android\Resources\xml\network_security_config.xml"
+                     Condition="'$(Configuration)' != 'Debug'" />
+  </ItemGroup>
+
+  <!--
+    A Release APK that points at plain HTTP builds fine but cannot reach its
+    API, which is easy to miss until it is installed. Warn rather than fail so
+    CI, which builds Release with the default address, stays green.
+  -->
+  <Target Name="WarnAboutCleartextApiInRelease" BeforeTargets="CoreCompile"
+          Condition="'$(Configuration)' != 'Debug' and !$(WardlineApiBaseUrl.StartsWith('https://', System.StringComparison.OrdinalIgnoreCase))">
+    <Warning Text="WardlineApiBaseUrl is '$(WardlineApiBaseUrl)'. This build permits no cleartext traffic, so the app will not reach an http:// API. Pass -p:WardlineApiBaseUrl=https://your-api-host for a Release build." />
+  </Target>
 
   <ItemGroup>
     <!--

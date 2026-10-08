@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Every non-Debug build (see WardlineAI.Maui.csproj). No cleartext traffic to
+     any host: the API must be reached over HTTPS. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

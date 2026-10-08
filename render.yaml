@@ -1,0 +1,89 @@
+# Render Blueprint for WardlineAI. It describes the deployment; applying it is
+# a manual step in the Render dashboard (see docs/DEPLOY.md). No secret value
+# appears in this file: every `sync: false` entry is asked for in the dashboard
+# when the Blueprint is first created.
+#
+# Keys used here (type, name, runtime, plan, region, dockerfilePath,
+# dockerContext, healthCheckPath, autoDeployTrigger, envVars with key / value /
+# sync, fromDatabase with name / property, and a database with name / plan /
+# region / ipAllowList) were checked against Render's published schema,
+# https://render.com/schema/render.yaml.json.
+#
+# Set manually in the dashboard, not here:
+#   - AiService__BaseUrl and AllowedHosts on the API: they hold the public URLs,
+#     which are only known once the services exist.
+#   - Anything about custom domains.
+#
+# Not verified (no way to check without deploying): that a free web service can
+# be created in the chosen region, and that the internal connection string is
+# what `fromDatabase.property: connectionString` returns.
+
+databases:
+  - name: wardlineai-db
+    plan: free
+    region: frankfurt
+    # No external connections. The API reaches the database over Render's
+    # private network. To run psql or `dotnet ef` from your own machine, add an
+    # entry in the dashboard (Database > Access Control) and remove it after.
+    ipAllowList: []
+
+services:
+  # --- AI service (FastAPI) --------------------------------------------------
+  - type: web
+    name: wardlineai-ai
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./ai-service/Dockerfile
+    dockerContext: ./ai-service
+    healthCheckPath: /health
+    # Quoted: an unquoted off is a boolean in YAML. A push must not redeploy by
+    # itself on demo day; deploy from the dashboard.
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PORT
+        value: "10000"
+      # Shared secret. The API must be given the same value (AiService__ApiKey).
+      - key: AI_SERVICE_API_KEY
+        sync: false
+
+  # --- API (ASP.NET Core) ----------------------------------------------------
+  - type: web
+    name: wardlineai-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./backend/WardlineAI.Api/Dockerfile
+    dockerContext: ./backend/WardlineAI.Api
+    healthCheckPath: /health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      # The proxy in front of the API sets X-Forwarded-For / X-Forwarded-Proto;
+      # without this every client shares the proxy's address in the per-IP rate
+      # limits. See the trade-off in Program.cs.
+      - key: ForwardedHeaders__Enabled
+        value: "true"
+      - key: Database__ConnectionString
+        fromDatabase:
+          name: wardlineai-db
+          property: connectionString
+      # Public URL of the AI service, https://<its-name>.onrender.com.
+      - key: AiService__BaseUrl
+        sync: false
+      # Must equal the AI service's AI_SERVICE_API_KEY.
+      - key: AiService__ApiKey
+        sync: false
+      - key: Jwt__SigningKey
+        sync: false
+      # Never change this after the first deploy: stored contact details are
+      # encrypted with it.
+      - key: Encryption__Key
+        sync: false
+      # The API's own host name, e.g. wardlineai-api.onrender.com (semicolon
+      # separated for several). Use * until the first deploy has succeeded.
+      - key: AllowedHosts
+        sync: false

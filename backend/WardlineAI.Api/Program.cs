@@ -12,6 +12,13 @@ if (await HealthCheckCommand.RunIfRequestedAsync(args) is { } healthCheckExitCod
 
 var builder = WebApplication.CreateBuilder(args);
 
+// A host that assigns the port through PORT (Render does) wins over the
+// default; without PORT nothing changes.
+if (ListenPort.UrlFor(Environment.GetEnvironmentVariable("PORT")) is { } listenUrl)
+{
+    builder.WebHost.UseUrls(listenUrl);
+}
+
 builder.WebHost.ConfigureKestrel(serverOptions =>
 {
     serverOptions.Limits.MaxRequestBodySize = RequestLimits.MaxBodyBytes;
