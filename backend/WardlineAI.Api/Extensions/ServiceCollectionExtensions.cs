@@ -381,6 +381,22 @@ public static class ServiceCollectionExtensions
                     });
             });
 
+            // Keyed by IP alone, never by user: the point is to cap how many
+            // sessions one address can mint, and a caller may already hold one.
+            options.AddPolicy("session", httpContext =>
+            {
+                var rateLimiting = RateLimitingOptionsFor(httpContext);
+
+                return RateLimitPartition.GetFixedWindowLimiter(
+                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = rateLimiting.SessionPermitLimit,
+                        Window = TimeSpan.FromSeconds(rateLimiting.SessionWindowSeconds),
+                        QueueLimit = 0,
+                    });
+            });
+
             options.AddPolicy("sos", httpContext =>
             {
                 var rateLimiting = RateLimitingOptionsFor(httpContext);

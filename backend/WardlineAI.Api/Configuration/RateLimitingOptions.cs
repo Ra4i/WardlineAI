@@ -24,6 +24,14 @@ public class RateLimitingOptions
     [Range(1, 3600)]
     public int ChatWindowSeconds { get; set; } = 60;
 
+    // POST /session creates a user row for every call and needs no token, so it
+    // gets its own, stricter limit per client IP.
+    [Range(1, 1_000_000)]
+    public int SessionPermitLimit { get; set; } = 10;
+
+    [Range(1, 3600)]
+    public int SessionWindowSeconds { get; set; } = 60;
+
     [Range(0, 1000)]
     public int QueueLimit { get; set; } = 5;
 }

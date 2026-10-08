@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.HttpOverrides;
 using Scalar.AspNetCore;
 using WardlineAI.Api.Configuration;
 using WardlineAI.Api.Extensions;
@@ -15,6 +16,31 @@ builder.WebHost.ConfigureKestrel(serverOptions =>
 {
     serverOptions.Limits.MaxRequestBodySize = RequestLimits.MaxBodyBytes;
 });
+
+// Behind a reverse proxy every request arrives from the proxy's address, so
+// per-IP rate limits would share one bucket. Off unless ForwardedHeaders:Enabled
+// is true. The flag is read late (here and after Build) so that it sees the
+// final configuration, test overrides included.
+builder.Services.AddOptions<ForwardedHeadersOptions>()
+    .Configure<IConfiguration>((options, configuration) =>
+    {
+        if (!configuration.GetValue<bool>("ForwardedHeaders:Enabled"))
+        {
+            return;
+        }
+
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+
+        // Trade-off: a PaaS does not tell us its proxy's address, so the
+        // known-proxy and known-network lists are cleared and the headers are
+        // trusted from any sender. That is only safe while the app can be
+        // reached solely through the proxy. If a client can connect directly,
+        // it can send its own X-Forwarded-For and pick its own rate-limit
+        // bucket. With the default ForwardLimit of 1, only the right-most
+        // X-Forwarded-For entry (the one the nearest proxy appended) is used.
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+    });
 
 builder.Services.AddWardlineOptions(builder.Configuration, builder.Environment);
 builder.Services.AddWardlineDatabase();
@@ -50,6 +76,12 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
+// First, so everything after it (logging, rate limiting) sees the real client.
+if (app.Configuration.GetValue<bool>("ForwardedHeaders:Enabled"))
+{
+    app.UseForwardedHeaders();
+}
 
 app.UseWardlineRequestLogging();
 app.UseExceptionHandler();

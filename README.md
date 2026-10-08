@@ -50,6 +50,8 @@ Open `.env` and replace every `CHANGE_ME`. Nothing in `.env.example` is a real s
 | `POSTGRES_PORT` | Host port for Postgres (local development only, from `docker-compose.override.yml`). |
 | `API_PORT` | Host port for the API. The container listens on 8080. Default `5242` matches the client's built-in default. |
 | `ASPNETCORE_ENVIRONMENT` | `Production` (default) or `Development`. Development also serves the API docs (see [Troubleshooting](#troubleshooting)). |
+| `ALLOWED_HOSTS` | Host names the API answers to, separated by `;`, without ports. `*` (default) accepts any. If you restrict it, keep `localhost` in the list: the container health check calls it. |
+| `FORWARDED_HEADERS_ENABLED` | `false` by default. Set to `true` only behind a reverse proxy that sets `X-Forwarded-For`/`X-Forwarded-Proto`, so per-IP rate limits (including the 10-per-minute limit on `POST /session`) see the real client. It trusts those headers from any sender, so use it only when the API is reachable solely through that proxy. |
 | `JWT_SIGNING_KEY` | Signs session tokens. At least 32 characters; the API refuses to start otherwise. |
 | `ENCRYPTION_KEY` | Encrypts sensitive fields (AES-GCM). Base64 that decodes to 32 bytes. |
 | `AI_SERVICE_API_KEY` | Shared secret between the backend and the AI service (sent as `X-Api-Key`). At least 16 characters; both services refuse to start otherwise. |

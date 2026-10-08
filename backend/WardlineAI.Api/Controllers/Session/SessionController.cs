@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using WardlineAI.Api.Authentication;
 using WardlineAI.Api.Data;
 
@@ -11,6 +12,7 @@ public class SessionController(WardlineDbContext database, SessionTokenService t
 {
     [HttpPost]
     [AllowAnonymous]
+    [EnableRateLimiting("session")]
     [ProducesResponseType<SessionResponse>(StatusCodes.Status201Created)]
     public async Task<IActionResult> Create(CancellationToken cancellationToken)
     {
