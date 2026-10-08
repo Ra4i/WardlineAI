@@ -14,6 +14,8 @@ public sealed class SosNotificationService(
     TimeProvider clock,
     ILogger<SosNotificationService> logger)
 {
+    private const string Subject = "WardlineAI SOS alert";
+
     private const string MessageBody =
         "This is an automated alert from WardlineAI: someone who lists you as a "
         + "trusted contact has triggered their SOS button. Please check on them.";
@@ -70,13 +72,56 @@ public sealed class SosNotificationService(
 
         var attempts = 0;
 
-        for (var attempt = 1; attempt <= _options.MaxAttempts; attempt++)
+        // Email goes first: it is the only channel with a real provider today.
+        // A channel whose sender is only the logging stub is skipped, not retried.
+        if (emailAddress is not null && email.IsConfigured)
         {
-            attempts = attempt;
+            var (sent, used) = await SendWithRetriesAsync(
+                () => email.SendAsync(emailAddress, Subject, MessageBody, cancellationToken),
+                "email",
+                cancellationToken);
 
-            if (await TrySendAsync(() => sms.SendAsync(phoneNumber, MessageBody, cancellationToken), "SMS", attempt))
+            attempts += used;
+
+            if (sent)
             {
                 return (true, attempts);
+            }
+        }
+
+        if (sms.IsConfigured)
+        {
+            var (sent, used) = await SendWithRetriesAsync(
+                () => sms.SendAsync(phoneNumber, MessageBody, cancellationToken),
+                "SMS",
+                cancellationToken);
+
+            attempts += used;
+
+            if (sent)
+            {
+                return (true, attempts);
+            }
+        }
+
+        if (attempts == 0)
+        {
+            logger.LogWarning(
+                "An SOS alert could not be sent: no delivery channel is configured for the contact "
+                + "(set Email:ApiKey, and give the contact an email).");
+        }
+
+        return (false, attempts);
+    }
+
+    private async Task<(bool Succeeded, int Attempts)> SendWithRetriesAsync(
+        Func<Task<bool>> send, string channel, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; attempt <= _options.MaxAttempts; attempt++)
+        {
+            if (await TrySendAsync(send, channel, attempt))
+            {
+                return (true, attempt);
             }
 
             if (attempt < _options.MaxAttempts)
@@ -85,22 +130,7 @@ public sealed class SosNotificationService(
             }
         }
 
-        // Email is a last resort after SMS retries are exhausted, and gets a
-        // single attempt.
-        if (emailAddress is not null)
-        {
-            attempts++;
-
-            if (await TrySendAsync(
-                    () => email.SendAsync(emailAddress, "WardlineAI SOS alert", MessageBody, cancellationToken),
-                    "email",
-                    attempts))
-            {
-                return (true, attempts);
-            }
-        }
-
-        return (false, attempts);
+        return (false, _options.MaxAttempts);
     }
 
     private async Task<bool> TrySendAsync(Func<Task<bool>> send, string channel, int attempt)

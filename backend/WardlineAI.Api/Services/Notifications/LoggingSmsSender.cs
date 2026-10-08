@@ -2,6 +2,8 @@ namespace WardlineAI.Api.Services.Notifications;
 
 public sealed class LoggingSmsSender(ILogger<LoggingSmsSender> logger) : ISmsSender
 {
+    public bool IsConfigured => false;
+
     public Task<bool> SendAsync(
         string phoneNumber, string message, CancellationToken cancellationToken = default)
     {

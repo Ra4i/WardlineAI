@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -78,6 +79,12 @@ public static class ServiceCollectionExtensions
 
         services.AddOptions<SosNotificationOptions>()
             .Bind(configuration.GetSection(SosNotificationOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        // No ApiKey is valid: it keeps the logging email stub (AddWardlineSosNotifications).
+        services.AddOptions<EmailOptions>()
+            .Bind(configuration.GetSection(EmailOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
@@ -327,7 +334,23 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddWardlineSosNotifications(this IServiceCollection services)
     {
         services.AddSingleton<ISmsSender, LoggingSmsSender>();
-        services.AddSingleton<IEmailSender, LoggingEmailSender>();
+
+        services.AddHttpClient<HttpEmailSender>((provider, client) =>
+        {
+            var options = provider.GetRequiredService<IOptions<EmailOptions>>().Value;
+
+            client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", options.ApiKey);
+            // Resend rejects requests without a User-Agent.
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("WardlineAI");
+        });
+
+        // Scoped, not singleton: the typed HttpClient must be re-resolved so its
+        // handler is recycled. The real sender is used only when a key is set.
+        services.AddScoped<IEmailSender>(provider =>
+            provider.GetRequiredService<IOptions<EmailOptions>>().Value.IsConfigured
+                ? provider.GetRequiredService<HttpEmailSender>()
+                : ActivatorUtilities.CreateInstance<LoggingEmailSender>(provider));
 
         services.AddScoped<SosNotificationService>();
         services.AddSingleton<SosNotificationQueue>();

@@ -51,6 +51,8 @@ services:
       Jwt__SigningKey: ${JWT_SIGNING_KEY}
       Encryption__Key: ${ENCRYPTION_KEY}
       AiService__ApiKey: ${AI_SERVICE_API_KEY}
+      Email__ApiKey: ${EMAIL_API_KEY:-}
+      Email__FromAddress: ${EMAIL_FROM_ADDRESS:-onboarding@resend.dev}
       AllowedHosts: ${ALLOWED_HOSTS:-*}
       ForwardedHeaders__Enabled: ${FORWARDED_HEADERS_ENABLED:-false}
     ports:

@@ -97,7 +97,10 @@ public class SafeModeInactivityJobTests(PostgresFixture fixture)
     [Fact]
     public async Task A_breach_produces_a_tracked_delivery_attempt_rather_than_silence()
     {
-        using var factory = new WardlineApiFactory(connectionString: fixture.ConnectionString);
+        // A configured sender that fails: an unconfigured logging stub is now
+        // skipped, so it would record no attempt at all.
+        using var factory = new WardlineApiFactory(
+            connectionString: fixture.ConnectionString, smsSender: ScriptedSmsSender.AlwaysFails(attempts: 3));
 
         var client = await SignedInAsync(factory);
         var contact = await CreateContactAsync(client);

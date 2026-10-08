@@ -13,6 +13,7 @@ public class WardlineApiFactory(
     IAlertService? alertService = null,
     ISmsSender? smsSender = null,
     IEmailSender? emailSender = null,
+    HttpMessageHandler? emailHandler = null,
     IReadOnlyDictionary<string, string?>? configurationOverrides = null)
     : WebApplicationFactory<Program>
 {
@@ -35,6 +36,16 @@ public class WardlineApiFactory(
                 }));
         }
 
+        if (emailHandler is not null)
+        {
+            // A key makes the real HttpEmailSender the registered IEmailSender.
+            builder.ConfigureAppConfiguration((_, configuration) =>
+                configuration.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Email:ApiKey"] = "test-only-email-api-key",
+                }));
+        }
+
         if (configurationOverrides is not null)
         {
             builder.ConfigureAppConfiguration((_, configuration) =>
@@ -49,6 +60,12 @@ public class WardlineApiFactory(
             {
                 services.AddHttpClient<AiServiceClient>()
                     .ConfigurePrimaryHttpMessageHandler(() => aiHandler);
+            }
+
+            if (emailHandler is not null)
+            {
+                services.AddHttpClient<HttpEmailSender>()
+                    .ConfigurePrimaryHttpMessageHandler(() => emailHandler);
             }
 
             if (alertService is not null)

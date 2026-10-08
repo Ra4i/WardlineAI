@@ -61,8 +61,11 @@ public class SosNotificationServiceTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task An_email_fallback_after_sms_exhausts_still_reaches_the_contact()
+    public async Task Email_is_tried_first_and_a_delivered_email_means_sms_is_not_attempted()
     {
+        // Was "An_email_fallback_after_sms_exhausts_...": email now goes before
+        // SMS. The original assertions (Sent, one email attempt) are unchanged;
+        // the SMS assertion is added.
         var sms = ScriptedSmsSender.AlwaysFails(attempts: 3);
         var email = new ScriptedEmailSender(result: true);
         using var factory = new WardlineApiFactory(
@@ -77,6 +80,154 @@ public class SosNotificationServiceTests(PostgresFixture fixture)
         var stored = await LoadEventAsync(eventId);
         Assert.Equal(SosNotificationStatuses.Sent, stored.NotificationStatus);
         Assert.Equal(1, email.Attempts);
+        Assert.Equal(0, sms.Attempts);
+    }
+
+    [Fact]
+    public async Task Sms_is_the_fallback_when_every_email_attempt_fails()
+    {
+        var sms = ScriptedSmsSender.AlwaysSucceeds();
+        var email = new ScriptedEmailSender(result: false);
+        using var factory = new WardlineApiFactory(
+            connectionString: fixture.ConnectionString, smsSender: sms, emailSender: email);
+
+        var client = await SignedInAsync(factory);
+        await CreateContactAsync(client, withEmail: true);
+        var eventId = await TriggerSosAsync(client);
+
+        await NotifyAsync(factory, eventId);
+
+        var stored = await LoadEventAsync(eventId);
+        Assert.Equal(SosNotificationStatuses.Sent, stored.NotificationStatus);
+        Assert.Equal(3, email.Attempts);
+        Assert.Equal(1, sms.Attempts);
+        Assert.Equal(4, stored.NotificationAttempts);
+    }
+
+    [Fact]
+    public async Task A_real_email_sender_alone_delivers_while_the_sms_stub_is_skipped()
+    {
+        var handler = ScriptedEmailHandler.Always(System.Net.HttpStatusCode.OK);
+        using var factory = new WardlineApiFactory(connectionString: fixture.ConnectionString, emailHandler: handler);
+
+        var client = await SignedInAsync(factory);
+        await CreateContactAsync(client, withEmail: true);
+        var eventId = await TriggerSosAsync(client);
+
+        await NotifyAsync(factory, eventId);
+
+        var stored = await LoadEventAsync(eventId);
+        Assert.Equal(SosNotificationStatuses.Sent, stored.NotificationStatus);
+        Assert.Equal(1, stored.NotificationAttempts);
+
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal("Bearer", request.Authorization?.Scheme);
+        Assert.Equal("test-only-email-api-key", request.Authorization?.Parameter);
+        Assert.False(string.IsNullOrWhiteSpace(request.UserAgent));
+    }
+
+    [Fact]
+    public async Task The_alert_email_carries_only_the_fixed_text()
+    {
+        var handler = ScriptedEmailHandler.Always(System.Net.HttpStatusCode.OK);
+        using var factory = new WardlineApiFactory(connectionString: fixture.ConnectionString, emailHandler: handler);
+
+        var client = await SignedInAsync(factory);
+        await CreateContactAsync(client, withEmail: true);
+        var eventId = await TriggerSosAsync(client);
+
+        await NotifyAsync(factory, eventId);
+
+        using var json = System.Text.Json.JsonDocument.Parse(Assert.Single(handler.Requests).Body);
+        Assert.Equal("WardlineAI SOS alert", json.RootElement.GetProperty("subject").GetString());
+        Assert.Equal(
+            "This is an automated alert from WardlineAI: someone who lists you as a trusted contact "
+            + "has triggered their SOS button. Please check on them.",
+            json.RootElement.GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public async Task A_500_followed_by_a_200_is_sent_after_a_retry()
+    {
+        var handler = new ScriptedEmailHandler()
+            .Then(System.Net.HttpStatusCode.InternalServerError)
+            .Then(System.Net.HttpStatusCode.OK);
+        using var factory = new WardlineApiFactory(connectionString: fixture.ConnectionString, emailHandler: handler);
+
+        var client = await SignedInAsync(factory);
+        await CreateContactAsync(client, withEmail: true);
+        var eventId = await TriggerSosAsync(client);
+
+        await NotifyAsync(factory, eventId);
+
+        var stored = await LoadEventAsync(eventId);
+        Assert.Equal(SosNotificationStatuses.Sent, stored.NotificationStatus);
+        Assert.Equal(2, stored.NotificationAttempts);
+        Assert.Equal(2, handler.Requests.Count);
+    }
+
+    [Fact]
+    public async Task A_401_fails_the_event_without_throwing_and_the_sos_request_and_crisis_resources_still_succeed()
+    {
+        var handler = ScriptedEmailHandler.Always(System.Net.HttpStatusCode.Unauthorized);
+
+        await AssertEveryFailureLeavesTheSosPathIntactAsync(handler);
+    }
+
+    [Fact]
+    public async Task A_provider_timeout_fails_the_event_without_throwing_and_the_sos_path_stays_intact()
+    {
+        var handler = new ScriptedEmailHandler().ThenTimesOut();
+
+        await AssertEveryFailureLeavesTheSosPathIntactAsync(handler);
+    }
+
+    [Fact]
+    public async Task A_provider_that_cannot_be_reached_fails_the_event_and_the_sos_path_stays_intact()
+    {
+        var handler = new ScriptedEmailHandler().ThenCannotConnect();
+
+        await AssertEveryFailureLeavesTheSosPathIntactAsync(handler);
+    }
+
+    [Fact]
+    public async Task With_no_delivery_channel_configured_the_event_fails_without_any_attempt()
+    {
+        using var factory = new WardlineApiFactory(connectionString: fixture.ConnectionString);
+
+        var client = await SignedInAsync(factory);
+        await CreateContactAsync(client, withEmail: true);
+        var eventId = await TriggerSosAsync(client);
+
+        await NotifyAsync(factory, eventId);
+
+        var stored = await LoadEventAsync(eventId);
+        Assert.Equal(SosNotificationStatuses.Failed, stored.NotificationStatus);
+        Assert.Equal(0, stored.NotificationAttempts);
+    }
+
+    private async Task AssertEveryFailureLeavesTheSosPathIntactAsync(ScriptedEmailHandler handler)
+    {
+        using var factory = new WardlineApiFactory(connectionString: fixture.ConnectionString, emailHandler: handler);
+
+        var client = await SignedInAsync(factory);
+        await CreateContactAsync(client, withEmail: true);
+
+        var sosResponse = await client.PostAsync("/sos-events", null);
+        Assert.Equal(System.Net.HttpStatusCode.Created, sosResponse.StatusCode);
+
+        var sos = await sosResponse.Content.ReadFromJsonAsync<SosEventResponse>();
+
+        var resourcesResponse = await client.GetAsync("/crisis-resources");
+        Assert.Equal(System.Net.HttpStatusCode.OK, resourcesResponse.StatusCode);
+        Assert.NotEmpty((await resourcesResponse.Content.ReadFromJsonAsync<List<CrisisResourceResponse>>())!);
+
+        await NotifyAsync(factory, sos!.Id);
+
+        var stored = await LoadEventAsync(sos.Id);
+        Assert.Equal(SosNotificationStatuses.Failed, stored.NotificationStatus);
+        Assert.Equal(3, stored.NotificationAttempts);
+        Assert.Equal(3, handler.Requests.Count);
     }
 
     [Fact]
