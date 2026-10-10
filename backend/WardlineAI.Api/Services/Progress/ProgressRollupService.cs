@@ -60,6 +60,11 @@ public sealed class ProgressRollupService(
         return rolled;
     }
 
+    // One person's day only, for callers (the demo seeder) that must not touch
+    // anyone else's snapshots.
+    public Task RollUpUserDayAsync(Guid userId, DateOnly day, CancellationToken cancellationToken = default) =>
+        RollUpUserAsync(userId, day, clock.GetUtcNow(), cancellationToken);
+
     private async Task<List<Guid>> UsersWithSignalAsync(DateOnly day, CancellationToken cancellationToken)
     {
         var diaryUsers = database.JournalEntries

@@ -120,6 +120,40 @@ or copy `client/WardlineAI.Maui/WardlineAI.Maui.csproj.user.example` to `Wardlin
 
 The app talks plain HTTP: `AndroidManifest.xml` allows cleartext traffic for local development. Running the app on an emulator from your IDE is untested here: no script or CI step covers it. On first launch the app creates an anonymous session.
 
+### 6. Fill the app with demo data (optional)
+
+For a demo you want a device that already has a risk assessment, a plan with some tasks done, three weeks of diary entries with a visible pattern, progress and insights. There is no endpoint for this (an anonymous API must not have one); it is a command that runs once from your machine and exits.
+
+The flow: start the stack, **launch the app once** (it creates its anonymous user), run the seeder, then pull to refresh in the app.
+
+The command needs three settings, set for this one shell session only (never write them to a file other than `.env`): the database, the **same** `ENCRYPTION_KEY` the API uses (diary notes are encrypted, so a different key makes them unreadable), and the explicit opt-in. With the default override file Postgres is published on `localhost:5432`; take the values from your `.env`.
+
+```bash
+export Demo__SeedEnabled=true
+export Database__ConnectionString='Host=localhost;Port=5432;Database=<POSTGRES_DB>;Username=<POSTGRES_USER>;Password=<POSTGRES_PASSWORD>'
+export Encryption__Key='<ENCRYPTION_KEY from .env>'
+dotnet run --project backend/WardlineAI.Api -- seed-demo
+```
+
+```powershell
+$env:Demo__SeedEnabled = "true"
+$env:Database__ConnectionString = "Host=localhost;Port=5432;Database=<POSTGRES_DB>;Username=<POSTGRES_USER>;Password=<POSTGRES_PASSWORD>"
+$env:Encryption__Key = "<ENCRYPTION_KEY from .env>"
+dotnet run --project backend/WardlineAI.Api -- seed-demo
+```
+
+Options, after `--`:
+
+| Option | Meaning |
+| --- | --- |
+| *(none)* | Seed the only active user. Refuses if more than one exists, and lists the newest ones. |
+| `--user-id <guid>` | Seed that user (use it when the database has several). |
+| `--reset` | First delete that user's assessments, plans and tasks, diary entries, progress snapshots, insights, risk forecast, points and badges, then re-create everything. Without it the command refuses if any of that already exists. |
+
+What it creates for the user (mode set to Problem): one moderate risk assessment and its generated action plan (some tasks done), 21 diary entries ending today with short fictional Bulgarian notes and a craving spike on Fridays, a progress snapshot per day, the diary insights the app derives from them, and the points and badges the normal rules award. Everything goes through the same services as the API, so encryption is applied. Dates are relative to now and all choices come from a fixed random seed, so a re-run gives the same data. The risk forecast needs the AI service; if it is not reachable the command says so and skips it. The command prints counts and the user id, never a token, key or connection string.
+
+It refuses unless `Demo__SeedEnabled` is exactly `true`, so it cannot run by accident. Unset it afterwards (`unset Demo__SeedEnabled`, or `Remove-Item Env:Demo__SeedEnabled`). If it prints `Seeding failed (...)`, check that the database is reachable and migrated (start the app once) and that the key matches.
+
 ## Tests
 
 Backend (Docker must be running; the schema and migration tests start their own PostgreSQL):

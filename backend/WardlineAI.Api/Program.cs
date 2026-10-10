@@ -67,6 +67,7 @@ builder.Services.AddWardlineGamification();
 builder.Services.AddWardlineChallenges();
 builder.Services.AddWardlineSosNotifications();
 builder.Services.AddWardlineRateLimiting();
+builder.Services.AddWardlineDemoSeeding();
 
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
@@ -83,6 +84,12 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
+// A one-off command: handled before the web host starts, then the process exits.
+if (await SeedDemoCommand.RunIfRequestedAsync(args, app.Services, app.Configuration, Console.Out) is { } seedExitCode)
+{
+    return seedExitCode;
+}
 
 // First, so everything after it (logging, rate limiting) sees the real client.
 if (app.Configuration.GetValue<bool>("ForwardedHeaders:Enabled"))

@@ -14,6 +14,7 @@ using WardlineAI.Api.Configuration;
 using WardlineAI.Api.Data;
 using WardlineAI.Api.Errors;
 using WardlineAI.Api.Services.Chat;
+using WardlineAI.Api.Services.Demo;
 using WardlineAI.Api.Services.Diary;
 using WardlineAI.Api.Services.Progress;
 using WardlineAI.Api.Services.RiskPrediction;
@@ -309,6 +310,14 @@ public static class ServiceCollectionExtensions
         services.AddScoped<SafeModeInactivityService>();
         services.AddSingleton<SafeModeInactivityCheckJob>();
         services.AddHostedService(provider => provider.GetRequiredService<SafeModeInactivityCheckJob>());
+
+        return services;
+    }
+
+    // Not reachable from any route: only the seed-demo command resolves it.
+    public static IServiceCollection AddWardlineDemoSeeding(this IServiceCollection services)
+    {
+        services.AddScoped<DemoDataSeeder>();
 
         return services;
     }
