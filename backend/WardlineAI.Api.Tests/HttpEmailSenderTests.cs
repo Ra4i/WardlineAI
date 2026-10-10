@@ -19,7 +19,7 @@ public class HttpEmailSenderTests
 
         var sent = await CreateSender(handler).SendAsync(Address, "Subject line", "Body text");
 
-        Assert.True(sent);
+        Assert.Equal(EmailSendResult.Delivered, sent);
 
         var request = Assert.Single(handler.Requests);
         Assert.Equal(HttpMethod.Post, request.Method);
@@ -36,33 +36,37 @@ public class HttpEmailSenderTests
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.Unauthorized)]
-    [InlineData(HttpStatusCode.Forbidden)]
-    [InlineData(HttpStatusCode.UnprocessableEntity)]
-    [InlineData(HttpStatusCode.TooManyRequests)]
-    [InlineData(HttpStatusCode.InternalServerError)]
-    [InlineData(HttpStatusCode.Accepted)]
-    public async Task Any_answer_other_than_200_is_not_a_delivery_and_does_not_throw(HttpStatusCode status)
+    [InlineData(HttpStatusCode.Unauthorized, EmailSendResult.Permanent)]
+    [InlineData(HttpStatusCode.Forbidden, EmailSendResult.Permanent)]
+    [InlineData(HttpStatusCode.UnprocessableEntity, EmailSendResult.Permanent)]
+    [InlineData(HttpStatusCode.TooManyRequests, EmailSendResult.Permanent)]
+    [InlineData(HttpStatusCode.Accepted, EmailSendResult.Permanent)]
+    [InlineData(HttpStatusCode.RequestTimeout, EmailSendResult.Retryable)]
+    [InlineData(HttpStatusCode.InternalServerError, EmailSendResult.Retryable)]
+    [InlineData(HttpStatusCode.BadGateway, EmailSendResult.Retryable)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, EmailSendResult.Retryable)]
+    public async Task Any_answer_other_than_200_is_not_a_delivery_and_is_classified_without_throwing(
+        HttpStatusCode status, EmailSendResult expected)
     {
         var sent = await CreateSender(ScriptedEmailHandler.Always(status)).SendAsync(Address, "s", "b");
 
-        Assert.False(sent);
+        Assert.Equal(expected, sent);
     }
 
     [Fact]
-    public async Task A_timeout_is_not_a_delivery_and_does_not_throw()
+    public async Task A_timeout_is_retryable_and_does_not_throw()
     {
         var sent = await CreateSender(new ScriptedEmailHandler().ThenTimesOut()).SendAsync(Address, "s", "b");
 
-        Assert.False(sent);
+        Assert.Equal(EmailSendResult.Retryable, sent);
     }
 
     [Fact]
-    public async Task A_connection_failure_is_not_a_delivery_and_does_not_throw()
+    public async Task A_connection_failure_is_retryable_and_does_not_throw()
     {
         var sent = await CreateSender(new ScriptedEmailHandler().ThenCannotConnect()).SendAsync(Address, "s", "b");
 
-        Assert.False(sent);
+        Assert.Equal(EmailSendResult.Retryable, sent);
     }
 
     [Fact]

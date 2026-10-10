@@ -9,12 +9,15 @@ public sealed class FakeAiService : HttpMessageHandler
     private readonly HttpStatusCode _status;
     private readonly object? _body;
     private readonly Exception? _transportFailure;
+    private readonly bool _hangs;
 
-    private FakeAiService(HttpStatusCode status, object? body, Exception? transportFailure = null)
+    private FakeAiService(
+        HttpStatusCode status, object? body, Exception? transportFailure = null, bool hangs = false)
     {
         _status = status;
         _body = body;
         _transportFailure = transportFailure;
+        _hangs = hangs;
     }
 
     public List<string> ObservedRequests { get; } = [];
@@ -37,6 +40,9 @@ public sealed class FakeAiService : HttpMessageHandler
 
     public static FakeAiService Unreachable() =>
         new(HttpStatusCode.OK, null, new HttpRequestException("Connection refused."));
+
+    // Never answers: only the HttpClient timeout (or the caller) ends the request.
+    public static FakeAiService Hanging() => new(HttpStatusCode.OK, null, hangs: true);
 
     public static FakeAiService Returning(object body) => new(HttpStatusCode.OK, body);
 
@@ -120,6 +126,11 @@ public sealed class FakeAiService : HttpMessageHandler
         }
 
         ObservedRequests.Add(body);
+
+        if (_hangs)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        }
 
         return Respond();
     }

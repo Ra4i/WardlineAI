@@ -67,7 +67,7 @@ public class SosNotificationServiceTests(PostgresFixture fixture)
         // SMS. The original assertions (Sent, one email attempt) are unchanged;
         // the SMS assertion is added.
         var sms = ScriptedSmsSender.AlwaysFails(attempts: 3);
-        var email = new ScriptedEmailSender(result: true);
+        var email = new ScriptedEmailSender(EmailSendResult.Delivered);
         using var factory = new WardlineApiFactory(
             connectionString: fixture.ConnectionString, smsSender: sms, emailSender: email);
 
@@ -87,7 +87,7 @@ public class SosNotificationServiceTests(PostgresFixture fixture)
     public async Task Sms_is_the_fallback_when_every_email_attempt_fails()
     {
         var sms = ScriptedSmsSender.AlwaysSucceeds();
-        var email = new ScriptedEmailSender(result: false);
+        var email = new ScriptedEmailSender(EmailSendResult.Retryable);
         using var factory = new WardlineApiFactory(
             connectionString: fixture.ConnectionString, smsSender: sms, emailSender: email);
 
@@ -152,18 +152,35 @@ public class SosNotificationServiceTests(PostgresFixture fixture)
         var handler = new ScriptedEmailHandler()
             .Then(System.Net.HttpStatusCode.InternalServerError)
             .Then(System.Net.HttpStatusCode.OK);
-        using var factory = new WardlineApiFactory(connectionString: fixture.ConnectionString, emailHandler: handler);
 
-        var client = await SignedInAsync(factory);
-        await CreateContactAsync(client, withEmail: true);
-        var eventId = await TriggerSosAsync(client);
+        await AssertTheSosPathAsync(handler, SosNotificationStatuses.Sent, expectedAttempts: 2);
+    }
 
-        await NotifyAsync(factory, eventId);
+    [Fact]
+    public async Task A_timeout_followed_by_a_200_is_sent_after_a_retry()
+    {
+        var handler = new ScriptedEmailHandler().ThenTimesOut().Then(System.Net.HttpStatusCode.OK);
 
-        var stored = await LoadEventAsync(eventId);
-        Assert.Equal(SosNotificationStatuses.Sent, stored.NotificationStatus);
-        Assert.Equal(2, stored.NotificationAttempts);
-        Assert.Equal(2, handler.Requests.Count);
+        await AssertTheSosPathAsync(handler, SosNotificationStatuses.Sent, expectedAttempts: 2);
+    }
+
+    [Fact]
+    public async Task A_500_on_every_attempt_fails_the_event_after_three_attempts()
+    {
+        var handler = ScriptedEmailHandler.Always(System.Net.HttpStatusCode.InternalServerError);
+
+        await AssertTheSosPathAsync(handler, SosNotificationStatuses.Failed, expectedAttempts: 3);
+    }
+
+    [Theory]
+    [InlineData(System.Net.HttpStatusCode.Forbidden)]
+    [InlineData(System.Net.HttpStatusCode.UnprocessableEntity)]
+    [InlineData(System.Net.HttpStatusCode.TooManyRequests)]
+    public async Task A_permanent_refusal_fails_the_event_after_exactly_one_attempt(System.Net.HttpStatusCode status)
+    {
+        var handler = ScriptedEmailHandler.Always(status);
+
+        await AssertTheSosPathAsync(handler, SosNotificationStatuses.Failed, expectedAttempts: 1);
     }
 
     [Fact]
@@ -171,7 +188,7 @@ public class SosNotificationServiceTests(PostgresFixture fixture)
     {
         var handler = ScriptedEmailHandler.Always(System.Net.HttpStatusCode.Unauthorized);
 
-        await AssertEveryFailureLeavesTheSosPathIntactAsync(handler);
+        await AssertTheSosPathAsync(handler, SosNotificationStatuses.Failed, expectedAttempts: 1);
     }
 
     [Fact]
@@ -179,7 +196,7 @@ public class SosNotificationServiceTests(PostgresFixture fixture)
     {
         var handler = new ScriptedEmailHandler().ThenTimesOut();
 
-        await AssertEveryFailureLeavesTheSosPathIntactAsync(handler);
+        await AssertTheSosPathAsync(handler, SosNotificationStatuses.Failed, expectedAttempts: 3);
     }
 
     [Fact]
@@ -187,7 +204,7 @@ public class SosNotificationServiceTests(PostgresFixture fixture)
     {
         var handler = new ScriptedEmailHandler().ThenCannotConnect();
 
-        await AssertEveryFailureLeavesTheSosPathIntactAsync(handler);
+        await AssertTheSosPathAsync(handler, SosNotificationStatuses.Failed, expectedAttempts: 3);
     }
 
     [Fact]
@@ -206,7 +223,11 @@ public class SosNotificationServiceTests(PostgresFixture fixture)
         Assert.Equal(0, stored.NotificationAttempts);
     }
 
-    private async Task AssertEveryFailureLeavesTheSosPathIntactAsync(ScriptedEmailHandler handler)
+    // Whatever the email outcome: the SOS request is created, the crisis
+    // resources are served, and the event ends with the expected status and
+    // attempt count (which is also how many requests the provider received).
+    private async Task AssertTheSosPathAsync(
+        ScriptedEmailHandler handler, string expectedStatus, int expectedAttempts)
     {
         using var factory = new WardlineApiFactory(connectionString: fixture.ConnectionString, emailHandler: handler);
 
@@ -225,9 +246,9 @@ public class SosNotificationServiceTests(PostgresFixture fixture)
         await NotifyAsync(factory, sos!.Id);
 
         var stored = await LoadEventAsync(sos.Id);
-        Assert.Equal(SosNotificationStatuses.Failed, stored.NotificationStatus);
-        Assert.Equal(3, stored.NotificationAttempts);
-        Assert.Equal(3, handler.Requests.Count);
+        Assert.Equal(expectedStatus, stored.NotificationStatus);
+        Assert.Equal(expectedAttempts, stored.NotificationAttempts);
+        Assert.Equal(expectedAttempts, handler.Requests.Count);
     }
 
     [Fact]

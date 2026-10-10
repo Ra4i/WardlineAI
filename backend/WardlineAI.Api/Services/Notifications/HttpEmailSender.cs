@@ -6,12 +6,13 @@ using WardlineAI.Api.Configuration;
 namespace WardlineAI.Api.Services.Notifications;
 
 // Sends through Resend's HTTPS API (POST /emails, Bearer auth). The caller owns
-// the retry policy: one call here is one attempt. Neither the API key nor an
-// address is ever logged.
+// the retry policy: one call here is one attempt, and the result says whether
+// another attempt could help. Neither the API key, an address nor the
+// provider's response body is ever logged.
 public sealed class HttpEmailSender(
     HttpClient httpClient, IOptions<EmailOptions> options, ILogger<HttpEmailSender> logger) : IEmailSender
 {
-    public async Task<bool> SendAsync(
+    public async Task<EmailSendResult> SendAsync(
         string emailAddress, string subject, string body, CancellationToken cancellationToken = default)
     {
         var settings = options.Value;
@@ -24,12 +25,18 @@ public sealed class HttpEmailSender(
             // Resend documents 200 as the only success code.
             if (response.StatusCode == HttpStatusCode.OK)
             {
-                return true;
+                return EmailSendResult.Delivered;
             }
 
-            logger.LogError("The email provider refused an SOS alert with {StatusCode}.", (int)response.StatusCode);
+            var status = (int)response.StatusCode;
 
-            return false;
+            logger.LogError("The email provider refused an SOS alert with {StatusCode}.", status);
+
+            // Any other 4xx (401, 403, 422, 429 ...) is a refusal of the request
+            // itself; 429 is the provider's daily quota, so a retry seconds later
+            // cannot succeed and only costs quota. 408 and 5xx are the provider
+            // or the network failing, which a retry can outlast.
+            return status is 408 or >= 500 ? EmailSendResult.Retryable : EmailSendResult.Permanent;
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
@@ -42,7 +49,7 @@ public sealed class HttpEmailSender(
 
             logger.LogError(exception, "The email provider could not be reached to send an SOS alert.");
 
-            return false;
+            return EmailSendResult.Retryable;
         }
     }
 }

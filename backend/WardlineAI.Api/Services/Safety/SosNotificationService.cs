@@ -92,7 +92,9 @@ public sealed class SosNotificationService(
         if (sms.IsConfigured)
         {
             var (sent, used) = await SendWithRetriesAsync(
-                () => sms.SendAsync(phoneNumber, MessageBody, cancellationToken),
+                async () => await sms.SendAsync(phoneNumber, MessageBody, cancellationToken)
+                    ? EmailSendResult.Delivered
+                    : EmailSendResult.Retryable,
                 "SMS",
                 cancellationToken);
 
@@ -115,13 +117,19 @@ public sealed class SosNotificationService(
     }
 
     private async Task<(bool Succeeded, int Attempts)> SendWithRetriesAsync(
-        Func<Task<bool>> send, string channel, CancellationToken cancellationToken)
+        Func<Task<EmailSendResult>> send, string channel, CancellationToken cancellationToken)
     {
         for (var attempt = 1; attempt <= _options.MaxAttempts; attempt++)
         {
-            if (await TrySendAsync(send, channel, attempt))
+            switch (await TrySendAsync(send, channel, attempt))
             {
-                return (true, attempt);
+                case EmailSendResult.Delivered:
+                    return (true, attempt);
+
+                // The provider refused the request itself; trying again cannot
+                // help and would only spend its quota.
+                case EmailSendResult.Permanent:
+                    return (false, attempt);
             }
 
             if (attempt < _options.MaxAttempts)
@@ -133,7 +141,8 @@ public sealed class SosNotificationService(
         return (false, _options.MaxAttempts);
     }
 
-    private async Task<bool> TrySendAsync(Func<Task<bool>> send, string channel, int attempt)
+    private async Task<EmailSendResult> TrySendAsync(
+        Func<Task<EmailSendResult>> send, string channel, int attempt)
     {
         try
         {
@@ -144,7 +153,7 @@ public sealed class SosNotificationService(
             // A throwing provider must not abort the remaining contacts.
             logger.LogWarning(exception, "SOS {Channel} attempt {Attempt} threw.", channel, attempt);
 
-            return false;
+            return EmailSendResult.Retryable;
         }
     }
 

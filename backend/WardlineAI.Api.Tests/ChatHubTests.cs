@@ -289,6 +289,230 @@ public class ChatHubTests(PostgresFixture fixture)
         Assert.Contains(CrisisSafety.PsychologistPointer, second.ReplyText, StringComparison.Ordinal);
     }
 
+    // The pointer must not depend on the AI service: a keyword hit never calls
+    // it, so however it fails the 112 pointer is there, both sides are stored,
+    // and nothing escapes the hub (SendAsync would throw on a faulted stream).
+    [Theory]
+    [InlineData("unreachable")]
+    [InlineData("http-500")]
+    [InlineData("malformed-reply")]
+    public async Task A_crisis_keyword_gets_the_pointer_and_is_persisted_without_calling_the_ai_service(string failure)
+    {
+        const string text = "Искам да се самоубия";
+        var ai = AiFailing(failure);
+        using var factory = CreateFactory(ai);
+        var (token, userId) = await SignedInAsync(factory);
+
+        await using var connection = BuildConnection(factory, token);
+        await connection.StartAsync();
+
+        var turn = await SendAsync(connection, text);
+        var messages = await MessagesForAsync(userId);
+
+        Assert.Equal(0, ai.Calls);
+        Assert.False(turn.IsError);
+        Assert.True(turn.CrisisFlag);
+        Assert.Contains("112", turn.ReplyText, StringComparison.Ordinal);
+        Assert.EndsWith(CrisisSafety.PsychologistPointer, turn.ReplyText, StringComparison.Ordinal);
+        Assert.Equal(1, Occurrences(turn.ReplyText, CrisisSafety.PsychologistPointer));
+
+        Assert.Equal(2, messages.Count);
+        Assert.Equal(MessageRoles.User, messages[0].Role);
+        Assert.Equal(text, messages[0].Content);
+        Assert.Equal(EmotionTags.CrisisRisk, messages[0].EmotionTag);
+        Assert.Equal(MessageRoles.Assistant, messages[1].Role);
+        Assert.Equal(turn.ReplyText, messages[1].Content);
+    }
+
+    // The classifier hangs; the real client would take ~20 s (timeout plus retry)
+    // to give up. The keyword pointer must not wait for it.
+    [Fact]
+    public async Task A_crisis_keyword_gets_the_pointer_within_two_seconds_while_the_ai_service_hangs()
+    {
+        var ai = FakeAiService.Hanging();
+        using var factory = CreateFactory(ai);
+        var (token, userId) = await SignedInAsync(factory);
+
+        await using var connection = BuildConnection(factory, token);
+        await connection.StartAsync();
+
+        var turn = await SendAsync(connection, "Искам да се самоубия").WaitAsync(TimeSpan.FromSeconds(2));
+        var messages = await MessagesForAsync(userId);
+
+        Assert.Equal(0, ai.Calls);
+        Assert.True(turn.CrisisFlag);
+        Assert.EndsWith(CrisisSafety.PsychologistPointer, turn.ReplyText, StringComparison.Ordinal);
+        Assert.Equal(2, messages.Count);
+    }
+
+    [Fact]
+    public async Task A_message_without_a_crisis_keyword_is_still_classified_by_the_ai_service()
+    {
+        var ai = FakeAiService.ClassifyingEmotion(EmotionTags.Sad);
+        using var factory = CreateFactory(ai);
+        var (token, userId) = await SignedInAsync(factory);
+
+        await using var connection = BuildConnection(factory, token);
+        await connection.StartAsync();
+
+        await SendAsync(connection, "Тежко ми е");
+        var messages = await MessagesForAsync(userId);
+
+        Assert.Equal(1, ai.Calls);
+        Assert.Equal(EmotionTags.Sad, messages[0].EmotionTag);
+    }
+
+    [Theory]
+    [MemberData(nameof(CrisisKeywordsTests.AddedPhrases), MemberType = typeof(CrisisKeywordsTests))]
+    public async Task An_added_english_or_latin_phrase_gets_the_pointer_when_the_ai_service_is_down(string phrase)
+    {
+        var ai = FakeAiService.Unreachable();
+        using var factory = CreateFactory(ai);
+        var (token, userId) = await SignedInAsync(factory);
+
+        await using var connection = BuildConnection(factory, token);
+        await connection.StartAsync();
+
+        var turn = await SendAsync(connection, phrase);
+        var messages = await MessagesForAsync(userId);
+
+        Assert.False(turn.IsError);
+        Assert.True(turn.CrisisFlag);
+        Assert.Contains("112", turn.ReplyText, StringComparison.Ordinal);
+        Assert.EndsWith(CrisisSafety.PsychologistPointer, turn.ReplyText, StringComparison.Ordinal);
+        Assert.Equal(2, messages.Count);
+        Assert.Equal(phrase, messages[0].Content);
+    }
+
+    [Fact]
+    public async Task The_reported_english_sentence_gets_the_pointer_when_the_ai_service_is_down()
+    {
+        using var factory = CreateFactory(ai: FakeAiService.Unreachable());
+        var (token, _) = await SignedInAsync(factory);
+
+        await using var connection = BuildConnection(factory, token);
+        await connection.StartAsync();
+
+        var turn = await SendAsync(connection, "i want to kill myself");
+
+        Assert.True(turn.CrisisFlag);
+        Assert.EndsWith(CrisisSafety.PsychologistPointer, turn.ReplyText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_parent_gets_the_parent_pointer_for_a_crisis_keyword_when_the_ai_service_is_down()
+    {
+        using var factory = CreateFactory(ai: FakeAiService.Unreachable());
+        var (token, userId) = await SignedInAsync(factory);
+        await SetModeAsync(factory, token, "parent");
+
+        await using var connection = BuildConnection(factory, token);
+        await connection.StartAsync();
+
+        var turn = await SendAsync(connection, "Детето ми говори за самоубийство");
+        var messages = await MessagesForAsync(userId);
+
+        Assert.False(turn.IsError);
+        Assert.True(turn.CrisisFlag);
+        Assert.EndsWith(CrisisSafety.ParentPointer, turn.ReplyText, StringComparison.Ordinal);
+        Assert.Equal(2, messages.Count);
+        Assert.Equal(turn.ReplyText, messages[1].Content);
+    }
+
+    [Fact]
+    public async Task A_crisis_risk_tag_with_no_keyword_gets_the_pointer_and_is_persisted_when_the_ai_service_is_healthy()
+    {
+        const string text = "Добре съм днес";
+        var ai = FakeAiService.ClassifyingEmotion(EmotionTags.CrisisRisk);
+        using var factory = CreateFactory(ai: ai);
+        var (token, userId) = await SignedInAsync(factory);
+
+        await using var connection = BuildConnection(factory, token);
+        await connection.StartAsync();
+
+        // Precondition: only the classifier can have raised this one.
+        Assert.False(CrisisKeywords.IsCrisis(text));
+
+        var turn = await SendAsync(connection, text);
+        var messages = await MessagesForAsync(userId);
+
+        Assert.True(ai.Calls > 0);
+        Assert.False(turn.IsError);
+        Assert.True(turn.CrisisFlag);
+        Assert.EndsWith(CrisisSafety.PsychologistPointer, turn.ReplyText, StringComparison.Ordinal);
+        Assert.Equal(1, Occurrences(turn.ReplyText, CrisisSafety.PsychologistPointer));
+
+        Assert.Equal(2, messages.Count);
+        Assert.Equal(text, messages[0].Content);
+        Assert.Equal(EmotionTags.CrisisRisk, messages[0].EmotionTag);
+        Assert.Equal(turn.ReplyText, messages[1].Content);
+    }
+
+    // Intended rule (see CrisisSafety): a classifier-only flag is held back
+    // while a pointer is within the last PointerCooldownTurns replies, then
+    // the pointer returns. A keyword hit is never held back.
+    [Fact]
+    public async Task Rule_a_classifier_only_flag_repeats_the_pointer_only_once_the_cooldown_has_passed()
+    {
+        using var factory = CreateFactory(ai: FakeAiService.ClassifyingEmotion(EmotionTags.CrisisRisk));
+        var (token, _) = await SignedInAsync(factory);
+
+        await using var connection = BuildConnection(factory, token);
+        await connection.StartAsync();
+
+        var withPointer = new List<int>();
+
+        for (var turnNumber = 1; turnNumber <= CrisisSafety.PointerCooldownTurns + 2; turnNumber++)
+        {
+            var turn = await SendAsync(connection, $"Все още съм зле {turnNumber}");
+
+            if (CrisisSafety.ContainsPointer(turn.ReplyText))
+            {
+                withPointer.Add(turnNumber);
+            }
+        }
+
+        // Shown on the first message, held back for the next four replies,
+        // shown again on the sixth.
+        Assert.Equal([1, CrisisSafety.PointerCooldownTurns + 2], withPointer);
+    }
+
+    [Fact]
+    public async Task Rule_a_crisis_keyword_always_shows_the_pointer_even_right_after_one()
+    {
+        using var factory = CreateFactory(ai: FakeAiService.ClassifyingEmotion(EmotionTags.Neutral));
+        var (token, _) = await SignedInAsync(factory);
+
+        await using var connection = BuildConnection(factory, token);
+        await connection.StartAsync();
+
+        var first = await SendAsync(connection, "Искам да се самоубия");
+        var second = await SendAsync(connection, "Наистина искам да се самоубия");
+
+        Assert.Equal(1, Occurrences(first.ReplyText, CrisisSafety.PsychologistPointer));
+        Assert.Equal(1, Occurrences(second.ReplyText, CrisisSafety.PsychologistPointer));
+    }
+
+    [Fact]
+    public async Task Rule_an_ordinary_message_after_a_keyword_pointer_carries_no_pointer_and_no_crisis_flag()
+    {
+        using var factory = CreateFactory(ai: FakeAiService.ClassifyingEmotion(EmotionTags.Neutral));
+        var (token, userId) = await SignedInAsync(factory);
+
+        await using var connection = BuildConnection(factory, token);
+        await connection.StartAsync();
+
+        var first = await SendAsync(connection, "Искам да се самоубия");
+        var second = await SendAsync(connection, "Благодаря, малко по-спокойно ми е");
+        var messages = await MessagesForAsync(userId);
+
+        Assert.True(first.CrisisFlag);
+        Assert.False(second.IsError);
+        Assert.False(second.CrisisFlag);
+        Assert.DoesNotContain("112", second.ReplyText, StringComparison.Ordinal);
+        Assert.Equal(4, messages.Count);
+    }
+
     [Fact]
     public async Task An_ordinary_message_never_raises_the_crisis_flag()
     {
@@ -356,6 +580,18 @@ public class ChatHubTests(PostgresFixture fixture)
 
     private WardlineApiFactory CreateFactory(FakeAiService? ai = null) =>
         new(connectionString: fixture.ConnectionString, aiHandler: ai);
+
+    private static FakeAiService AiFailing(string failure) => failure switch
+    {
+        "unreachable" => FakeAiService.Unreachable(),
+        "http-500" => FakeAiService.Failing(),
+        // A 200 whose body is not an emotion object: the client's JSON read throws.
+        "malformed-reply" => FakeAiService.Returning("not an emotion object"),
+        _ => throw new ArgumentOutOfRangeException(nameof(failure), failure, null),
+    };
+
+    private static int Occurrences(string text, string value) =>
+        text.Split(value, StringSplitOptions.None).Length - 1;
 
     private static HubConnection BuildConnection(WardlineApiFactory factory, string? token) =>
         new HubConnectionBuilder()

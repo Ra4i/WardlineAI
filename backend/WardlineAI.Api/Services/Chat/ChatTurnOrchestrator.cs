@@ -17,11 +17,16 @@ public sealed class ChatTurnOrchestrator(
 
         var keywordCrisis = CrisisKeywords.IsCrisis(text);
 
-        var emotionTag = await SafeEmotionTagAsync(aiService.ClassifyEmotionAsync(text, cancellationToken));
+        // A keyword hit needs nothing from the classifier, so it is not called:
+        // a slow or dead ai-service must not delay the crisis pointer. The
+        // message is tagged crisis-risk, as the classifier would tag it.
+        var emotionTag = keywordCrisis
+            ? EmotionTags.CrisisRisk
+            : await SafeEmotionTagAsync(aiService.ClassifyEmotionAsync(text, cancellationToken));
 
         // Keyword check is the backstop: it still fires when ai-service is down
         // and the emotion tag falls back to neutral.
-        var crisisDetected =keywordCrisis || emotionTag == EmotionTags.CrisisRisk;
+        var crisisDetected = keywordCrisis || emotionTag == EmotionTags.CrisisRisk;
 
         var selected = dialogueEngine.SelectReply(mode, emotionTag, conversation.Id);
         var pointerShownLastTurn = (await chat.RecentAssistantMessagesAsync(

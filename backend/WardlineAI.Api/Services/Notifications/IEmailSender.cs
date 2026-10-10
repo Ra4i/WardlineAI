@@ -6,6 +6,6 @@ public interface IEmailSender
     // instead of spending retries on it.
     bool IsConfigured => true;
 
-    Task<bool> SendAsync(
+    Task<EmailSendResult> SendAsync(
         string emailAddress, string subject, string body, CancellationToken cancellationToken = default);
 }
