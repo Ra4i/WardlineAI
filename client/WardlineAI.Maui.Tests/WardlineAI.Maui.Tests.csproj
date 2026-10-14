@@ -55,6 +55,8 @@
     <Compile Include="..\WardlineAI.Maui\Services\Gamification\GamificationLabels.cs" Link="Services\Gamification\GamificationLabels.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Gamification\GamificationPanel.cs" Link="Services\Gamification\GamificationPanel.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Gamification\ISeenBadgesStore.cs" Link="Services\Gamification\ISeenBadgesStore.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Guidance\GuidanceCard.cs" Link="Services\Guidance\GuidanceCard.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Guidance\GuidanceContent.cs" Link="Services\Guidance\GuidanceContent.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Guidance\GuidanceLabels.cs" Link="Services\Guidance\GuidanceLabels.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Guidance\GuidancePanel.cs" Link="Services\Guidance\GuidancePanel.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Session\ISessionStore.cs" Link="Services\Session\ISessionStore.cs" />
@@ -112,6 +114,17 @@
   <ItemGroup>
     <None Include="..\WardlineAI.Maui\Pages\Preferences\SettingsPage.xaml"
           Link="SettingsPage.xaml"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!--
+    The parent guidance copy is a bundled data file, not code, so it is copied
+    next to the test assembly and checked as shipped: card count, length, no
+    digits (no invented phone numbers) and a working SOS link.
+  -->
+  <ItemGroup>
+    <None Include="..\WardlineAI.Maui\Resources\Raw\parent-guidance.json"
+          Link="parent-guidance.json"
           CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

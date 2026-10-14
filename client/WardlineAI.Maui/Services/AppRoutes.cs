@@ -32,6 +32,7 @@ public static class AppRoutes
         [
             Screen.Dashboard,
             Screen.Chat,
+            Screen.Guidance,
             Screen.Education,
         ],
         [AppMode.Friend] =

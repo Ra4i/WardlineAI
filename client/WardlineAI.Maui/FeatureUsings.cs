@@ -3,6 +3,7 @@ global using WardlineAI.Maui.Pages.Dashboard;
 global using WardlineAI.Maui.Pages.Diary;
 global using WardlineAI.Maui.Pages.Disclaimer;
 global using WardlineAI.Maui.Pages.Education;
+global using WardlineAI.Maui.Pages.Guidance;
 global using WardlineAI.Maui.Pages.Preferences;
 global using WardlineAI.Maui.Pages.Privacy;
 global using WardlineAI.Maui.Pages.Profile;

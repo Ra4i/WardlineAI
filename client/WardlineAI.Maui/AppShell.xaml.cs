@@ -15,6 +15,7 @@ public partial class AppShell : Shell
         ProgressPage progress,
         ProblemChatPage problemChat,
         ParentChatPage parentChat,
+        ParentGuidancePage parentGuidance,
         ProblemEducationPage problemEducation,
         ParentEducationPage parentEducation,
         FriendEducationPage friendEducation)
@@ -31,6 +32,7 @@ public partial class AppShell : Shell
         ProblemProgressContent.Content = progress;
         ProblemChatContent.Content = problemChat;
         ParentChatContent.Content = parentChat;
+        ParentGuidanceContent.Content = parentGuidance;
         ProblemEducationContent.Content = problemEducation;
         ParentEducationContent.Content = parentEducation;
         FriendEducationContent.Content = friendEducation;

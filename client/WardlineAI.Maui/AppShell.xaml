@@ -57,6 +57,11 @@
                       Icon="tab_chat"
                       Title="{x:Static chat:ChatLabels.ParentTitle}" />
 
+        <ShellContent x:Name="ParentGuidanceContent"
+                      Route="parent-guidance"
+                      Icon="tab_guidance"
+                      Title="{x:Static services:ScreenLabels.Guidance}" />
+
         <ShellContent x:Name="ParentEducationContent"
                       Route="parent-education"
                       Icon="tab_education"

@@ -93,6 +93,8 @@ public static class MauiProgram
         builder.Services.AddSingleton<ProblemChatPage>();
         builder.Services.AddSingleton<ParentChatPage>();
 
+        builder.Services.AddSingleton<ParentGuidancePage>();
+
         builder.Services.AddSingleton<ProblemEducationPage>();
         builder.Services.AddSingleton<ParentEducationPage>();
         builder.Services.AddSingleton<FriendEducationPage>();
