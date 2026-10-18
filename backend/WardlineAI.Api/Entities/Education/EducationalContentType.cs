@@ -7,6 +7,7 @@ public enum EducationalContentType
     Simulation,
     Quiz,
     Testimonial,
+    Substance,
 }
 
 public static class EducationalContentTypes
@@ -17,7 +18,10 @@ public static class EducationalContentTypes
     public const string Quiz = "quiz";
     public const string Testimonial = "testimonial";
 
-    public static IReadOnlyList<string> All { get; } = [Video, Story, Simulation, Quiz, Testimonial];
+    // One entry of the drug A–Z (Data/Education/substances.json).
+    public const string Substance = "substance";
+
+    public static IReadOnlyList<string> All { get; } = [Video, Story, Simulation, Quiz, Testimonial, Substance];
 
     public static string ToWire(EducationalContentType type) => type switch
     {
@@ -26,6 +30,7 @@ public static class EducationalContentTypes
         EducationalContentType.Simulation => Simulation,
         EducationalContentType.Quiz => Quiz,
         EducationalContentType.Testimonial => Testimonial,
+        EducationalContentType.Substance => Substance,
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown educational content type."),
     };
 
@@ -47,6 +52,9 @@ public static class EducationalContentTypes
                 return true;
             case Testimonial:
                 type = EducationalContentType.Testimonial;
+                return true;
+            case Substance:
+                type = EducationalContentType.Substance;
                 return true;
             default:
                 type = default;

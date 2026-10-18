@@ -29,6 +29,17 @@
     <Compile Include="..\..\client\WardlineAI.Maui\Services\WardlineApiClient.cs" Link="ClientFallback\WardlineApiClient.cs" />
   </ItemGroup>
 
+  <!--
+    The drug A–Z is checked as the file on disk (SubstanceContentTests), not
+    only through the copy embedded in the API, so it is copied next to the
+    test assembly.
+  -->
+  <ItemGroup>
+    <None Include="..\WardlineAI.Api\Data\Education\substances.json"
+          Link="substances.json"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\WardlineAI.Api\WardlineAI.Api.csproj" />
   </ItemGroup>

@@ -199,6 +199,18 @@ public class ScoringServiceTests
         Assert.Contains("No answers", error.Message, StringComparison.Ordinal);
     }
 
+    // Stored assessments keep the question ids of their day, so an old one can
+    // answer a question that has since been removed. Scoring reads only the
+    // dimension and the value: such an answer neither fails nor shifts the score.
+    [Fact]
+    public void A_question_id_no_longer_in_the_questionnaire_neither_fails_nor_changes_the_score()
+    {
+        var current = AnswersAt(2);
+        var removed = current.Select(answer => answer with { QuestionId = Guid.NewGuid().ToString() }).ToList();
+
+        Assert.Equal(_scoring.Score(current).Score, _scoring.Score(removed).Score);
+    }
+
     [Fact]
     public void An_unknown_dimension_is_refused()
     {

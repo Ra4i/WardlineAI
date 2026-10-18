@@ -33,6 +33,7 @@ public static class EducationLabels
         EducationContentTypes.Simulation => "Симулация",
         EducationContentTypes.Quiz => "Тест",
         EducationContentTypes.Testimonial => "Разказ",
+        EducationContentTypes.Substance => "Вещество",
         _ => contentType,
     };
 }

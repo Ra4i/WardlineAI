@@ -11,6 +11,7 @@ public static class RouteRegistrar
         [AppRoutes.RiskAssessment] = typeof(RiskAssessmentPage),
         [AppRoutes.ActionPlan] = typeof(ActionPlanPage),
         [AppRoutes.EducationItem] = typeof(EducationItemPage),
+        [AppRoutes.Substance] = typeof(SubstancePage),
         [AppRoutes.TrustedContacts] = typeof(TrustedContactsPage),
         [AppRoutes.TrustedContactConsent] = typeof(TrustedContactConsentPage),
         [AppRoutes.SafeMode] = typeof(SafeModePage),

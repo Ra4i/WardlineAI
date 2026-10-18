@@ -126,6 +126,49 @@ public class ActionPlanEndpointTests(PostgresFixture fixture)
             task => task.GetProperty("dimension").GetString() == RiskDimensions.SubstanceUseFrequency);
     }
 
+    // An assessment stored before a question was removed still names that
+    // question's id. Building its plan re-scores the stored answers; it must
+    // still work, personalisation included, not fail or quietly fall back.
+    [Fact]
+    public async Task An_old_assessment_answering_a_removed_question_still_scores_for_its_plan()
+    {
+        using var factory = CreateFactory();
+        var client = await SignedInAsync(factory);
+
+        var assessmentId = await SubmitDrivenByAsync(client, RiskDimensions.SubstanceUseFrequency);
+
+        await using (var context = fixture.CreateContext())
+        {
+            var assessment = await context.RiskAssessments
+                .SingleAsync(row => row.Id == Guid.Parse(assessmentId));
+
+            var stored = AssessmentAnswers.FromJson(assessment.Answers).Answers;
+
+            assessment.Answers = new AssessmentAnswers
+            {
+                Answers =
+                [
+                    .. stored.Select(answer => answer.Dimension == RiskDimensions.SubstanceUseFrequency
+                        ? answer with { QuestionId = Guid.NewGuid().ToString() }
+                        : answer),
+                ],
+            }.ToJson();
+
+            await context.SaveChangesAsync();
+        }
+
+        var plan = await GenerateAsync(client, assessmentId);
+
+        await using var check = fixture.CreateContext();
+        var row = await check.ActionPlans.SingleAsync(p => p.Id == Guid.Parse(plan.PlanId));
+
+        var tasks = JsonSerializer.Deserialize<JsonElement>(row.Structure!).GetProperty("tasks");
+
+        Assert.Contains(
+            tasks.EnumerateArray(),
+            task => task.GetProperty("dimension").GetString() == RiskDimensions.SubstanceUseFrequency);
+    }
+
     [Fact]
     public async Task An_unscored_assessment_has_no_plan_to_generate()
     {

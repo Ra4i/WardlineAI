@@ -48,6 +48,10 @@
     <Compile Include="..\WardlineAI.Maui\Services\Education\EducationQuizQuestion.cs" Link="Services\Education\EducationQuizQuestion.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Education\EducationSelection.cs" Link="Services\Education\EducationSelection.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Education\EducationService.cs" Link="Services\Education\EducationService.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Education\SubstanceCatalog.cs" Link="Services\Education\SubstanceCatalog.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Education\SubstanceDirectory.cs" Link="Services\Education\SubstanceDirectory.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Education\SubstanceEntry.cs" Link="Services\Education\SubstanceEntry.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Education\SubstanceLabels.cs" Link="Services\Education\SubstanceLabels.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Gamification\UserPoints.cs" Link="Services\Gamification\UserPoints.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Gamification\BadgeAward.cs" Link="Services\Gamification\BadgeAward.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Gamification\GamificationService.cs" Link="Services\Gamification\GamificationService.cs" />

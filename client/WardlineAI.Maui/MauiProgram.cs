@@ -66,6 +66,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<EducationService>();
 
         builder.Services.AddSingleton<EducationSelection>();
+        builder.Services.AddSingleton<SubstanceDirectory>();
 
         builder.Services.AddSingleton<SafeModeLocationTimer>();
 

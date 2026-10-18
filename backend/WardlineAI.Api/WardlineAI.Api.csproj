@@ -32,4 +32,12 @@
     </Content>
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The drug A–Z (SubstanceCatalog, SubstanceContentSeeder). Embedded in
+         the assembly rather than copied as content, so the seeder and the
+         content tests read exactly the file that was built. -->
+    <Content Remove="Data\Education\substances.json" />
+    <EmbeddedResource Include="Data\Education\substances.json" LogicalName="WardlineAI.Api.Data.Education.substances.json" />
+  </ItemGroup>
+
 </Project>

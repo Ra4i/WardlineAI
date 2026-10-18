@@ -54,6 +54,7 @@ public class EducationalContentController(WardlineDbContext database, ICurrentUs
         var forMode = published
             .Where(content => content.TargetModes.Count == 0 || content.TargetModes.Contains(resolvedMode))
             .OrderBy(content => content.Category, StringComparer.Ordinal)
+            .ThenBy(content => content.DisplayOrder)
             .ThenBy(content => content.Title, StringComparer.Ordinal)
             .Select(Describe)
             .ToList();

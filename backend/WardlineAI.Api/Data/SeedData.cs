@@ -255,7 +255,7 @@ public static class SeedData
             {
                 Id = Guid.Parse("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0001"),
                 Dimension = RiskDimension.SubstanceUseFrequency,
-                Prompt = "Колко често си употребявал(а) алкохол или други вещества през последния месец?",
+                Prompt = "Колко често си употребявал(а) наркотици през последния месец?",
                 Kind = QuestionKinds.Scale,
                 Options =
                 [
@@ -403,10 +403,10 @@ public static class SeedData
                 Kind = QuestionKinds.Choice,
                 Options =
                 [
-                    new QuestionOption(0, "С приятели, които не употребяват алкохол/наркотици"),
+                    new QuestionOption(0, "С приятели, които не употребяват наркотици"),
                     new QuestionOption(1, "В смесена компания"),
                     new QuestionOption(2, "Сам(а)"),
-                    new QuestionOption(3, "С приятели, които употребяват алкохол/наркотици"),
+                    new QuestionOption(3, "С приятели, които употребяват наркотици"),
                 ],
                 DisplayOrder = 90,
                 IsActive = true,

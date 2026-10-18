@@ -68,6 +68,7 @@ builder.Services.AddWardlineChallenges();
 builder.Services.AddWardlineSosNotifications();
 builder.Services.AddWardlineRateLimiting();
 builder.Services.AddWardlineDemoSeeding();
+builder.Services.AddWardlineEducation();
 
 builder.Services.ConfigureHttpJsonOptions(options =>
 {

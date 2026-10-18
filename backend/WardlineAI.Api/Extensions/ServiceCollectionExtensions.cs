@@ -322,6 +322,14 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
+    public static IServiceCollection AddWardlineEducation(this IServiceCollection services)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<SubstanceContentSeeder>();
+
+        return services;
+    }
+
     public static IServiceCollection AddWardlineGamification(this IServiceCollection services)
     {
         services.AddScoped<GamificationService>();

@@ -12,6 +12,11 @@ public class EducationalContent
     public IReadOnlyList<string> TargetModes { get; set; } = [];
 
     public string? Category { get; set; }
+
+    // Order within a category; ties fall back to the title. Everything authored
+    // before the drug A–Z is 0, so its order is unchanged.
+    public int DisplayOrder { get; set; }
+
     public bool IsPublished { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }

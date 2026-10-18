@@ -13,6 +13,7 @@ public static class AppRoutes
     public const string RiskAssessment = "risk-assessment";
     public const string ActionPlan = "action-plan";
     public const string EducationItem = "education-item";
+    public const string Substance = "substance";
     public const string TrustedContacts = "trusted-contacts";
     public const string TrustedContactConsent = "trusted-contact-consent";
     public const string SafeMode = "safe-mode";
@@ -52,10 +53,14 @@ public static class AppRoutes
         RiskAssessment,
         ActionPlan,
         EducationItem,
+        Substance,
         TrustedContacts,
         TrustedContactConsent,
         SafeMode,
     ];
+
+    // The detail page of one A–Z entry; the slug is URL-escaped.
+    public static string SubstanceFor(string slug) => $"{Substance}?slug={Uri.EscapeDataString(slug)}";
 
     public static IReadOnlyList<string> Declared { get; } =
     [

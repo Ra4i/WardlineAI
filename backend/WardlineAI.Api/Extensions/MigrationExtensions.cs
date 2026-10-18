@@ -38,6 +38,17 @@ public static class MigrationExtensions
                     .MigrateAsync(cancellationToken);
 
                 logger.LogInformation("Database migrations are up to date.");
+
+                // Runtime-seeded content follows the schema it needs.
+                var seeded = await scope.ServiceProvider
+                    .GetRequiredService<SubstanceContentSeeder>()
+                    .SeedAsync(cancellationToken);
+
+                logger.LogInformation(
+                    "Drug A–Z is up to date ({Added} added, {Updated} updated, {Removed} removed).",
+                    seeded.Added,
+                    seeded.Updated,
+                    seeded.Removed);
                 return;
             }
             catch (Exception exception) when (attempt < MaxAttempts && IsStillStarting(exception))

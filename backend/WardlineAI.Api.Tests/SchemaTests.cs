@@ -97,8 +97,8 @@ public class SchemaTests(PostgresFixture fixture)
         {
             "educational_content",
             [
-                "id", "title", "slug", "content_type", "body", "target_modes", "category", "is_published",
-                "created_at", "updated_at",
+                "id", "title", "slug", "content_type", "body", "target_modes", "category", "display_order",
+                "is_published", "created_at", "updated_at",
             ]
         },
     };

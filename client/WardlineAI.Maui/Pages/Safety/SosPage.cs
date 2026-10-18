@@ -128,7 +128,7 @@ public sealed class SosPage : ContentPage
                 FontSize = 20,
                 MinimumHeightRequest = 64,
                 Margin = new Thickness(0, 4, 0, 0),
-                Command = new Command(async () => await CallAsync(resource.PhoneNumber!)),
+                Command = new Command(async () => await Dialer.CallAsync(resource.PhoneNumber!)),
             });
         }
 
@@ -138,16 +138,5 @@ public sealed class SosPage : ContentPage
             Padding = new Thickness(20, 16),
             Content = lines,
         };
-    }
-
-    private static async Task CallAsync(string phoneNumber)
-    {
-        try
-        {
-            await Launcher.Default.OpenAsync(new Uri($"tel:{phoneNumber}"));
-        }
-        catch (Exception)
-        {
-        }
     }
 }

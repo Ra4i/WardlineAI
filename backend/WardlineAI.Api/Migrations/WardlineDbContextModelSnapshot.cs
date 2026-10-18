@@ -413,6 +413,10 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_order");
+
                     b.Property<bool>("IsPublished")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -452,7 +456,7 @@ namespace WardlineAI.Api.Migrations
 
                     b.ToTable("educational_content", null, t =>
                         {
-                            t.HasCheckConstraint("ck_educational_content_content_type", "content_type IN ('video', 'story', 'simulation', 'quiz', 'testimonial')");
+                            t.HasCheckConstraint("ck_educational_content_content_type", "content_type IN ('video', 'story', 'simulation', 'quiz', 'testimonial', 'substance')");
                         });
 
                     b.HasData(
@@ -463,6 +467,7 @@ namespace WardlineAI.Api.Migrations
                             Category = "Основи",
                             ContentType = "video",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 0,
                             IsPublished = true,
                             Slug = "kakvo-e-triger",
                             TargetModes = "[\"problem\"]",
@@ -476,6 +481,7 @@ namespace WardlineAI.Api.Migrations
                             Category = "Възстановяване",
                             ContentType = "story",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 0,
                             IsPublished = true,
                             Slug = "edin-truden-den",
                             TargetModes = "[\"problem\"]",
@@ -489,6 +495,7 @@ namespace WardlineAI.Api.Migrations
                             Category = "Практика",
                             ContentType = "simulation",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 0,
                             IsPublished = true,
                             Slug = "kak-da-reagirash-v-kriza",
                             TargetModes = "[\"problem\",\"parent\"]",
@@ -502,6 +509,7 @@ namespace WardlineAI.Api.Migrations
                             Category = "Основи",
                             ContentType = "quiz",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 0,
                             IsPublished = true,
                             Slug = "proveri-znaniyata-si",
                             TargetModes = "[]",
@@ -515,6 +523,7 @@ namespace WardlineAI.Api.Migrations
                             Category = "Истории",
                             ContentType = "testimonial",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 0,
                             IsPublished = true,
                             Slug = "ne-sym-sam-v-tova",
                             TargetModes = "[\"parent\",\"friend\"]",
@@ -1104,7 +1113,7 @@ namespace WardlineAI.Api.Migrations
                             IsActive = true,
                             Kind = "scale",
                             Options = "[{\"value\":0,\"label\":\"\\u041D\\u0438\\u043A\\u043E\\u0433\\u0430\"},{\"value\":1,\"label\":\"\\u0412\\u0435\\u0434\\u043D\\u044A\\u0436 \\u0438\\u043B\\u0438 \\u0434\\u0432\\u0430 \\u043F\\u044A\\u0442\\u0438\"},{\"value\":2,\"label\":\"\\u041D\\u044F\\u043A\\u043E\\u043B\\u043A\\u043E \\u043F\\u044A\\u0442\\u0438 \\u043C\\u0435\\u0441\\u0435\\u0447\\u043D\\u043E\"},{\"value\":3,\"label\":\"\\u0421\\u0435\\u0434\\u043C\\u0438\\u0447\\u043D\\u043E \\u0438\\u043B\\u0438 \\u043F\\u043E-\\u0447\\u0435\\u0441\\u0442\\u043E\"}]",
-                            Prompt = "Колко често си употребявал(а) алкохол или други вещества през последния месец?",
+                            Prompt = "Колко често си употребявал(а) наркотици през последния месец?",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
@@ -1199,7 +1208,7 @@ namespace WardlineAI.Api.Migrations
                             DisplayOrder = 90,
                             IsActive = true,
                             Kind = "choice",
-                            Options = "[{\"value\":0,\"label\":\"\\u0421 \\u043F\\u0440\\u0438\\u044F\\u0442\\u0435\\u043B\\u0438, \\u043A\\u043E\\u0438\\u0442\\u043E \\u043D\\u0435 \\u0443\\u043F\\u043E\\u0442\\u0440\\u0435\\u0431\\u044F\\u0432\\u0430\\u0442 \\u0430\\u043B\\u043A\\u043E\\u0445\\u043E\\u043B/\\u043D\\u0430\\u0440\\u043A\\u043E\\u0442\\u0438\\u0446\\u0438\"},{\"value\":1,\"label\":\"\\u0412 \\u0441\\u043C\\u0435\\u0441\\u0435\\u043D\\u0430 \\u043A\\u043E\\u043C\\u043F\\u0430\\u043D\\u0438\\u044F\"},{\"value\":2,\"label\":\"\\u0421\\u0430\\u043C(\\u0430)\"},{\"value\":3,\"label\":\"\\u0421 \\u043F\\u0440\\u0438\\u044F\\u0442\\u0435\\u043B\\u0438, \\u043A\\u043E\\u0438\\u0442\\u043E \\u0443\\u043F\\u043E\\u0442\\u0440\\u0435\\u0431\\u044F\\u0432\\u0430\\u0442 \\u0430\\u043B\\u043A\\u043E\\u0445\\u043E\\u043B/\\u043D\\u0430\\u0440\\u043A\\u043E\\u0442\\u0438\\u0446\\u0438\"}]",
+                            Options = "[{\"value\":0,\"label\":\"\\u0421 \\u043F\\u0440\\u0438\\u044F\\u0442\\u0435\\u043B\\u0438, \\u043A\\u043E\\u0438\\u0442\\u043E \\u043D\\u0435 \\u0443\\u043F\\u043E\\u0442\\u0440\\u0435\\u0431\\u044F\\u0432\\u0430\\u0442 \\u043D\\u0430\\u0440\\u043A\\u043E\\u0442\\u0438\\u0446\\u0438\"},{\"value\":1,\"label\":\"\\u0412 \\u0441\\u043C\\u0435\\u0441\\u0435\\u043D\\u0430 \\u043A\\u043E\\u043C\\u043F\\u0430\\u043D\\u0438\\u044F\"},{\"value\":2,\"label\":\"\\u0421\\u0430\\u043C(\\u0430)\"},{\"value\":3,\"label\":\"\\u0421 \\u043F\\u0440\\u0438\\u044F\\u0442\\u0435\\u043B\\u0438, \\u043A\\u043E\\u0438\\u0442\\u043E \\u0443\\u043F\\u043E\\u0442\\u0440\\u0435\\u0431\\u044F\\u0432\\u0430\\u0442 \\u043D\\u0430\\u0440\\u043A\\u043E\\u0442\\u0438\\u0446\\u0438\"}]",
                             Prompt = "С кого прекарваш най-много от свободното си време?",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
