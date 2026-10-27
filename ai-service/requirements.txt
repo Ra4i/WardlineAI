@@ -1,6 +1,10 @@
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
 
+# The companion chat's client for Ollama's native API (POST /chat and
+# POST /summarize, see app/ollama_client.py). Plain HTTP, no LLM SDK.
+httpx==0.28.1
+
 # The emotion classifier's runtime dependencies — POST /classify-emotion
 # loads a scikit-learn pipeline (TF-IDF + LogisticRegression) saved as a
 # joblib artifact. See training/train_emotion_classifier.py, which is what

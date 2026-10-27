@@ -1,0 +1,219 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using WardlineAI.Api.Services.Chat;
+using static WardlineAI.Api.Tests.ChatHubHarness;
+
+namespace WardlineAI.Api.Tests;
+
+[Collection(nameof(PostgresCollection))]
+public class ConversationSummaryTests(PostgresFixture fixture)
+{
+    // A window of 4 and a threshold of 3: summarizing starts once 4 messages
+    // have fallen out of the window.
+    private static readonly Dictionary<string, string?> SmallWindow = new()
+    {
+        ["Chat:HistoryWindow"] = "4",
+        ["Chat:SummarizeThreshold"] = "3",
+    };
+
+    private static readonly DateTimeOffset Start = new(2026, 10, 1, 9, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task Nothing_is_summarized_until_more_than_the_threshold_has_left_the_window()
+    {
+        var ai = FakeAiService.ClassifyingEmotion("neutral").ThenSummarizing(FakeAiService.Summarizing("Резюме."));
+        using var factory = CreateFactory(ai, SmallWindow);
+        var conversationId = await SeedConversationAsync(messages: 7);
+
+        Assert.False(await SummarizeAsync(factory, conversationId));
+        Assert.Empty(ai.SummarizeRequests);
+    }
+
+    [Fact]
+    public async Task Past_the_threshold_the_oldest_messages_are_folded_into_the_summary()
+    {
+        var ai = FakeAiService.ClassifyingEmotion("neutral")
+            .ThenSummarizing(FakeAiService.Summarizing("Кучето на потребителя е Рекс."));
+        using var factory = CreateFactory(ai, SmallWindow);
+        var conversationId = await SeedConversationAsync(messages: 8);
+
+        Assert.True(await SummarizeAsync(factory, conversationId));
+
+        var request = ai.LastSummarizeRequest();
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, request.GetProperty("previousSummary").ValueKind);
+        Assert.Equal(
+            ["Съобщение 0", "Съобщение 1", "Съобщение 2", "Съобщение 3"],
+            request.GetProperty("messages").EnumerateArray().Select(m => m.GetProperty("content").GetString()));
+        Assert.Equal(
+            ["user", "assistant", "user", "assistant"],
+            request.GetProperty("messages").EnumerateArray().Select(m => m.GetProperty("role").GetString()));
+
+        var conversation = await ConversationAsync(conversationId);
+        Assert.Equal("Кучето на потребителя е Рекс.", conversation.Summary);
+        Assert.Equal(Start.AddMinutes(3), conversation.SummaryUpTo);
+    }
+
+    [Fact]
+    public async Task The_previous_summary_is_folded_forward_and_nothing_is_sent_twice()
+    {
+        var ai = FakeAiService.ClassifyingEmotion("neutral").ThenSummarizing(FakeAiService.Summarizing("Първо резюме."));
+        using var factory = CreateFactory(ai, SmallWindow);
+        var conversationId = await SeedConversationAsync(messages: 8);
+        await SummarizeAsync(factory, conversationId);
+
+        await AddMessagesAsync(conversationId, from: 8, count: 4);
+        ai.ThenSummarizing(FakeAiService.Summarizing("Второ резюме."));
+
+        Assert.True(await SummarizeAsync(factory, conversationId));
+
+        var request = ai.LastSummarizeRequest();
+        Assert.Equal("Първо резюме.", request.GetProperty("previousSummary").GetString());
+        Assert.Equal(
+            ["Съобщение 4", "Съобщение 5", "Съобщение 6", "Съобщение 7"],
+            request.GetProperty("messages").EnumerateArray().Select(m => m.GetProperty("content").GetString()));
+        Assert.Equal("Второ резюме.", (await ConversationAsync(conversationId)).Summary);
+    }
+
+    [Fact]
+    public async Task A_failed_summary_changes_nothing_and_the_next_check_tries_again()
+    {
+        var ai = FakeAiService.ClassifyingEmotion("neutral").ThenSummarizing(FakeAiService.Failing());
+        using var factory = CreateFactory(ai, SmallWindow);
+        var conversationId = await SeedConversationAsync(messages: 8);
+
+        Assert.False(await SummarizeAsync(factory, conversationId));
+
+        var untouched = await ConversationAsync(conversationId);
+        Assert.Null(untouched.Summary);
+        Assert.Null(untouched.SummaryUpTo);
+
+        ai.ThenSummarizing(FakeAiService.Summarizing("Резюме."));
+
+        Assert.True(await SummarizeAsync(factory, conversationId));
+        Assert.Equal(2, ai.SummarizeRequests.Count);
+    }
+
+    [Fact]
+    public async Task A_failing_summarize_never_fails_a_chat_turn()
+    {
+        var ai = FakeAiService.ClassifyingEmotion("neutral")
+            .ThenChatting(FakeAiService.Chatting("Добре."))
+            .ThenSummarizing(FakeAiService.Failing());
+        using var factory = CreateFactory(ai, TurnByTurn());
+        var (token, _) = await SignedInAsync(factory);
+        await using var connection = await ConnectedAsync(factory, token);
+
+        for (var turn = 1; turn <= 3; turn++)
+        {
+            Assert.False((await SendAsync(connection, $"Съобщение {turn}")).IsError);
+        }
+
+        await UntilAsync(() => ai.SummarizeRequests.Count > 0);
+
+        var after = await SendAsync(connection, "Още едно");
+
+        Assert.False(after.IsError);
+        Assert.Equal("Добре.", after.ReplyText);
+    }
+
+    [Fact]
+    public async Task Summaries_are_made_in_the_background_after_the_reply()
+    {
+        var ai = FakeAiService.ClassifyingEmotion("neutral")
+            .ThenChatting(FakeAiService.Chatting("Добре."))
+            .ThenSummarizing(FakeAiService.Summarizing("Говорихме за Рекс."));
+        using var factory = CreateFactory(ai, TurnByTurn());
+        var (token, userId) = await SignedInAsync(factory);
+        await using var connection = await ConnectedAsync(factory, token);
+
+        for (var turn = 1; turn <= 3; turn++)
+        {
+            await SendAsync(connection, $"Съобщение {turn}");
+        }
+
+        await UntilAsync(async () =>
+        {
+            await using var context = fixture.CreateContext();
+            return await context.Conversations.AnyAsync(c => c.UserId == userId && c.Summary == "Говорихме за Рекс.");
+        });
+
+        await SendAsync(connection, "Какво помниш?");
+
+        Assert.Equal("Говорихме за Рекс.", ai.LastChatRequest().GetProperty("summary").GetString());
+    }
+
+    // A window of 2 and a threshold of 1: from the second turn on, more than
+    // one message sits outside the window, so every turn's check is due.
+    private static Dictionary<string, string?> TurnByTurn() => new()
+    {
+        ["Chat:SummariesEnabled"] = "true",
+        ["Chat:HistoryWindow"] = "2",
+        ["Chat:SummarizeThreshold"] = "1",
+    };
+
+    private WardlineApiFactory CreateFactory(FakeAiService ai, Dictionary<string, string?> overrides) =>
+        new(connectionString: fixture.ConnectionString, aiHandler: ai, configurationOverrides: overrides);
+
+    private static async Task<bool> SummarizeAsync(WardlineApiFactory factory, Guid conversationId)
+    {
+        using var scope = factory.Services.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<ConversationSummaryService>()
+            .SummarizeIfDueAsync(conversationId, CancellationToken.None);
+    }
+
+    private async Task<Guid> SeedConversationAsync(int messages)
+    {
+        await using var context = fixture.CreateContext();
+
+        var user = new User { Mode = UserMode.Problem };
+        context.Users.Add(user);
+        await context.SaveChangesAsync();
+
+        var conversation = new Conversation { UserId = user.Id, Mode = UserMode.Problem, StartedAt = Start };
+        context.Conversations.Add(conversation);
+        await context.SaveChangesAsync();
+
+        await AddMessagesAsync(conversation.Id, from: 0, count: messages);
+
+        return conversation.Id;
+    }
+
+    private async Task AddMessagesAsync(Guid conversationId, int from, int count)
+    {
+        await using var context = fixture.CreateContext();
+
+        for (var i = from; i < from + count; i++)
+        {
+            context.Messages.Add(new Message
+            {
+                ConversationId = conversationId,
+                Role = i % 2 == 0 ? MessageRoles.User : MessageRoles.Assistant,
+                Content = $"Съобщение {i}",
+                CreatedAt = Start.AddMinutes(i),
+            });
+        }
+
+        await context.SaveChangesAsync();
+    }
+
+    private async Task<Conversation> ConversationAsync(Guid conversationId)
+    {
+        await using var context = fixture.CreateContext();
+
+        return await context.Conversations.AsNoTracking().SingleAsync(c => c.Id == conversationId);
+    }
+
+    private static Task UntilAsync(Func<bool> condition) => UntilAsync(() => Task.FromResult(condition()));
+
+    private static async Task UntilAsync(Func<Task<bool>> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+
+        while (!await condition())
+        {
+            Assert.True(DateTime.UtcNow < deadline, "The background summary did not run in time.");
+            await Task.Delay(50);
+        }
+    }
+}

@@ -30,6 +30,23 @@
   </ItemGroup>
 
   <!--
+    The client's diary tag presets, so DiaryTagPresetsDriftTests can check the
+    chat context's copy (only presets ever reach the model) against them.
+  -->
+  <ItemGroup>
+    <Compile Include="..\..\client\WardlineAI.Maui\Services\Diary\DiaryLabels.cs" Link="ClientFallback\DiaryLabels.cs" />
+  </ItemGroup>
+
+  <!--
+    The client's streak rule, so ProgressStreakDriftTests can check the chat
+    context's copy (ProgressStreak) gives the dashboard's answer.
+  -->
+  <ItemGroup>
+    <Compile Include="..\..\client\WardlineAI.Maui\Services\Progress\ProgressCalculations.cs" Link="ClientFallback\ProgressCalculations.cs" />
+    <Compile Include="..\..\client\WardlineAI.Maui\Services\Progress\ProgressSnapshot.cs" Link="ClientFallback\ProgressSnapshot.cs" />
+  </ItemGroup>
+
+  <!--
     The drug A–Z is checked as the file on disk (SubstanceContentTests), not
     only through the copy embedded in the API, so it is copied next to the
     test assembly.

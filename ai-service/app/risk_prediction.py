@@ -63,11 +63,10 @@ class DiarySignal:
 class ChatSignal:
     """One chat turn's emotion tag, on the day it was sent.
 
-    The tag is whatever the C# backend's trained classifier (TASK-034,
-    ``app/emotion_classifier.py``) made of that turn — chat itself moved to
-    the backend, calling an LLM provider directly, once TASK-018/019/020
-    retired this service's POST /chat. This module reads whatever string
-    arrives; it has no fixed vocabulary of its own.
+    The tag is whatever the trained classifier (TASK-034,
+    ``app/emotion_classifier.py``) made of that turn, as the C# backend
+    stored it on the message. This module reads whatever string arrives; it
+    has no fixed vocabulary of its own.
     """
 
     entry_date: date

@@ -27,6 +27,14 @@ public static class ChatLabels
     public const string ReplyFailed =
         "Съобщението не можа да се получи. Провери връзката си и опитай отново.";
 
+    public const string NewConversation = "Нов разговор";
+    public const string NewConversationTitle = "Нов разговор?";
+    public const string NewConversationMessage =
+        "Асистентът ще започне на чисто и няма да помни досегашния разговор.";
+    public const string NewConversationAccept = "Започни";
+    public const string NewConversationCancel = "Отказ";
+    public const string NewConversationFailed = "Не успяхме да започнем нов разговор. Опитай отново.";
+
     public const string AutomatedReminder = "Автоматичен асистент, не човек и не специалист.";
     public const string Typing = "Асистентът пише…";
     public const string Loading = "Зареждаме разговора…";

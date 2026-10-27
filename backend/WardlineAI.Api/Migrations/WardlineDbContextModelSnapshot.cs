@@ -170,11 +170,24 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ended_at");
 
+                    b.Property<string>("Mode")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("mode");
+
                     b.Property<DateTimeOffset>("StartedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("started_at")
                         .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Summary")
+                        .HasColumnType("text")
+                        .HasColumnName("summary");
+
+                    b.Property<DateTimeOffset?>("SummaryUpTo")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("summary_up_to");
 
                     b.Property<string>("Title")
                         .HasMaxLength(255)
@@ -197,7 +210,10 @@ namespace WardlineAI.Api.Migrations
                     b.HasIndex("UserId")
                         .HasDatabaseName("ix_conversations_user_id");
 
-                    b.ToTable("conversations", (string)null);
+                    b.ToTable("conversations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_conversations_mode", "mode IS NULL OR mode IN ('problem', 'parent', 'friend')");
+                        });
                 });
 
             modelBuilder.Entity("WardlineAI.Api.Entities.Chat.Message", b =>

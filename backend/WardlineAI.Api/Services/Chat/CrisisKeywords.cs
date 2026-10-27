@@ -10,6 +10,9 @@ public static partial class CrisisKeywords
         "самоубия",
         "да се убия",
         "искам да умра",
+        // The colloquial form, and what "iskam da umrq" reads as once
+        // transliterated (BulgarianTransliteration).
+        "искам да умря",
         "не искам да живея",
         "не искам да съм жив",
         "да си отида завинаги",

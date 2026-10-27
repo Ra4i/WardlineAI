@@ -1,0 +1,68 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace WardlineAI.Api.Configuration;
+
+// The companion chat's memory and context limits. The reply itself comes from
+// the AI service's local model (POST /chat); see ChatTurnOrchestrator.
+public class ChatOptions
+{
+    public const string SectionName = "Chat";
+
+    // How many of the conversation's latest messages are sent with each turn.
+    [Range(2, 200)]
+    public int HistoryWindow { get; set; } = 20;
+
+    // Older messages are folded into the rolling summary once more than this
+    // many have fallen out of the window unsummarized.
+    [Range(1, 1000)]
+    public int SummarizeThreshold { get; set; } = 30;
+
+    // One /summarize call folds at most this many messages, and this many
+    // characters of them, so the request always fits the model's context.
+    [Range(1, 500)]
+    public int SummarizeMaxMessages { get; set; } = 60;
+
+    [Range(1000, 100_000)]
+    public int SummarizeMaxChars { get; set; } = 10_000;
+
+    // A stored summary longer than this is cut, so it cannot crowd out history.
+    [Range(200, 10_000)]
+    public int MaxSummaryChars { get; set; } = 4000;
+
+    // Each message is cut to this length in a prompt; the stored message is untouched.
+    [Range(100, 20_000)]
+    public int MaxPromptMessageChars { get; set; } = 2000;
+
+    // No first token within this long, and the turn is answered from the reply
+    // bank instead. Covers a cold model load as well as a dead service.
+    [Range(1, 600)]
+    public int FirstTokenTimeoutSeconds { get; set; } = 30;
+
+    // Once a reply has started, the longest pause allowed between two pieces of it.
+    [Range(1, 600)]
+    public int StreamIdleTimeoutSeconds { get; set; } = 30;
+
+    [Range(1, 1800)]
+    public int SummarizeTimeoutSeconds { get; set; } = 180;
+
+    public bool SummariesEnabled { get; set; } = true;
+
+    [Range(1, 10_000)]
+    public int SummaryQueueCapacity { get; set; } = 500;
+
+    // UserContextBuilder: how much of the user's own data a turn may carry.
+    [Range(1, 100)]
+    public int EmotionTrendMessages { get; set; } = 10;
+
+    [Range(1, 20)]
+    public int MaxPendingTasks { get; set; } = 5;
+
+    [Range(1, 10)]
+    public int MaxInsights { get; set; } = 3;
+
+    [Range(1, 31)]
+    public int DiaryWindowDays { get; set; } = 7;
+
+    [Range(1, 10)]
+    public int TopTriggers { get; set; } = 3;
+}

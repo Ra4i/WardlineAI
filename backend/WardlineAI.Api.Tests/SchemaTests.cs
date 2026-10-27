@@ -21,7 +21,10 @@ public class SchemaTests(PostgresFixture fixture)
         },
         {
             "conversations",
-            ["id", "user_id", "title", "started_at", "ended_at", "created_at", "updated_at"]
+            [
+                "id", "user_id", "title", "mode", "summary", "summary_up_to", "started_at", "ended_at",
+                "created_at", "updated_at",
+            ]
         },
         { "messages", ["id", "conversation_id", "role", "content", "emotion_tag", "created_at"] },
         {

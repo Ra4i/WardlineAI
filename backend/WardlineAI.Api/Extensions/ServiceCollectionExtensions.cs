@@ -94,6 +94,11 @@ public static class ServiceCollectionExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
+        services.AddOptions<ChatOptions>()
+            .Bind(configuration.GetSection(ChatOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
         services.AddOptions<AppOptions>()
             .Bind(configuration.GetSection(AppOptions.SectionName))
             .PostConfigure(options =>
@@ -292,6 +297,23 @@ public static class ServiceCollectionExtensions
 
         services.AddScoped<ChatService>();
         services.AddScoped<ChatTurnOrchestrator>();
+        services.AddScoped<UserContextBuilder>();
+
+        services.AddScoped<ConversationSummaryService>();
+        services.AddSingleton<ConversationSummaryQueue>();
+        services.AddHostedService<ConversationSummaryWorker>();
+
+        // Same AI service, same key, but no HttpClient timeout: a streamed
+        // reply outlives any fixed request timeout, so AiChatClient enforces
+        // its own first-token and idle deadlines (ChatOptions).
+        services.AddHttpClient<AiChatClient>((provider, client) =>
+        {
+            var aiService = provider.GetRequiredService<IOptions<AiServiceOptions>>().Value;
+
+            client.BaseAddress = new Uri(aiService.BaseUrl);
+            client.Timeout = Timeout.InfiniteTimeSpan;
+            client.DefaultRequestHeaders.Add(AiServiceClient.ApiKeyHeader, aiService.ApiKey);
+        });
 
         return services;
     }

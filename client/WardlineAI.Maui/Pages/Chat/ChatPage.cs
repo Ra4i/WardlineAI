@@ -57,7 +57,15 @@ public abstract class ChatPage : ContentPage
         inputRow.Add(inputFrame, 0);
         inputRow.Add(_send, 1);
 
-        _header = PersonaHeader(mode);
+        var newConversation = new Button
+        {
+            Text = ChatLabels.NewConversation,
+            Style = AppResources.StyleOf("SecondaryButton"),
+            VerticalOptions = LayoutOptions.Start,
+        };
+        newConversation.Clicked += (_, _) => _ = ConfirmNewConversationAsync();
+
+        _header = PersonaHeader(mode, newConversation);
         var crisisBanner = CrisisBanner();
 
         Content = new Grid
@@ -223,6 +231,37 @@ public abstract class ChatPage : ContentPage
         await ScrollToEndAsync();
     }
 
+    private async Task ConfirmNewConversationAsync()
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        var confirmed = await DisplayAlertAsync(
+            ChatLabels.NewConversationTitle,
+            ChatLabels.NewConversationMessage,
+            ChatLabels.NewConversationAccept,
+            ChatLabels.NewConversationCancel);
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            await _chat.StartNewConversationAsync();
+        }
+        catch (Exception)
+        {
+            await DisplayAlertAsync(ChatLabels.NewConversation, ChatLabels.NewConversationFailed, ChatLabels.NewConversationCancel);
+            return;
+        }
+
+        await LoadConversationAsync();
+    }
+
     private async Task RetrySendAsync(string text)
     {
         if (_busy)
@@ -241,7 +280,7 @@ public abstract class ChatPage : ContentPage
         await SendAsync(text, addUserBubble: false);
     }
 
-    private static View PersonaHeader(AppMode mode)
+    private static View PersonaHeader(AppMode mode, Button newConversation)
     {
         var badge = new Border
         {
@@ -286,12 +325,14 @@ public abstract class ChatPage : ContentPage
             {
                 new ColumnDefinition(GridLength.Auto),
                 new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto),
             },
             ColumnSpacing = 12,
         };
 
         row.Add(badge, 0);
         row.Add(text, 1);
+        row.Add(newConversation, 2);
 
         return row;
     }

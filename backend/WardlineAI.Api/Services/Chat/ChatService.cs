@@ -12,17 +12,19 @@ public sealed class ChatService(WardlineDbContext database, TimeProvider clock)
             .Select(u => u.Mode)
             .SingleOrDefaultAsync(cancellationToken);
 
+    // Each persona keeps its own conversation: switching mode and back resumes
+    // where that persona left off.
     public async Task<Conversation?> FindActiveConversationAsync(
-        Guid userId, CancellationToken cancellationToken) =>
+        Guid userId, UserMode? mode, CancellationToken cancellationToken) =>
         await database.Conversations
-            .Where(c => c.UserId == userId && c.EndedAt == null)
+            .Where(c => c.UserId == userId && c.Mode == mode && c.EndedAt == null)
             .OrderByDescending(c => c.StartedAt)
             .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<Conversation> GetOrCreateActiveConversationAsync(
-        Guid userId, CancellationToken cancellationToken)
+        Guid userId, UserMode? mode, CancellationToken cancellationToken)
     {
-        var conversation = await FindActiveConversationAsync(userId, cancellationToken);
+        var conversation = await FindActiveConversationAsync(userId, mode, cancellationToken);
 
         if (conversation is not null)
         {
@@ -34,6 +36,7 @@ public sealed class ChatService(WardlineDbContext database, TimeProvider clock)
         conversation = new Conversation
         {
             UserId = userId,
+            Mode = mode,
             StartedAt = now,
             CreatedAt = now,
             UpdatedAt = now,
@@ -44,6 +47,28 @@ public sealed class ChatService(WardlineDbContext database, TimeProvider clock)
         await database.SaveChangesAsync(cancellationToken);
 
         return conversation;
+    }
+
+    // Ends the persona's open conversation, if any; the next message starts a
+    // fresh one. Nothing is deleted.
+    public async Task<bool> EndActiveConversationAsync(
+        Guid userId, UserMode? mode, CancellationToken cancellationToken)
+    {
+        var conversation = await FindActiveConversationAsync(userId, mode, cancellationToken);
+
+        if (conversation is null)
+        {
+            return false;
+        }
+
+        var now = clock.GetUtcNow();
+
+        conversation.EndedAt = now;
+        conversation.UpdatedAt = now;
+
+        await database.SaveChangesAsync(cancellationToken);
+
+        return true;
     }
 
     public async Task<Message> AppendMessageAsync(
@@ -65,6 +90,14 @@ public sealed class ChatService(WardlineDbContext database, TimeProvider clock)
         return message;
     }
 
+    // The user's message is stored on arrival, before it is classified.
+    public async Task SetEmotionTagAsync(Message message, string emotionTag, CancellationToken cancellationToken)
+    {
+        message.EmotionTag = emotionTag;
+
+        await database.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<List<string>> RecentAssistantMessagesAsync(
         Guid conversationId, int count, CancellationToken cancellationToken) =>
         await database.Messages
@@ -74,6 +107,24 @@ public sealed class ChatService(WardlineDbContext database, TimeProvider clock)
             .Take(count)
             .Select(m => m.Content)
             .ToListAsync(cancellationToken);
+
+    // The conversation's latest `count` messages, oldest first. Queried newest
+    // first so Take keeps the right end, then put back in order: a model given
+    // history backwards answers the wrong message.
+    public async Task<List<Message>> RecentMessagesAsync(
+        Guid conversationId, int count, CancellationToken cancellationToken)
+    {
+        var newestFirst = await database.Messages
+            .AsNoTracking()
+            .Where(m => m.ConversationId == conversationId)
+            .OrderByDescending(m => m.CreatedAt)
+            .Take(count)
+            .ToListAsync(cancellationToken);
+
+        newestFirst.Reverse();
+
+        return newestFirst;
+    }
 
     public async Task<IReadOnlyList<Message>> HistoryAsync(
         Guid conversationId, CancellationToken cancellationToken) =>

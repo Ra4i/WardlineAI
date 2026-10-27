@@ -24,6 +24,8 @@ EMOTION_TAGS: Final[tuple[str, ...]] = (
 
 CRISIS_RISK_TAG: Final[str] = "crisis-risk"
 
+NEUTRAL_TAG: Final[str] = "neutral"
+
 DEFAULT_MODEL_PATH: Final[Path] = (
     Path(__file__).resolve().parent.parent / "models" / "emotion_classifier.joblib"
 )

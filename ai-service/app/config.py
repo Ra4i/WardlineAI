@@ -7,6 +7,29 @@ from app.risk_predictor_labels import DEFAULT_MODEL_PATH as DEFAULT_RISK_MODEL_P
 
 MINIMUM_API_KEY_LENGTH = 16
 
+# BgGPT 3.0 (INSAIT), 4B, Q4_K_M: the file the GGUF repo itself recommends.
+# The 12B variant is a drop-in upgrade; see README.md, "Local chat model".
+DEFAULT_LLM_MODEL = "hf.co/INSAIT-Institute/BgGPT-Gemma-3-4B-IT-GGUF:Q4_K_M"
+
+
+def _env_str(name: str, default: str) -> str:
+    return os.getenv(name, "").strip() or default
+
+
+def _env_int(name: str, default: int) -> int:
+    raw = os.getenv(name, "").strip()
+    return int(raw) if raw else default
+
+
+def _env_float(name: str, default: float) -> float:
+    raw = os.getenv(name, "").strip()
+    return float(raw) if raw else default
+
+
+def _env_bool(name: str, default: bool) -> bool:
+    raw = os.getenv(name, "").strip().lower()
+    return raw in {"1", "true", "yes", "on"} if raw else default
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -22,6 +45,49 @@ class Settings:
 
     risk_model_path: Path
 
+    # The local LLM (Ollama) behind POST /chat and POST /summarize.
+    llm_base_url: str = "http://ollama:11434"
+    llm_chat_model: str = DEFAULT_LLM_MODEL
+    llm_summary_model: str = DEFAULT_LLM_MODEL
+
+    # Sent as options on every Ollama request. Ollama's own default context is
+    # small, and when a prompt outgrows it Ollama silently drops the START of
+    # the prompt — the system prompt and the oldest history — so num_ctx is
+    # always set, and app/chat_prompts.fit_history trims history to fit it.
+    llm_num_ctx: int = 8192
+    llm_temperature: float = 0.4
+    llm_num_predict: int = 350
+    llm_keep_alive: str = "30m"
+
+    # A ~200-word Bulgarian summary needs more room than a chat reply, and a
+    # factual summary wants less randomness.
+    llm_summary_num_predict: int = 512
+    llm_summary_temperature: float = 0.2
+
+    # Asked for in the prompt and enforced on the result, so the summary the
+    # backend stores (and sends back with every turn) cannot grow unbounded.
+    llm_summary_max_words: int = 200
+
+    # Conservative characters-per-token for budgeting. Measured on
+    # BgGPT-Gemma-3-4B (Q4_K_M) through Ollama: 3.0 for Bulgarian, 4.5 for
+    # English. 2.5 overestimates either, so the prompt always fits.
+    llm_chars_per_token: float = 2.5
+
+    # Tokens kept free for the chat template's own markup and rounding.
+    llm_context_margin_tokens: int = 256
+
+    llm_connect_timeout_seconds: float = 5.0
+
+    # Per read, not per request: a cold model load can take a while before the
+    # first byte. The backend owns the first-token deadline for a chat turn.
+    llm_read_timeout_seconds: float = 120.0
+
+    # On startup: check Ollama is reachable and the model is pulled, then load
+    # the model once so the first real chat is not a cold start. Off in tests.
+    llm_startup_check: bool = True
+    llm_startup_attempts: int = 5
+    llm_startup_retry_seconds: float = 3.0
+
     @classmethod
     def from_env(cls) -> "Settings":
         return cls(
@@ -34,6 +100,35 @@ class Settings:
             risk_model_path=Path(os.environ["RISK_MODEL_PATH"])
             if os.getenv("RISK_MODEL_PATH")
             else DEFAULT_RISK_MODEL_PATH,
+            llm_base_url=_env_str("LLM_BASE_URL", cls.llm_base_url),
+            llm_chat_model=_env_str("LLM_CHAT_MODEL", cls.llm_chat_model),
+            llm_summary_model=_env_str("LLM_SUMMARY_MODEL", cls.llm_summary_model),
+            llm_num_ctx=_env_int("LLM_NUM_CTX", cls.llm_num_ctx),
+            llm_temperature=_env_float("LLM_TEMPERATURE", cls.llm_temperature),
+            llm_num_predict=_env_int("LLM_NUM_PREDICT", cls.llm_num_predict),
+            llm_keep_alive=_env_str("LLM_KEEP_ALIVE", cls.llm_keep_alive),
+            llm_summary_num_predict=_env_int(
+                "LLM_SUMMARY_NUM_PREDICT", cls.llm_summary_num_predict
+            ),
+            llm_summary_temperature=_env_float(
+                "LLM_SUMMARY_TEMPERATURE", cls.llm_summary_temperature
+            ),
+            llm_summary_max_words=_env_int("LLM_SUMMARY_MAX_WORDS", cls.llm_summary_max_words),
+            llm_chars_per_token=_env_float("LLM_CHARS_PER_TOKEN", cls.llm_chars_per_token),
+            llm_context_margin_tokens=_env_int(
+                "LLM_CONTEXT_MARGIN_TOKENS", cls.llm_context_margin_tokens
+            ),
+            llm_connect_timeout_seconds=_env_float(
+                "LLM_CONNECT_TIMEOUT_SECONDS", cls.llm_connect_timeout_seconds
+            ),
+            llm_read_timeout_seconds=_env_float(
+                "LLM_READ_TIMEOUT_SECONDS", cls.llm_read_timeout_seconds
+            ),
+            llm_startup_check=_env_bool("LLM_STARTUP_CHECK", cls.llm_startup_check),
+            llm_startup_attempts=_env_int("LLM_STARTUP_ATTEMPTS", cls.llm_startup_attempts),
+            llm_startup_retry_seconds=_env_float(
+                "LLM_STARTUP_RETRY_SECONDS", cls.llm_startup_retry_seconds
+            ),
         )
 
     def validate(self) -> None:
@@ -54,3 +149,15 @@ class Settings:
                 "-join ($b | ForEach-Object { $_.ToString('x2') })`, "
                 "and set the same value as AI_SERVICE_API_KEY for the backend."
             )
+
+        reply_room = max(self.llm_num_predict, self.llm_summary_num_predict)
+
+        if self.llm_num_ctx <= reply_room + self.llm_context_margin_tokens:
+            raise RuntimeError(
+                f"LLM_NUM_CTX ({self.llm_num_ctx}) leaves no room for a prompt once "
+                f"{reply_room} reply tokens and a {self.llm_context_margin_tokens}-token "
+                "margin are set aside. Raise LLM_NUM_CTX or lower LLM_NUM_PREDICT."
+            )
+
+        if self.llm_chars_per_token <= 0:
+            raise RuntimeError("LLM_CHARS_PER_TOKEN must be greater than zero.")

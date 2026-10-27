@@ -13,7 +13,12 @@ from pathlib import Path
 
 import joblib
 
-from app.emotion_labels import DEFAULT_MODEL_PATH, EMOTION_TAGS, apply_crisis_threshold
+from app.emotion_labels import (
+    DEFAULT_MODEL_PATH,
+    EMOTION_TAGS,
+    NEUTRAL_TAG,
+    apply_crisis_threshold,
+)
 
 
 class EmotionClassifierError(RuntimeError):
@@ -84,7 +89,18 @@ class EmotionClassifier:
         validated as non-empty — see /classify-emotion in app/main.py, which
         is the only caller and rejects an empty message before this is ever
         reached."""
-        probabilities = self._pipeline.predict_proba([text])[0]
+        features = self._pipeline[:-1].transform([text])
+
+        # Not one word the model was trained on (English, "ok", emoji): its
+        # probabilities would be the class biases alone, and crisis-risk has
+        # the largest, so every such message used to come back crisis-risk.
+        # No evidence is neutral, with zero confidence. Crisis phrases in
+        # English or Latin script are caught before this by the backend's
+        # CrisisKeywords, which is what that check exists for.
+        if features.nnz == 0:
+            return EmotionResult(tag=NEUTRAL_TAG, confidence=0.0)
+
+        probabilities = self._pipeline[-1].predict_proba(features)[0]
         class_probabilities = dict(zip(self._pipeline.classes_, probabilities, strict=True))
 
         tag, confidence = apply_crisis_threshold(class_probabilities, self._threshold)

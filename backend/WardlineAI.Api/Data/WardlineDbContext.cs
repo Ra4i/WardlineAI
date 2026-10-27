@@ -73,8 +73,15 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
 
         modelBuilder.Entity<Conversation>(entity =>
         {
-            entity.ToTable("conversations");
+            entity.ToTable("conversations", table => table.HasCheckConstraint(
+                "ck_conversations_mode",
+                $"mode IS NULL OR mode IN ('{string.Join("', '", UserModes.All)}')"));
             entity.Property(e => e.Title).HasMaxLength(255);
+            entity.Property(e => e.Mode)
+                .HasMaxLength(16)
+                .HasConversion(
+                    mode => UserModes.ToWire(mode!.Value),
+                    value => UserModes.Parse(value));
             entity.Property(e => e.StartedAt).HasDefaultValueSql("now()");
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");

@@ -21,12 +21,55 @@ services:
       timeout: 5s
       retries: 5
 
+  # The local LLM behind the companion chat (BgGPT via Ollama). No host port:
+  # only the AI service talks to it. Models live in the ollama-models volume and
+  # are pulled once by hand (see README.md, "Local chat model"). CPU only in this
+  # file; docker-compose.gpu.yml adds the GPU, and is the demo setup.
+  ollama:
+    image: ollama/ollama:0.40.2
+    restart: unless-stopped
+    # Host-RAM caps for Ollama's llama.cpp runner, which keeps earlier prompts
+    # in RAM to reuse them: a prompt cache (about 400 MiB per BgGPT prompt,
+    # 8 GiB allowed by default) and, for Gemma 3's sliding-window attention,
+    # context checkpoints (~116 MiB each, up to 32). Uncapped, a 30-turn chat
+    # grew them past an 8 GB Docker VM and the model was OOM-killed mid-reply.
+    # These keep the live chat and a summary cached, about 1.5 GiB at most.
+    environment:
+      LLAMA_ARG_CACHE_RAM: ${LLAMA_ARG_CACHE_RAM:-1024}
+      LLAMA_ARG_CTX_CHECKPOINTS: ${LLAMA_ARG_CTX_CHECKPOINTS:-4}
+    volumes:
+      - ollama-models:/root/.ollama
+    networks:
+      - wardlineai-internal
+    # The image ships the ollama CLI, and `ollama list` fails unless the server
+    # answers, so it doubles as a readiness check.
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
   ai-service:
     build:
       context: ./ai-service
     restart: unless-stopped
     environment:
       AI_SERVICE_API_KEY: ${AI_SERVICE_API_KEY}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://ollama:11434}
+      LLM_CHAT_MODEL: ${LLM_CHAT_MODEL:-hf.co/INSAIT-Institute/BgGPT-Gemma-3-4B-IT-GGUF:Q4_K_M}
+      LLM_SUMMARY_MODEL: ${LLM_SUMMARY_MODEL:-hf.co/INSAIT-Institute/BgGPT-Gemma-3-4B-IT-GGUF:Q4_K_M}
+    # Lets the AI service reach an Ollama running natively on the host
+    # (LLM_BASE_URL=http://host.docker.internal:11434) on Linux too.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # Not required: with a native Ollama the container can be left stopped
+    # (docker compose up --scale ollama=0), and the AI service copes with
+    # Ollama being absent by letting the backend fall back to the reply bank.
+    depends_on:
+      ollama:
+        condition: service_healthy
+        required: false
     networks:
       - wardlineai-internal
     # python:3.12-slim has no curl or wget, so the check is a one-line urllib
@@ -82,3 +125,4 @@ networks:
 
 volumes:
   postgres-data:
+  ollama-models:

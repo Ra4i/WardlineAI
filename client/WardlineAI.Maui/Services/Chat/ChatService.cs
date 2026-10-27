@@ -14,6 +14,15 @@ public sealed class ChatService(ApiOptions apiOptions, SessionService session) :
         return await connection.InvokeAsync<List<ChatMessage>>("GetHistory", cancellationToken);
     }
 
+    // Only on the user's request: the server ends this persona's conversation
+    // and the next message starts a new one. Opening the chat otherwise resumes.
+    public async Task StartNewConversationAsync(CancellationToken cancellationToken = default)
+    {
+        var connection = await ConnectedAsync(cancellationToken);
+
+        await connection.InvokeAsync("StartNewConversation", cancellationToken);
+    }
+
     public async Task<ChatTurn> SendMessageAsync(
         string text, Action<string> onDelta, CancellationToken cancellationToken = default)
     {

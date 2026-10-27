@@ -29,6 +29,34 @@ public class MigrationReversibilityTests : IAsyncLifetime
         Assert.Equal(["__EFMigrationsHistory"], remaining);
     }
 
+    // Conversations from before per-persona chats take their user's current
+    // mode, so reopening the chat after the upgrade resumes them.
+    [Fact]
+    public async Task Conversation_memory_migration_backfills_the_mode_from_the_user()
+    {
+        await using var context = CreateContext();
+        var migrator = context.Database.GetService<IMigrator>();
+        await migrator.MigrateAsync("20261018184715_AddSubstanceContentType");
+
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO users (id, mode) VALUES
+                ('11111111-1111-1111-1111-111111111111', 'parent'),
+                ('22222222-2222-2222-2222-222222222222', NULL);
+            INSERT INTO conversations (id, user_id) VALUES
+                ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '11111111-1111-1111-1111-111111111111'),
+                ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '22222222-2222-2222-2222-222222222222');
+            """);
+
+        await migrator.MigrateAsync("20261025202526_ConversationMemory");
+
+        var modes = await context.Database
+            .SqlQueryRaw<string?>("SELECT mode AS \"Value\" FROM conversations ORDER BY id")
+            .ToListAsync();
+
+        Assert.Equal(["parent", null], modes);
+    }
+
     private static async Task<List<string>> GetTableNamesAsync(WardlineDbContext context)
     {
         var connection = context.Database.GetDbConnection();

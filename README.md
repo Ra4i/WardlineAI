@@ -1,23 +1,24 @@
 # WardlineAI
 
-WardlineAI is a Bulgarian-language mobile companion app for people with a substance-use problem and for their parents. It combines a recovery diary, a personal action plan, a risk questionnaire, a rule-based chat companion and an always-available SOS screen. Users are anonymous: there are no accounts, and a user is identified only by a random GUID.
+WardlineAI is a Bulgarian-language mobile companion app for people with a substance-use problem and for their parents. It combines a recovery diary, a personal action plan, a risk questionnaire, a chat companion (a local Bulgarian language model, with a hand-written reply bank as fallback) and an always-available SOS screen. Users are anonymous: there are no accounts, and a user is identified only by a random GUID.
 
 It is a school project, not a medical device. The app asks the user to accept a disclaimer on first launch, and it does not replace professional help.
 
 ## How it fits together
 
-Four components, one repository:
+Five components, one repository:
 
 | Component | Path | What it does |
 | --- | --- | --- |
 | Client | `client/WardlineAI.Maui` | .NET MAUI app (Android; iOS is a target framework but is not built in CI). |
 | Backend API | `backend/WardlineAI.Api` | ASP.NET Core (.NET 10). Owns all data, authentication and business rules. |
 | AI service | `ai-service` | Stateless FastAPI service. Never touches the database. |
+| Local LLM | `ollama` service in `docker-compose.yml` | Ollama running BgGPT 3.0 (INSAIT). Only the AI service talks to it. |
 | Database | `postgres` service in `docker-compose.yml` | PostgreSQL 16. Only the backend connects to it. |
 
 - The client talks only to the backend, over HTTP (REST) and a SignalR hub at `/hubs/chat` for the chat. The address is compiled into the app (see [Point the client at the API](#5-point-the-client-at-the-api)).
 - The backend talks to PostgreSQL through EF Core, and to the AI service over HTTP (`AiService__BaseUrl`). It sends a shared secret as an `X-Api-Key` header, and the AI service rejects every request without it (401) except `GET /health`. Calls time out after 10 seconds (`AiService__TimeoutSeconds`) and are retried once on a timeout, a connection failure or a 5xx; a 4xx is never retried.
-- The AI service answers two kinds of request from the backend: `POST /classify-emotion` (tags a chat message with an emotion) and `POST /predict-risk-ml` (scores a user's recent history).
+- The AI service answers the backend's `POST /classify-emotion` (tags a chat message with an emotion), `POST /predict-risk-ml` (scores a user's recent history), and the chat's `POST /chat` (streams a reply from the local model) and `POST /summarize` (folds older messages into a conversation's rolling summary). It builds every prompt from the request alone; the backend sends the conversation window, the summary and the user's app context with each turn (see [The chat](#the-chat)).
 - The backend also runs scheduled background jobs (daily task adaptation, diary insights, progress roll-ups, risk prediction, daily challenges, safe-mode inactivity checks).
 
 In Docker, only the backend publishes a port in `docker-compose.yml`. `docker-compose.override.yml` (loaded automatically by `docker compose up`) additionally publishes the Postgres and AI-service ports for local development.
@@ -57,6 +58,8 @@ Open `.env` and replace every `CHANGE_ME`. Nothing in `.env.example` is a real s
 | `AI_SERVICE_API_KEY` | Shared secret between the backend and the AI service (sent as `X-Api-Key`). At least 16 characters; both services refuse to start otherwise. |
 | `AI_SERVICE_PORT` | Host port for the AI service (local development only, from the override file). |
 | `WARDLINE_ENV` | Read by the AI service only when run outside Docker; Compose does not pass it on. |
+| `LLM_BASE_URL` | Where the AI service finds Ollama. Default `http://ollama:11434` (the Compose service); `http://host.docker.internal:11434` for a native Ollama with a GPU. Optional. |
+| `LLM_CHAT_MODEL`, `LLM_SUMMARY_MODEL` | The Ollama models for chat replies and summaries. Both default to BgGPT 4B (`hf.co/INSAIT-Institute/BgGPT-Gemma-3-4B-IT-GGUF:Q4_K_M`). Optional. |
 
 Generate the four secrets:
 
@@ -78,11 +81,27 @@ Keep `ENCRYPTION_KEY` safe: data encrypted with one key cannot be read with anot
 
 ### 2. Start the stack
 
+**The demo setup, with an NVIDIA GPU** (what the chat is tested on):
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.gpu.yml up --build
+```
+
+**Without a GPU** (everything works, but the chat often falls back to its reply bank; see [Local chat model](#local-chat-model)):
+
 ```bash
 docker compose up --build
 ```
 
-This builds and starts PostgreSQL, the AI service and the backend. Each service has a health check, and the backend starts only after PostgreSQL and the AI service report healthy (`docker compose ps` shows the status). The backend checks itself with `dotnet WardlineAI.Api.dll --healthcheck <url>`, a small mode of the API, because the runtime image is not guaranteed to have curl or wget; the AI service uses a one-line Python `urllib` call.
+Either builds and starts PostgreSQL, Ollama, the AI service and the backend. Then, once, pull the chat model into Ollama's volume (about 2.5 GB; it stays there across restarts):
+
+```bash
+docker compose exec ollama ollama pull hf.co/INSAIT-Institute/BgGPT-Gemma-3-4B-IT-GGUF:Q4_K_M
+```
+
+Until it is pulled the chat answers from its reply bank, and `docker compose logs ai-service` says so, with this command. With the GPU file, `docker compose logs ollama` shows `CUDA0` buffers once the model is loaded; if it does not, Ollama is on the CPU. See [Local chat model](#local-chat-model) for the larger model.
+
+Each service has a health check, and the backend starts only after PostgreSQL and the AI service report healthy (`docker compose ps` shows the status). The backend checks itself with `dotnet WardlineAI.Api.dll --healthcheck <url>`, a small mode of the API, because the runtime image is not guaranteed to have curl or wget; the AI service uses a one-line Python `urllib` call.
 
 To run exactly the production-like layout, with Postgres and the AI service not published to the host:
 
@@ -154,6 +173,40 @@ What it creates for the user (mode set to Problem): one moderate risk assessment
 
 It refuses unless `Demo__SeedEnabled` is exactly `true`, so it cannot run by accident. Unset it afterwards (`unset Demo__SeedEnabled`, or `Remove-Item Env:Demo__SeedEnabled`). If it prints `Seeding failed (...)`, check that the database is reachable and migrated (start the app once) and that the key matches.
 
+## The chat
+
+A turn runs through these layers, in order (`ChatTurnOrchestrator`):
+
+1. **The message is stored on arrival.** The reply is stored once, after it has streamed in full.
+2. **Deterministic safety checks, before any model.** `CrisisKeywords` (Bulgarian, English and Latin-script phrases about suicide, self-harm and overdose) answers with a reviewed reply and the 112 pointer without calling the AI service at all. `HarmInfoKeywords` (Bulgarian and English patterns for dosing, obtaining, mixing, making or hiding drugs, and passing drug tests) answers with a fixed refusal that still points to 112 and the national helpline. Neither request ever reaches the model.
+3. **The local model answers everything else** (BgGPT via Ollama, through the AI service's `POST /chat`). It gets the conversation's last `Chat:HistoryWindow` messages (20) in order, the rolling summary of older ones, and a context of the user's own app data: risk level (low/moderate/high only), today's open tasks, a 7-day diary aggregate (average mood and craving, days used, preset trigger tags), diary insights, the recent emotion trend, the days-without-use streak and the risk forecast. Only aggregates and preset tags are sent, never a diary note or a tag the user typed. A parent or friend gets none of it. The system prompt answers ordinary questions briefly, declines long work like essays, replies in the user's language (Bulgarian by default) and holds the hard limits above regardless of role-play.
+4. **The reply bank is the fallback.** If Ollama is down, the model is not pulled, or no first token arrives within `Chat:FirstTokenTimeoutSeconds` (30), the hand-written bank (`backend/WardlineAI.Api/Data/DialogueResponses/*.json`) answers. If a reply breaks off mid-stream, the client shows its calm error card and only the user's message is kept.
+5. **The crisis pointer is enforced in code** on every crisis-flagged turn, whatever the model said (`CrisisSafety`).
+
+**Memory.** Each persona keeps its own conversation, and reopening the chat, or restarting the app, resumes it; "Нов разговор" starts a fresh one. Once more than `Chat:SummarizeThreshold` (30) messages have fallen out of the window unsummarized, a background worker folds them into `conversations.summary` (`POST /summarize`, about 200 words, facts only). It never delays a reply, and a failure is retried on the next turn. The summary is stored like the messages, as plaintext.
+
+### Local chat model
+
+The default model is **BgGPT 3.0, 4B** (INSAIT, Gemma 3 based, Q4_K_M, a 2.5 GB download). Every request sets `num_ctx` (8192; Ollama's own default is small, and an overlong prompt silently loses its start, the system prompt first), `temperature` (0.4), `num_predict` (350) and `keep_alive` (`30m`). The AI service also trims the oldest history itself to fit `num_ctx`, using a characters-per-token estimate measured on this model. At startup it checks the model is pulled, warns if not, and loads it once so the first chat is not a cold start.
+
+- **Use the GPU.** `docker-compose.gpu.yml` gives the `ollama` service the NVIDIA GPU; it needs an NVIDIA driver and Docker able to pass the GPU through (Docker Desktop with the WSL 2 backend on Windows, the NVIDIA Container Toolkit on Linux). On an 8 GB card the whole 4B model runs on the GPU; see the measurements below. On the CPU alone the prompt is read far more slowly, so a long conversation can miss the 30-second first-token deadline, and those turns fall back to the reply bank.
+- **Or a native Ollama.** Install Ollama on the host (on Windows, from ollama.com), pull the model there with `ollama pull hf.co/INSAIT-Institute/BgGPT-Gemma-3-4B-IT-GGUF:Q4_K_M`, and set `LLM_BASE_URL=http://host.docker.internal:11434` in `.env`. The `ollama` container can then stay stopped: `docker compose up --scale ollama=0`.
+- **Upgrade: BgGPT 12B.** Better Bulgarian and better at following the prompt's rules, for a 7.3 GB download (Q4_K_M). Its weights alone are 7.3 GB, so on an 8 GB card expect part of it to run on the CPU, and slower; it has not been measured here. Pull `hf.co/INSAIT-Institute/BgGPT-Gemma-3-12B-IT-GGUF:Q4_K_M` and set `LLM_CHAT_MODEL` (and, if you like, `LLM_SUMMARY_MODEL`) to it.
+- Every option above is an environment variable on the AI service (`LLM_NUM_CTX`, `LLM_TEMPERATURE`, `LLM_NUM_PREDICT`, `LLM_KEEP_ALIVE`, …); see `ai-service/app/config.py`.
+
+**Measured on the demo setup:** an RTX 3050 (8 GB) under Docker Desktop (WSL 2, a 7.7 GiB VM), the 4B model, a user filled with `seed-demo`, and a 32-turn Bulgarian conversation through the chat hub whose prompt grew from 875 to 4,032 tokens:
+
+| | |
+| --- | --- |
+| First token, median / slowest | 2.0 s / 6.1 s |
+| Whole reply, slowest | 8.6 s |
+| Turns that fell back to the reply bank | 0 of 32 |
+| Reading the prompt (2,000+ tokens) / writing the reply | 1,800–2,600 / 52–57 tokens a second |
+| GPU memory (llama-server's own figure) | 2,928 MiB: 2,368 MiB weights, 392 MiB context, 168 MiB compute; 35 of 35 layers on the GPU |
+| Ollama container RAM at turns 1 / 16 / 32 | 2.87 / 3.80 / 3.78 GiB |
+
+The RAM stops growing (from about turn 11) because of the two caps on the `ollama` service in `docker-compose.yml`: in that run the prompt cache peaked at 860 MiB of its 1,024 MiB, and at most 3 of the 4 context checkpoints (116 MiB each) were in use. `docker compose logs ollama` shows both caps at startup: `prompt cache is enabled, size limit: 1024 MiB` and `context checkpoints enabled, max = 4`.
+
 ## Tests
 
 Backend (Docker must be running; the schema and migration tests start their own PostgreSQL):
@@ -213,19 +266,20 @@ ai-service/
 client/
   WardlineAI.Maui/         .NET MAUI app
   WardlineAI.Maui.Tests/   tests for the client's plain-.NET logic
-docker-compose.yml           production-like stack
+docker-compose.yml           production-like stack (incl. the Ollama service)
 docker-compose.override.yml  local-development ports (loaded automatically)
+docker-compose.gpu.yml       Ollama on the NVIDIA GPU (the demo setup)
 .env.example                 configuration template
 CONTRIBUTING.md
 ```
 
 ## Limitations
 
-- **The chat is rule-based.** Replies come from a hand-written reply bank in the backend (`backend/WardlineAI.Api/Data/DialogueResponses/*.json`, chosen by `DialogueEngineService`), not from a generative model. It repeats itself over a long conversation and cannot follow a thread. This is deliberate: every sentence the app can say was written and reviewed in advance.
-- **The AI service is used for two things only:** tagging a message's emotion, and predicting risk.
+- **The chat model is small.** BgGPT 4B is a 4-billion-parameter model: it can be wrong about facts, and it follows its rules well but not perfectly. That is why the riskiest requests (crisis, harm information) are caught by deterministic checks before the model, and why the crisis pointer is added in code. The harm-info filter favours precision: a request phrased around its patterns reaches the model, whose system prompt carries the same limits.
+- **The fallback chat is rule-based.** When the model cannot answer, replies come from the hand-written reply bank, which repeats itself and cannot follow a thread.
 - **The emotion classifier** is trained on a small, hand-curated Bulgarian dataset.
 - **The risk model is trained on synthetic data.** Its labels come from a hand-written heuristic, not from real outcomes, so its output is a rough indication and must not be read as an assessment of any real person. Details: [ai-service/README.md](ai-service/README.md).
-- **If the AI service is down or too slow,** the app keeps working: after the one retry the backend keeps the last stored risk forecast and the chat falls back to its neutral reply bank. The 10-second default timeout is short for a host that cold-starts the AI service; raise `AiService__TimeoutSeconds` there.
+- **If the AI service or Ollama is down or too slow,** the app keeps working: after the one retry the backend keeps the last stored risk forecast and the chat falls back to its reply bank. The 10-second default timeout is short for a host that cold-starts the AI service; raise `AiService__TimeoutSeconds` there.
 - **Some screens are switched off in code:** Friend mode (`AppModes.FriendModeEnabled`) and the Gamification tab (`AppFeatures.GamificationEnabled`).
 - **Android is the tested target.** CI builds Android only; iOS builds locally on a Mac but is not guarded by CI.
 - **Local development uses cleartext HTTP** between the app and the API; a deployed setup would need HTTPS and a matching change in `AndroidManifest.xml`.
@@ -239,3 +293,4 @@ CONTRIBUTING.md
 - **`/scalar/v1` or `/openapi/v1.json` returns 404.** The API docs are served only when `ASPNETCORE_ENVIRONMENT=Development`. Set it in `.env` and restart the backend.
 - **The app cannot reach the API.** The address is compiled in: check `WardlineApiBaseUrl` and `API_PORT` agree, rebuild and redeploy the app after changing either, and make sure the emulator or device can reach that address.
 - **`/health` on port 8001 does not answer** after `docker compose -f docker-compose.yml up`. That layout does not publish the AI service; use plain `docker compose up`.
+- **The chat only ever answers with the same few lines.** It is on its reply bank: the model is not reachable. `docker compose logs ai-service` names the cause: `does not have the chat model` (pull it, see [Start the stack](#2-start-the-stack)) or `Ollama is not reachable` (check `LLM_BASE_URL`). On a CPU, slow first tokens do the same; see [Local chat model](#local-chat-model).

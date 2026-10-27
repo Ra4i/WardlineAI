@@ -1,0 +1,17 @@
+# The demo setup: Ollama on an NVIDIA GPU. Layer it on the other two files:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.gpu.yml up --build
+#
+# Needs an NVIDIA GPU and driver, and Docker able to pass it through: Docker
+# Desktop with the WSL 2 backend on Windows, or the NVIDIA Container Toolkit on
+# Linux. On a CPU alone the model is often too slow for the chat's first-token
+# deadline, and turns fall back to the reply bank (see README.md, "Local chat model").
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
