@@ -213,11 +213,6 @@ class ChatRequest(BaseModel):
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
     emotion_tag: str | None = Field(default=None, alias="emotionTag")
-    # True when the classifier put this turn in the soft crisis tier: not
-    # enough for the crisis response, too much to ignore. It adds one gentle
-    # check-in line to the system prompt and nothing else — no 112 pointer and
-    # no override, which stay with the full tier and CrisisKeywords.
-    soft_crisis: bool = Field(default=False, alias="softCrisis")
     summary: str | None = Field(default=None, max_length=MAX_SUMMARY_CHARS)
     context: UserContextRequest | None = None
     messages: list[ChatMessageRequest] = Field(min_length=1, max_length=MAX_CHAT_MESSAGES)
@@ -390,7 +385,6 @@ def create_app(llm_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI
             context=context,
             summary=request.summary,
             emotion_tag=request.emotion_tag,
-            soft_crisis=request.soft_crisis,
         )
 
         history = fit_history(

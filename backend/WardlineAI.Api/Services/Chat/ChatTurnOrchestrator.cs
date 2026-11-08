@@ -29,9 +29,14 @@ public sealed class ChatTurnOrchestrator(
     UserContextBuilder contextBuilder,
     ConversationSummaryQueue summaryQueue,
     SoftCheckInCooldown softCheckIns,
+    ResponseVariantTracker variants,
     IOptions<ChatOptions> options,
     ILogger<ChatTurnOrchestrator> logger)
 {
+    // Its own key in ResponseVariantTracker, so rotating the check-in never
+    // disturbs the reply bank's rotation for an emotion tag.
+    private const string SoftCheckInVariantKey = "soft-check-in";
+
     private enum ModelOutcome
     {
         Completed,
@@ -90,9 +95,18 @@ public sealed class ChatTurnOrchestrator(
             && CrisisTiers.IsSoft(classification.CrisisTier)
             && await SoftCheckInDueAsync(conversation.Id, cancellationToken);
 
+        // Fixed, reviewed text appended to whatever the reply turns out to be,
+        // the same way CrisisSafety appends its pointer. The model is not asked
+        // for it: BgGPT 4B ignored the instruction in both placements tried.
+        string? softCheckInLine = null;
+
         if (softCrisis)
         {
             softCheckIns.Record(conversation.Id, userMessage.CreatedAt);
+
+            softCheckInLine = SoftCheckIn.LineFor(
+                SoftCheckIn.LanguageOf(detectionText),
+                variants.NextIndex(conversation.Id, SoftCheckInVariantKey, SoftCheckIn.BulgarianLines.Count));
 
             // The conversation's id and nothing else: a rate-limited
             // behaviour has to be observable, and no message content is
@@ -113,7 +127,7 @@ public sealed class ChatTurnOrchestrator(
         if (!keywordCrisis && harmRequest is null)
         {
             var request = await BuildRequestAsync(
-                userId, mode, conversation, emotionTag, softCrisis, cancellationToken);
+                userId, mode, conversation, emotionTag, cancellationToken);
 
             await using var reply = aiChat.StreamReplyAsync(request, cancellationToken)
                 .GetAsyncEnumerator(cancellationToken);
@@ -162,8 +176,10 @@ public sealed class ChatTurnOrchestrator(
         }
         else if (outcome == ModelOutcome.Completed)
         {
-            finalReply = CrisisSafety.EnsureCrisisPointer(
-                streamed.ToString(), crisisDetected, mode, pointerShownLastTurn, keywordCrisis);
+            finalReply = SoftCheckIn.Append(
+                CrisisSafety.EnsureCrisisPointer(
+                    streamed.ToString(), crisisDetected, mode, pointerShownLastTurn, keywordCrisis),
+                softCheckInLine);
 
             var remainder = finalReply[streamed.Length..];
 
@@ -178,8 +194,10 @@ public sealed class ChatTurnOrchestrator(
                 ? HarmInfoSafety.ReplyFor(mode, harmRequest.Language, crisisDetected)
                 : dialogueEngine.SelectReply(mode, emotionTag, conversation.Id);
 
-            finalReply = CrisisSafety.EnsureCrisisPointer(
-                fixedReply, crisisDetected, mode, pointerShownLastTurn, keywordCrisis);
+            finalReply = SoftCheckIn.Append(
+                CrisisSafety.EnsureCrisisPointer(
+                    fixedReply, crisisDetected, mode, pointerShownLastTurn, keywordCrisis),
+                softCheckInLine);
 
             await foreach (var chunk in DialogueEngineService.StreamAsync(finalReply, cancellationToken))
             {
@@ -202,7 +220,6 @@ public sealed class ChatTurnOrchestrator(
         UserMode? mode,
         Conversation conversation,
         string emotionTag,
-        bool softCrisis,
         CancellationToken cancellationToken)
     {
         var settings = options.Value;
@@ -217,7 +234,6 @@ public sealed class ChatTurnOrchestrator(
 
         return new ChatReplyRequest(
             emotionTag,
-            softCrisis,
             conversation.Summary,
             context,
             ChatHistoryWindow.Build(window, settings.MaxPromptMessageChars));

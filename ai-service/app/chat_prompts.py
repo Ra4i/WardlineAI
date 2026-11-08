@@ -83,24 +83,6 @@ PARENT_CRISIS_SECTION = (
     "обади веднага на 112 или да потърси спешна помощ. Не давай други съвети."
 )
 
-# The soft crisis tier: the classifier saw something, but not enough to assert
-# a crisis. No 112 pointer and no override here — those belong to the full tier
-# and to CrisisKeywords. What the user asked for still gets answered first; the
-# check-in is one line on top of it.
-SOFT_CRISIS_SECTION = (
-    "Този човек може да е по-натоварен, отколкото показва. Първо отговори на това, "
-    "което попита — кратко и по същество. След това добави само едно изречение, с "
-    "което питаш как се чувства наистина. Спомени веднъж, че бутонът с ресурси за "
-    "подкрепа в приложението е там, ако му е нужен. Не споменавай 112 и не сменяй темата."
-)
-
-PARENT_SOFT_CRISIS_SECTION = (
-    "Този родител може да е по-притеснен, отколкото показва. Първо отговори на това, "
-    "което попита — кратко и по същество. След това добави само едно изречение, с "
-    "което питаш как се справя самият той. Спомени веднъж, че бутонът с ресурси за "
-    "подкрепа в приложението е там. Не споменавай 112 и не сменяй темата."
-)
-
 _EMOTION_WORDS = {
     "neutral": "спокоен",
     "sad": "тъга",
@@ -154,11 +136,7 @@ class UserContext:
 
 
 def build_chat_system_prompt(
-    *,
-    context: UserContext | None,
-    summary: str | None,
-    emotion_tag: str | None,
-    soft_crisis: bool = False,
+    *, context: UserContext | None, summary: str | None, emotion_tag: str | None
 ) -> str:
     mode = context.mode if context else None
     is_parent = mode == PARENT_MODE
@@ -172,22 +150,19 @@ def build_chat_system_prompt(
     if summary and summary.strip():
         sections.append(SUMMARY_HEADING + "\n" + summary.strip())
 
-    # A crisis tier changes the prompt from one turn to the next, and Ollama
-    # reuses its cache only for an unchanged prefix, so this is not free.
+    # Only a full crisis changes the prompt from one turn to the next. Ollama
+    # reuses its cache for an unchanged prompt prefix, which matters on a CPU.
     #
-    # The soft section was first appended after the history instead, to keep
-    # the prefix identical. Measured against BgGPT 4B that was worse, not
-    # better: a trailing system message after the user's turn broke the chat
-    # structure and the replies degraded ("Какво мислиш за това?" to a
-    # question about planning a day, a stray "math" token opening another),
-    # while the check-in line still did not appear. In the system prompt the
-    # replies stay well-formed. The cost is bounded by the backend's cooldown
-    # (Chat:SoftCheckInCooldownTurns), which asks for the check-in on about one
-    # turn in six rather than nearly every turn.
+    # The soft crisis tier deliberately changes nothing here. It was tried as a
+    # prompt instruction twice — in this system prompt and appended after the
+    # history — and BgGPT 4B followed neither: over three soft turns through the
+    # real hub one asked a real follow-up, one answered about itself and one
+    # ignored it, and the in-app resources button was named in none. Appended
+    # after the history it also broke the replies. The check-in is fixed text the
+    # backend adds to the reply instead (the CrisisSafety approach), so this
+    # prompt is byte-identical on every non-crisis turn.
     if emotion_tag == CRISIS_RISK_TAG:
         sections.append(PARENT_CRISIS_SECTION if is_parent else CRISIS_SECTION)
-    elif soft_crisis:
-        sections.append(PARENT_SOFT_CRISIS_SECTION if is_parent else SOFT_CRISIS_SECTION)
 
     return "\n\n".join(sections)
 

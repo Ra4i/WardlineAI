@@ -38,20 +38,61 @@ public class ChatCrisisTierTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task A_soft_tier_turn_asks_the_ai_service_for_the_check_in_line()
+    public async Task A_soft_tier_turn_appends_the_check_in_line_to_the_reply()
     {
+        var ai = FakeAiService.ClassifyingEmotion("neutral", CrisisTiers.Soft)
+            .ThenChatting(FakeAiService.Chatting(ModelReply));
+        using var factory = CreateFactory(ai);
+        var (token, userId) = await SignedInAsync(factory);
+        await using var connection = await ConnectedAsync(factory, token);
+
+        var turn = await SendAsync(connection, "Как съм тази седмица?");
+
+        Assert.StartsWith(ModelReply, turn.ReplyText, StringComparison.Ordinal);
+        Assert.True(SoftCheckIn.ContainsLine(turn.ReplyText));
+
+        // Stored with the line, exactly as it streamed.
+        var messages = await MessagesForAsync(userId);
+
+        Assert.True(SoftCheckIn.ContainsLine(messages[1].Content));
+
+        // Nothing about the tier reaches the AI service any more, so its
+        // prompt is identical to an ordinary turn.
+        Assert.False(ai.LastChatRequest().TryGetProperty("softCrisis", out _));
+    }
+
+    [Fact]
+    public async Task An_english_turn_gets_the_english_line()
+    {
+        var ai = FakeAiService.ClassifyingEmotion("neutral", CrisisTiers.Soft)
+            .ThenChatting(FakeAiService.Chatting("Here is what I think."));
+        using var factory = CreateFactory(ai);
+        var (token, _) = await SignedInAsync(factory);
+        await using var connection = await ConnectedAsync(factory, token);
+
+        var turn = await SendAsync(connection, "How am I doing this week?");
+
+        Assert.Contains(
+            SoftCheckIn.EnglishLines,
+            line => turn.ReplyText.EndsWith(line, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Latin_script_bulgarian_gets_the_bulgarian_line()
+    {
+        // "kak sum tazi sedmica" is transliterated to Cyrillic before
+        // detection, so it counts as Bulgarian and not as English.
         var ai = FakeAiService.ClassifyingEmotion("neutral", CrisisTiers.Soft)
             .ThenChatting(FakeAiService.Chatting(ModelReply));
         using var factory = CreateFactory(ai);
         var (token, _) = await SignedInAsync(factory);
         await using var connection = await ConnectedAsync(factory, token);
 
-        await SendAsync(connection, "Как съм тази седмица?");
+        var turn = await SendAsync(connection, "kak sum tazi sedmica");
 
-        var request = ai.LastChatRequest();
-
-        Assert.True(request.GetProperty("softCrisis").GetBoolean());
-        Assert.Equal("neutral", request.GetProperty("emotionTag").GetString());
+        Assert.Contains(
+            SoftCheckIn.BulgarianLines,
+            line => turn.ReplyText.EndsWith(line, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -72,8 +113,9 @@ public class ChatCrisisTierTests(PostgresFixture fixture)
 
         Assert.Equal(EmotionTags.CrisisRisk, messages[0].EmotionTag);
 
-        // Full crisis mode is not the soft tier: no check-in line is asked for.
-        Assert.False(ai.LastChatRequest().GetProperty("softCrisis").GetBoolean());
+        // Full crisis mode is not the soft tier: no check-in is added, so the
+        // 112 pointer stays the tail of the reply.
+        Assert.False(SoftCheckIn.ContainsLine(turn.ReplyText));
     }
 
     [Fact]
@@ -113,7 +155,7 @@ public class ChatCrisisTierTests(PostgresFixture fixture)
 
         Assert.False(turn.CrisisFlag);
         Assert.DoesNotContain("112", turn.ReplyText, StringComparison.Ordinal);
-        Assert.False(ai.LastChatRequest().GetProperty("softCrisis").GetBoolean());
+        Assert.False(SoftCheckIn.ContainsLine(turn.ReplyText));
     }
 
     [Fact]
@@ -130,7 +172,7 @@ public class ChatCrisisTierTests(PostgresFixture fixture)
         var turn = await SendAsync(connection, "Тревожен съм за контролното.");
 
         Assert.False(turn.CrisisFlag);
-        Assert.False(ai.LastChatRequest().GetProperty("softCrisis").GetBoolean());
+        Assert.False(SoftCheckIn.ContainsLine(turn.ReplyText));
     }
 
     [Fact]
@@ -151,6 +193,34 @@ public class ChatCrisisTierTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task A_soft_turn_sends_the_ai_service_the_same_request_as_an_ordinary_turn()
+    {
+        // The check-in is added to the reply, not asked of the model, so the
+        // request must be byte-identical. That is what keeps Ollama's cached
+        // prompt prefix usable on soft turns.
+        var soft = FakeAiService.ClassifyingEmotion("neutral", CrisisTiers.Soft)
+            .ThenChatting(FakeAiService.Chatting(ModelReply));
+        var ordinary = FakeAiService.ClassifyingEmotion("neutral", CrisisTiers.None)
+            .ThenChatting(FakeAiService.Chatting(ModelReply));
+
+        var requests = new List<string>();
+
+        foreach (var ai in (FakeAiService[])[soft, ordinary])
+        {
+            using var factory = CreateFactory(ai);
+            var (token, _) = await SignedInAsync(factory);
+            await using var connection = await ConnectedAsync(factory, token);
+
+            await SendAsync(connection, "Как съм тази седмица?");
+
+            requests.Add(ai.ChatRequests[^1]);
+        }
+
+        Assert.Equal(requests[1], requests[0]);
+        Assert.DoesNotContain("softCrisis", requests[0], StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_check_in_is_asked_once_and_then_waits_out_the_cooldown()
     {
         var ai = FakeAiService.ClassifyingEmotion("neutral", CrisisTiers.Soft)
@@ -164,8 +234,8 @@ public class ChatCrisisTierTests(PostgresFixture fixture)
         // Every turn is soft, so only the cooldown decides.
         for (var turn = 1; turn <= 5; turn++)
         {
-            await SendAsync(connection, $"Съобщение {turn}");
-            asked.Add(ai.LastChatRequest().GetProperty("softCrisis").GetBoolean());
+            var result = await SendAsync(connection, $"Съобщение {turn}");
+            asked.Add(SoftCheckIn.ContainsLine(result.ReplyText));
         }
 
         // Turn 1 asks; turns 2 and 3 are inside the cooldown; by turn 4 three
@@ -183,8 +253,8 @@ public class ChatCrisisTierTests(PostgresFixture fixture)
         await using var connection = await ConnectedAsync(factory, token);
 
         // Spend the one check-in the cooldown allows.
-        await SendAsync(connection, "Как съм тази седмица?");
-        Assert.True(ai.LastChatRequest().GetProperty("softCrisis").GetBoolean());
+        var first = await SendAsync(connection, "Как съм тази седмица?");
+        Assert.True(SoftCheckIn.ContainsLine(first.ReplyText));
 
         // Now a full-tier message, well inside the cooldown.
         ai.ThenClassifyingEmotion(
@@ -196,7 +266,10 @@ public class ChatCrisisTierTests(PostgresFixture fixture)
         // suppress the crisis response.
         Assert.True(turn.CrisisFlag);
         Assert.Contains("112", turn.ReplyText, StringComparison.Ordinal);
-        Assert.False(ai.LastChatRequest().GetProperty("softCrisis").GetBoolean());
+
+        // The cooldown rate-limits the gentle question only; a crisis turn
+        // gets no check-in, so the 112 pointer stays the tail of the reply.
+        Assert.False(SoftCheckIn.ContainsLine(turn.ReplyText));
 
         var messages = await MessagesForAsync(userId);
 
