@@ -34,7 +34,18 @@ public sealed class AiServiceFixture : IAsyncLifetime
         await _container.StartAsync();
     }
 
-    public async Task DisposeAsync() => await _container.DisposeAsync();
+    // InitializeAsync can fail before _container is assigned — the image build
+    // needs pip to reach PyPI, and a proxy or TLS-scanning antivirus breaks it.
+    // Disposing null then threw a NullReferenceException, which xUnit reported
+    // as a collection cleanup failure on every test in the collection and
+    // buried the build error that actually caused them.
+    public async Task DisposeAsync()
+    {
+        if (_container is not null)
+        {
+            await _container.DisposeAsync();
+        }
+    }
 
     private static string FindAiServiceDirectory()
     {
