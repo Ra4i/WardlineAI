@@ -207,6 +207,79 @@ The default model is **BgGPT 3.0, 4B** (INSAIT, Gemma 3 based, Q4_K_M, a 2.5 GB 
 
 The three slowest first tokens: turns 29 (8.7 s) and 23 (7.7 s) were each sent while a summary was being written and waited for it, because Ollama answers one request at a time; turn 6 (6.7 s) was a one-off stall, its prompt read at 156 tokens a second instead of the usual 1,500 or more. The RAM is held by the two caps on the `ollama` service in `docker-compose.yml`: the prompt cache peaked at 987 MiB of its 1,024 MiB and at most 3 of the 4 context checkpoints (116 MiB each) were in use, so the container stayed between 4.27 and 5.07 GiB of the VM's 7.7 GiB for the whole run, with the loaded model itself accounting for 2.7 GiB of that. `docker compose logs ollama` shows both caps at startup: `prompt cache is enabled, size limit: 1024 MiB` and `context checkpoints enabled, max = 4`.
 
+## Demo day
+
+Four PowerShell scripts in `scripts/`, for running the demo on a venue network
+you cannot trust. Each one takes `-ProjectName` (default `wardlineai`), stops at
+the first failure with a message you can act on, reads credentials from `.env`,
+and prints no secrets.
+
+| Script | What it does |
+| --- | --- |
+| `demo-setup.ps1` | Starts the stack **without building**, waits for health, makes sure the model is there (restoring it from `demo-backups/ollama-models.tgz` if the volume is empty, pulling only as a last resort), and sends one warm-up request so the first real message is not a cold load. `-Rebuild` builds the images, which needs the network. |
+| `demo-seed.ps1` | Fills the phone's own user with demo data. |
+| `demo-backup.ps1` | `pg_dump`s the database to a timestamped file and tars the model volume, both into `demo-backups/`. |
+| `demo-restore.ps1` | Restores the newest dump (or `-DumpPath`) and the model tarball. Confirms first, stops the backend for the restore, starts everything after. |
+
+`demo-backups/` is git-ignored: dumps and the 2.5 GB model tarball are never
+committed. Copy that folder onto a USB stick as well — this machine's Docker
+data has been wiped once already, and a wipe takes the volumes with it.
+
+**Seeding the phone's user.** The app creates its own anonymous user the first
+time it runs, so the demo data has to land on that one. `demo-seed.ps1` picks
+the newest user that has a **mode** set: `POST /session` creates a user without
+one, so a user created by `curl` or by a health check cannot be chosen by
+accident, while the app sets a mode as soon as you pick one on the first
+screen. If more than one user has a mode, the script lists them and asks before
+touching anything. `-UserId <guid>` skips the search.
+
+### The night before
+
+```powershell
+./scripts/demo-setup.ps1
+```
+
+Then on the phone: clear the app data (Android: App info → Storage → Clear
+data) so it starts a new session, open the app, and choose **„Имам проблем“**
+on the first screen. Any mode makes the user findable, but pick that one: the
+seeded data is a person in recovery, and `seed-demo` sets that mode anyway, so
+choosing it keeps the app from switching modes under you mid-demo. Back on the
+machine:
+
+```powershell
+./scripts/demo-seed.ps1
+./scripts/demo-backup.ps1
+```
+
+Pull to refresh in the app and check the dashboard is full. The backup is what
+makes the venue safe: after it, nothing you need is only inside a Docker volume.
+
+### At the venue
+
+```powershell
+./scripts/demo-setup.ps1
+```
+
+That is all it should take — no network, because the images and the model are
+already on the machine. If something is broken:
+
+```powershell
+./scripts/demo-restore.ps1
+```
+
+**Two caveats about restoring.** Both are about keys in `.env`, and both mean
+the same thing: do not change `.env` between the night before and the venue.
+
+- `JWT_SIGNING_KEY` — the phone's session stays valid only while this is
+  unchanged. Restoring the database does not reissue tokens: with the same key
+  the app keeps its session and the restored data is its own, and with a
+  different key the app is a user that no longer exists, so you have to clear
+  its data, choose a mode and seed again.
+- `ENCRYPTION_KEY` — diary notes are encrypted with it, so a restore into a
+  stack running a different key leaves the rows there but the notes
+  unreadable. The dump holds the ciphertext, not the key; nothing in
+  `demo-backups/` can recover it.
+
 ## Tests
 
 Backend (Docker must be running; the schema and migration tests start their own PostgreSQL):

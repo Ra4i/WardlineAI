@@ -55,3 +55,7 @@ Thumbs.db
 /screenshots/
 .idea
 docs
+
+# Demo-day backups: database dumps and the 2.5 GB model tarball. Local only —
+# volumes are not backups, but these are not the repository's business either.
+/demo-backups/
