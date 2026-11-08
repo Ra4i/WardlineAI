@@ -93,6 +93,13 @@ public sealed class ChatTurnOrchestrator(
         if (softCrisis)
         {
             softCheckIns.Record(conversation.Id, userMessage.CreatedAt);
+
+            // The conversation's id and nothing else: a rate-limited
+            // behaviour has to be observable, and no message content is
+            // logged anywhere in this service.
+            logger.LogInformation(
+                "Added the soft crisis check-in to conversation {ConversationId}.",
+                conversation.Id);
         }
 
         var pointerShownLastTurn = (await chat.RecentAssistantMessagesAsync(

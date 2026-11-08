@@ -20,7 +20,6 @@ from app.chat_prompts import (
     cap_words,
     estimate_tokens,
     fit_history,
-    soft_check_in_message,
     summary_problem,
 )
 from app.config import Settings
@@ -391,17 +390,11 @@ def create_app(llm_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI
             context=context,
             summary=request.summary,
             emotion_tag=request.emotion_tag,
-        )
-
-        # Appended after the history, so the cached prefix is untouched. Its
-        # tokens still have to fit, so it is counted against the budget here.
-        check_in = soft_check_in_message(context) if request.soft_crisis else None
-        budgeted_prompt = (
-            system_prompt if check_in is None else system_prompt + "\n\n" + check_in["content"]
+            soft_crisis=request.soft_crisis,
         )
 
         history = fit_history(
-            budgeted_prompt,
+            system_prompt,
             [{"role": m.role, "content": m.content} for m in request.messages],
             num_ctx=settings.llm_num_ctx,
             reply_tokens=settings.llm_num_predict,
@@ -418,13 +411,9 @@ def create_app(llm_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI
             )
 
         try:
-            messages = [{"role": "system", "content": system_prompt}, *history]
-
-            # Last, after the history: see soft_check_in_message.
-            if check_in is not None:
-                messages.append(check_in)
-
-            response = await llm.open_chat_stream(settings.llm_chat_model, messages)
+            response = await llm.open_chat_stream(
+                settings.llm_chat_model, [{"role": "system", "content": system_prompt}, *history]
+            )
         except OllamaUnavailable as error:
             logger.warning("Chat model %s unavailable: %s.", settings.llm_chat_model, error.reason)
 
