@@ -108,6 +108,17 @@ public sealed class ChatService(WardlineDbContext database, TimeProvider clock)
             .Select(m => m.Content)
             .ToListAsync(cancellationToken);
 
+    // How many of the user's own messages came after `after`. Used for the
+    // soft check-in cooldown: one turn is one user message.
+    public async Task<int> CountUserMessagesAfterAsync(
+        Guid conversationId, DateTimeOffset after, CancellationToken cancellationToken) =>
+        await database.Messages
+            .AsNoTracking()
+            .Where(m => m.ConversationId == conversationId
+                && m.Role == MessageRoles.User
+                && m.CreatedAt > after)
+            .CountAsync(cancellationToken);
+
     // Every message after `summarizedUpTo` (all of them when there is no
     // summary yet), at most the latest `max`, oldest first. Queried newest
     // first so Take keeps the right end, then put back in order: a model given

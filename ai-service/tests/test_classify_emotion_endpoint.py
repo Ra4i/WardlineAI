@@ -33,7 +33,7 @@ def classify(message: str):
 def test_the_response_shape_is_exactly_a_tag_and_a_confidence():
     body = classify("Днес се чувствам добре.").json()
 
-    assert set(body) == {"tag", "confidence"}
+    assert set(body) == {"tag", "confidence", "crisisTier"}
     assert isinstance(body["tag"], str)
     assert isinstance(body["confidence"], float)
 

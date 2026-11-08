@@ -11,6 +11,11 @@ public sealed record ChatTurnMessage(
 
 public sealed record ChatReplyRequest(
     [property: JsonPropertyName("emotionTag")] string? EmotionTag,
+    // The classifier's soft crisis tier: the AI service adds one gentle
+    // check-in line to the system prompt and nothing else. Never set together
+    // with a crisis-risk EmotionTag — that is the full tier, which carries the
+    // 112 pointer instead.
+    [property: JsonPropertyName("softCrisis")] bool SoftCrisis,
     [property: JsonPropertyName("summary")] string? Summary,
     [property: JsonPropertyName("context")] UserContext Context,
     [property: JsonPropertyName("messages")] IReadOnlyList<ChatTurnMessage> Messages);

@@ -28,6 +28,7 @@ public sealed class ChatTurnOrchestrator(
     AiChatClient aiChat,
     UserContextBuilder contextBuilder,
     ConversationSummaryQueue summaryQueue,
+    SoftCheckInCooldown softCheckIns,
     IOptions<ChatOptions> options,
     ILogger<ChatTurnOrchestrator> logger)
 {
@@ -56,17 +57,43 @@ public sealed class ChatTurnOrchestrator(
         var keywordCrisis = CrisisKeywords.IsCrisis(text) || CrisisKeywords.IsCrisis(detectionText);
 
         // A keyword hit needs nothing from the classifier, so it is not called:
-        // a slow or dead ai-service must not delay the crisis pointer. The
-        // message is tagged crisis-risk, as the classifier would tag it.
-        var emotionTag = keywordCrisis
-            ? EmotionTags.CrisisRisk
-            : await SafeEmotionTagAsync(aiService.ClassifyEmotionAsync(detectionText, cancellationToken));
+        // a slow or dead ai-service must not delay the crisis pointer. It is
+        // treated as the full tier, and tagged crisis-risk as the classifier would.
+        var classification = keywordCrisis
+            ? new EmotionClassification(EmotionTags.CrisisRisk, CrisisTiers.Full)
+            : await SafeClassifyAsync(aiService.ClassifyEmotionAsync(detectionText, cancellationToken));
+
+        var emotionTag = classification.Tag;
 
         await chat.SetEmotionTagAsync(userMessage, emotionTag, cancellationToken);
 
-        // Keyword check is the backstop: it still fires when ai-service is down
-        // and the emotion tag falls back to neutral.
-        var crisisDetected = keywordCrisis || emotionTag == EmotionTags.CrisisRisk;
+        // Full crisis mode: the 112 pointer and the crisis override. Only a
+        // keyword hit or the classifier's full tier gets here. The keyword
+        // check is the backstop — it still fires when ai-service is down and
+        // the classification falls back to neutral with no tier.
+        // A crisis-risk tag counts too, not only the tier: decide_emotion only
+        // ever pairs that tag with the full tier, so this is belt and braces
+        // against an ai-service that sends the tag without the field.
+        var crisisDetected = keywordCrisis
+            || CrisisTiers.IsFull(classification.CrisisTier)
+            || emotionTag == EmotionTags.CrisisRisk;
+
+        // The soft tier: enough to check in, not enough to assert a crisis. It
+        // adds one line after the history and changes nothing else — no
+        // pointer, no override, and the message keeps its ordinary tag.
+        //
+        // Rate-limited, because most ordinary messages land in this tier: the
+        // gentle question is asked at most once every SoftCheckInCooldownTurns
+        // turns. Nothing here can suppress a crisis — crisisDetected is
+        // already decided above and is checked first.
+        var softCrisis = !crisisDetected
+            && CrisisTiers.IsSoft(classification.CrisisTier)
+            && await SoftCheckInDueAsync(conversation.Id, cancellationToken);
+
+        if (softCrisis)
+        {
+            softCheckIns.Record(conversation.Id, userMessage.CreatedAt);
+        }
 
         var pointerShownLastTurn = (await chat.RecentAssistantMessagesAsync(
             conversation.Id, CrisisSafety.PointerCooldownTurns, cancellationToken))
@@ -78,7 +105,8 @@ public sealed class ChatTurnOrchestrator(
 
         if (!keywordCrisis && harmRequest is null)
         {
-            var request = await BuildRequestAsync(userId, mode, conversation, emotionTag, cancellationToken);
+            var request = await BuildRequestAsync(
+                userId, mode, conversation, emotionTag, softCrisis, cancellationToken);
 
             await using var reply = aiChat.StreamReplyAsync(request, cancellationToken)
                 .GetAsyncEnumerator(cancellationToken);
@@ -163,7 +191,12 @@ public sealed class ChatTurnOrchestrator(
     }
 
     private async Task<ChatReplyRequest> BuildRequestAsync(
-        Guid userId, UserMode? mode, Conversation conversation, string emotionTag, CancellationToken cancellationToken)
+        Guid userId,
+        UserMode? mode,
+        Conversation conversation,
+        string emotionTag,
+        bool softCrisis,
+        CancellationToken cancellationToken)
     {
         var settings = options.Value;
 
@@ -177,6 +210,7 @@ public sealed class ChatTurnOrchestrator(
 
         return new ChatReplyRequest(
             emotionTag,
+            softCrisis,
             conversation.Summary,
             context,
             ChatHistoryWindow.Build(window, settings.MaxPromptMessageChars));
@@ -201,16 +235,39 @@ public sealed class ChatTurnOrchestrator(
         }
     }
 
-    private async Task<string> SafeEmotionTagAsync(Task<string?> emotionTask)
+    private async Task<bool> SoftCheckInDueAsync(Guid conversationId, CancellationToken cancellationToken)
+    {
+        var lastAskedAt = softCheckIns.LastAskedAt(conversationId);
+
+        if (lastAskedAt is null)
+        {
+            return true;
+        }
+
+        // The message just stored counts, so after the check-in turn itself
+        // this is 1 on the next turn: the cooldown is "turns since".
+        var turnsSince = await chat.CountUserMessagesAfterAsync(
+            conversationId, lastAskedAt.Value, cancellationToken);
+
+        return turnsSince >= options.Value.SoftCheckInCooldownTurns;
+    }
+
+    // A classifier that cannot answer must not escalate anything: the turn
+    // becomes a neutral one with no tier, and CrisisKeywords still stands.
+    private static readonly EmotionClassification NoClassification =
+        new(EmotionTags.Neutral, CrisisTiers.None);
+
+    private async Task<EmotionClassification> SafeClassifyAsync(
+        Task<EmotionClassification?> classificationTask)
     {
         try
         {
-            return await emotionTask ?? EmotionTags.Neutral;
+            return await classificationTask ?? NoClassification;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger.LogError(exception, "Emotion classification failed; falling back to the neutral response bank.");
-            return EmotionTags.Neutral;
+            return NoClassification;
         }
     }
 }

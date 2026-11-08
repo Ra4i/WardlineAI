@@ -26,7 +26,7 @@ public class AiServiceResilienceTests
 
         var tag = await factory.Services.GetRequiredService<AiServiceClient>().ClassifyEmotionAsync("hi");
 
-        Assert.Equal("sad", tag);
+        Assert.Equal("sad", tag?.Tag);
         Assert.Equal(TestApiKey, Assert.Single(handler.Requests).ApiKey);
     }
 
@@ -67,7 +67,7 @@ public class AiServiceResilienceTests
 
         var tag = await CreateClient(handler).ClassifyEmotionAsync("hi");
 
-        Assert.Equal("sad", tag);
+        Assert.Equal("sad", tag?.Tag);
         Assert.Equal(2, handler.Requests.Count);
     }
 
@@ -93,7 +93,7 @@ public class AiServiceResilienceTests
 
         var tag = await CreateClient(handler).ClassifyEmotionAsync("hi");
 
-        Assert.Equal("sad", tag);
+        Assert.Equal("sad", tag?.Tag);
         Assert.Equal(2, handler.Requests.Count);
     }
 
@@ -106,7 +106,7 @@ public class AiServiceResilienceTests
 
         var tag = await CreateClient(handler, timeout: TimeSpan.FromMilliseconds(150)).ClassifyEmotionAsync("hi");
 
-        Assert.Equal("sad", tag);
+        Assert.Equal("sad", tag?.Tag);
         Assert.Equal(2, handler.Requests.Count);
     }
 

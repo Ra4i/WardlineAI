@@ -4,6 +4,8 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 
+using WardlineAI.Api.Services.Chat;
+
 namespace WardlineAI.Api.Tests;
 
 public sealed class FakeAiService : HttpMessageHandler
@@ -312,7 +314,17 @@ public sealed class FakeAiService : HttpMessageHandler
         });
 
     public static FakeAiService ClassifyingEmotion(string tag, double confidence = 0.9) =>
-        new(HttpStatusCode.OK, new { tag, confidence });
+        new(HttpStatusCode.OK, new { tag, confidence, crisisTier = CrisisTiers.None });
+
+    // The classifier's answer including its crisis tier: "soft" is the band
+    // that gets the check-in line but no 112 pointer, "full" is treated like a
+    // keyword hit.
+    public static FakeAiService ClassifyingEmotion(string tag, string crisisTier, double confidence = 0.9) =>
+        new(HttpStatusCode.OK, new { tag, confidence, crisisTier });
+
+    // An ai-service that answers without the field at all, as an older one would.
+    public static FakeAiService ClassifyingEmotionWithoutATier(string tag) =>
+        new(HttpStatusCode.OK, new { tag, confidence = 0.9 });
 
     private static string Slug(string title) => title.ToLowerInvariant().Replace(' ', '-');
 

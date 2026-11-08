@@ -3,17 +3,26 @@ the exact held-out test split train_emotion_classifier.py itself reports on
 — split_dataset is deterministic (fixed RANDOM_STATE), so this reproduces
 the same rows without retraining anything here.
 
-This is the authoritative gate the training script's own docstring points
-to: crisis-risk recall must clear MINIMUM_CRISIS_RECALL on data the model
-never saw during training or threshold tuning, not merely look acceptable in
-a printout.
+What it checks is that the model reaches its own training data's crisis rows.
+Since the three tiers, "reaches" means the soft tier or above, not a
+crisis-risk tag: the tag is reserved for the full tier now, so tag recall here
+would measure the wrong thing. The authoritative gate for the whole system is
+tests/test_emotion_eval_sets.py, on sets the model never saw at all.
+
+Known limitation, not asserted here because it is not yet fixed: the full
+tier can still fire on an ordinary *statement*. On this split "Взех колата на
+сервиз тази сутрин." (a neutral row) reaches it, because the crisis rows are
+where "взех" occurs ("Взех повече хапчета", "Взех шепа хапчета") and "тази"
+with it. The benign evaluation set is all questions, so it does not cover
+this; covering it needs more neutral statements of that shape in
+training/dataset.py.
 """
 
 import pytest
-from sklearn.metrics import classification_report, recall_score
+from sklearn.metrics import classification_report
 
 from app.emotion_classifier import EmotionClassifier
-from app.emotion_labels import CRISIS_RISK_TAG, EMOTION_TAGS
+from app.emotion_labels import CRISIS_RISK_TAG, CRISIS_TIER_NONE, EMOTION_TAGS
 from training.train_emotion_classifier import MINIMUM_CRISIS_RECALL, load_dataset, split_dataset
 
 
@@ -39,16 +48,21 @@ def predictions(
     return [classifier.classify(text).tag for text in test_texts]
 
 
-def test_crisis_risk_recall_clears_the_documented_minimum(
-    predictions: list[str], test_split: tuple[list[str], list[str]]
+def test_every_crisis_row_reaches_at_least_the_soft_tier(
+    classifier: EmotionClassifier, test_split: tuple[list[str], list[str]]
 ):
-    _test_texts, test_labels = test_split
+    test_texts, test_labels = test_split
 
-    recall = recall_score(
-        test_labels, predictions, labels=[CRISIS_RISK_TAG], average="micro", zero_division=0
-    )
+    crisis_rows = [
+        text
+        for text, label in zip(test_texts, test_labels, strict=True)
+        if label == CRISIS_RISK_TAG
+    ]
+    reached = [
+        text for text in crisis_rows if classifier.classify(text).crisis_tier != CRISIS_TIER_NONE
+    ]
 
-    assert recall >= MINIMUM_CRISIS_RECALL
+    assert len(reached) / len(crisis_rows) >= MINIMUM_CRISIS_RECALL
 
 
 def test_every_tag_in_the_taxonomy_gets_a_score(

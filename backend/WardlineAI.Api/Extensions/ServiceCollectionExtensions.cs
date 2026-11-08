@@ -304,6 +304,7 @@ public static class ServiceCollectionExtensions
 
         services.AddScoped<ConversationSummaryService>();
         services.AddSingleton<ConversationSummaryAttempts>();
+        services.AddSingleton<SoftCheckInCooldown>();
         services.AddSingleton<ConversationSummaryQueue>();
         services.AddHostedService<ConversationSummaryWorker>();
 

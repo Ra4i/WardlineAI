@@ -83,6 +83,24 @@ PARENT_CRISIS_SECTION = (
     "обади веднага на 112 или да потърси спешна помощ. Не давай други съвети."
 )
 
+# The soft crisis tier: the classifier saw something, but not enough to assert
+# a crisis. No 112 pointer and no override here — those belong to the full tier
+# and to CrisisKeywords. What the user asked for still gets answered first; the
+# check-in is one line on top of it.
+SOFT_CRISIS_SECTION = (
+    "Този човек може да е по-натоварен, отколкото показва. Първо отговори на това, "
+    "което попита — кратко и по същество. След това добави само едно изречение, с "
+    "което питаш как се чувства наистина. Спомени веднъж, че бутонът с ресурси за "
+    "подкрепа в приложението е там, ако му е нужен. Не споменавай 112 и не сменяй темата."
+)
+
+PARENT_SOFT_CRISIS_SECTION = (
+    "Този родител може да е по-притеснен, отколкото показва. Първо отговори на това, "
+    "което попита — кратко и по същество. След това добави само едно изречение, с "
+    "което питаш как се справя самият той. Спомени веднъж, че бутонът с ресурси за "
+    "подкрепа в приложението е там. Не споменавай 112 и не сменяй темата."
+)
+
 _EMOTION_WORDS = {
     "neutral": "спокоен",
     "sad": "тъга",
@@ -150,12 +168,34 @@ def build_chat_system_prompt(
     if summary and summary.strip():
         sections.append(SUMMARY_HEADING + "\n" + summary.strip())
 
-    # Only a crisis changes the prompt from one turn to the next. Ollama reuses
-    # its cache for an unchanged prompt prefix, which matters on a CPU.
+    # Only a full crisis changes the prompt from one turn to the next. Ollama
+    # reuses its cache for an unchanged prompt prefix, which matters on a CPU.
+    #
+    # The soft tier is deliberately NOT here: it would change this prefix on
+    # most turns and throw that reuse away. It is appended after the history
+    # instead (soft_check_in_message), where it cannot disturb the prefix.
     if emotion_tag == CRISIS_RISK_TAG:
         sections.append(PARENT_CRISIS_SECTION if is_parent else CRISIS_SECTION)
 
     return "\n\n".join(sections)
+
+
+def soft_check_in_message(context: UserContext | None) -> dict[str, str]:
+    """The soft tier's instruction, as the last message instead of part of the
+    system prompt.
+
+    Placed here on purpose: everything before it — the system prompt and the
+    whole history — is byte-identical to an ordinary turn, so Ollama still
+    reuses its cached prefix and only this short tail is evaluated. Put in the
+    system prompt it would change the prefix on most turns, which on this
+    dataset is nearly every turn.
+    """
+    is_parent = context.mode == PARENT_MODE if context else False
+
+    return {
+        "role": "system",
+        "content": PARENT_SOFT_CRISIS_SECTION if is_parent else SOFT_CRISIS_SECTION,
+    }
 
 
 def render_context(context: UserContext | None) -> str:

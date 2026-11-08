@@ -36,6 +36,16 @@ public class ChatOptions
     [Range(2, 200)]
     public int MaxPromptMessages { get; set; } = 60;
 
+    // How many turns must pass before the soft crisis check-in can be added
+    // again in the same conversation. Without it the check-in lands on nearly
+    // every turn — on the held-out sets most ordinary messages fall in the
+    // soft tier — which reads as nagging. A full-tier message or a
+    // CrisisKeywords hit ignores this entirely: the 112 pointer has its own
+    // cooldown (CrisisSafety.PointerCooldownTurns) and is never suppressed by
+    // this one.
+    [Range(1, 100)]
+    public int SoftCheckInCooldownTurns { get; set; } = 6;
+
     // One /summarize call folds at most this many messages, and this many
     // characters of them, so the request always fits the model's context.
     [Range(1, 500)]

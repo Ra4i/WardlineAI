@@ -9,7 +9,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.emotion_classifier import EmotionClassifier
-from app.emotion_labels import CRISIS_RISK_TAG, NEUTRAL_TAG, apply_crisis_threshold
+from app.emotion_labels import (
+    CRISIS_RISK_TAG,
+    CRISIS_TIER_NONE,
+    NEUTRAL_TAG,
+    decide_emotion,
+)
 from app.main import app
 
 classifier = EmotionClassifier()
@@ -32,6 +37,8 @@ def test_a_message_with_no_known_word_is_neutral_with_zero_confidence(message):
     result = classifier.classify(message)
 
     assert (result.tag, result.confidence) == (NEUTRAL_TAG, 0.0)
+    # And no tier, so it cannot reach the soft check-in either.
+    assert result.crisis_tier == CRISIS_TIER_NONE
 
 
 @pytest.mark.parametrize(
@@ -46,13 +53,23 @@ def test_a_message_with_no_known_word_is_neutral_with_zero_confidence(message):
 )
 def test_a_message_with_known_words_scores_exactly_as_before(message):
     pipeline = classifier._pipeline
-    probabilities = dict(zip(pipeline.classes_, pipeline.predict_proba([message])[0], strict=True))
-    expected_tag, expected_confidence = apply_crisis_threshold(probabilities, classifier._threshold)
+    probabilities = {
+        str(tag): probability
+        for tag, probability in zip(
+            pipeline.classes_, pipeline.predict_proba([message])[0], strict=True
+        )
+    }
+    expected_tag, expected_confidence, expected_tier = decide_emotion(
+        probabilities,
+        full_threshold=classifier._full_threshold,
+        soft_threshold=classifier._soft_threshold,
+    )
 
     result = classifier.classify(message)
 
     assert result.tag == expected_tag
     assert result.confidence == pytest.approx(float(expected_confidence))
+    assert result.crisis_tier == expected_tier
 
 
 def test_latin_script_bulgarian_once_transliterated_is_read_for_what_it_says():
@@ -70,4 +87,8 @@ def test_an_unambiguous_crisis_message_is_still_crisis_risk():
 def test_the_endpoint_answers_ok_with_neutral():
     response = client.post("/classify-emotion", json={"message": "ok"})
 
-    assert response.json() == {"tag": NEUTRAL_TAG, "confidence": 0.0}
+    assert response.json() == {
+        "tag": NEUTRAL_TAG,
+        "confidence": 0.0,
+        "crisisTier": CRISIS_TIER_NONE,
+    }

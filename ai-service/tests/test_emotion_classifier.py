@@ -44,7 +44,14 @@ def test_an_artifact_trained_on_a_different_taxonomy_fails_loudly(tmp_path: Path
     pipeline.fit(["добре съм", "лошо ми е"], ["x", "y"])
 
     path = tmp_path / "wrong_taxonomy.joblib"
-    joblib.dump({"pipeline": pipeline, "crisis_threshold": 0.5, "labels": ["x", "y"]}, path)
+    joblib.dump(
+        {
+            "pipeline": pipeline,
+            "crisis_thresholds": {"full": 0.43, "soft": 0.17},
+            "labels": ["x", "y"],
+        },
+        path,
+    )
 
     with pytest.raises(EmotionClassifierError):
         EmotionClassifier(model_path=path)

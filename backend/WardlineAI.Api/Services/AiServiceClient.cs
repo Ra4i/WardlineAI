@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 using WardlineAI.Api.Configuration;
 using WardlineAI.Api.Entities.RiskPrediction;
+using WardlineAI.Api.Services.Chat;
 using WardlineAI.Api.Services.RiskPrediction;
 
 namespace WardlineAI.Api.Services;
@@ -89,7 +90,10 @@ public sealed class AiServiceClient(
         }
     }
 
-    public async Task<string?> ClassifyEmotionAsync(string message, CancellationToken cancellationToken = default)
+    // Null when the AI service could not answer; the caller then falls back
+    // to a neutral tag and no tier, and CrisisKeywords still stands.
+    public async Task<EmotionClassification?> ClassifyEmotionAsync(
+        string message, CancellationToken cancellationToken = default)
     {
         var request = new ClassifyEmotionRequest(message);
 
@@ -115,7 +119,10 @@ public sealed class AiServiceClient(
                 return null;
             }
 
-            return result.Tag;
+            // An older ai-service, or one that somehow omits the field, reads as
+            // "none": the soft tier is an enhancement, and defaulting it on
+            // would hand out check-in lines nobody asked for.
+            return new EmotionClassification(result.Tag, result.CrisisTier ?? CrisisTiers.None);
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
@@ -187,4 +194,5 @@ file sealed record ClassifyEmotionRequest([property: JsonPropertyName("message")
 
 file sealed record ClassifyEmotionResult(
     [property: JsonPropertyName("tag")] string Tag,
-    [property: JsonPropertyName("confidence")] double Confidence);
+    [property: JsonPropertyName("confidence")] double Confidence,
+    [property: JsonPropertyName("crisisTier")] string? CrisisTier = null);

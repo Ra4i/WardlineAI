@@ -20,6 +20,7 @@ from app.chat_prompts import (
     cap_words,
     estimate_tokens,
     fit_history,
+    soft_check_in_message,
     summary_problem,
 )
 from app.config import Settings
@@ -213,6 +214,11 @@ class ChatRequest(BaseModel):
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
     emotion_tag: str | None = Field(default=None, alias="emotionTag")
+    # True when the classifier put this turn in the soft crisis tier: not
+    # enough for the crisis response, too much to ignore. It adds one gentle
+    # check-in line to the system prompt and nothing else — no 112 pointer and
+    # no override, which stay with the full tier and CrisisKeywords.
+    soft_crisis: bool = Field(default=False, alias="softCrisis")
     summary: str | None = Field(default=None, max_length=MAX_SUMMARY_CHARS)
     context: UserContextRequest | None = None
     messages: list[ChatMessageRequest] = Field(min_length=1, max_length=MAX_CHAT_MESSAGES)
@@ -310,7 +316,11 @@ def create_app(llm_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI
 
         return await call_next(request)
 
-    app.state.emotion_classifier = EmotionClassifier(model_path=settings.emotion_model_path)
+    app.state.emotion_classifier = EmotionClassifier(
+        model_path=settings.emotion_model_path,
+        full_threshold=settings.emotion_crisis_full_threshold,
+        soft_threshold=settings.emotion_crisis_soft_threshold,
+    )
 
     app.state.risk_predictor = RiskPredictor(model_path=settings.risk_model_path)
 
@@ -376,13 +386,22 @@ def create_app(llm_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI
         ``{"done": true}``, or ``{"error": ...}`` if the stream breaks. A 503
         before any line means nothing was generated; the backend then answers
         from its reply bank."""
+        context = request.context.to_context() if request.context else None
         system_prompt = build_chat_system_prompt(
-            context=request.context.to_context() if request.context else None,
+            context=context,
             summary=request.summary,
             emotion_tag=request.emotion_tag,
         )
+
+        # Appended after the history, so the cached prefix is untouched. Its
+        # tokens still have to fit, so it is counted against the budget here.
+        check_in = soft_check_in_message(context) if request.soft_crisis else None
+        budgeted_prompt = (
+            system_prompt if check_in is None else system_prompt + "\n\n" + check_in["content"]
+        )
+
         history = fit_history(
-            system_prompt,
+            budgeted_prompt,
             [{"role": m.role, "content": m.content} for m in request.messages],
             num_ctx=settings.llm_num_ctx,
             reply_tokens=settings.llm_num_predict,
@@ -399,9 +418,13 @@ def create_app(llm_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI
             )
 
         try:
-            response = await llm.open_chat_stream(
-                settings.llm_chat_model, [{"role": "system", "content": system_prompt}, *history]
-            )
+            messages = [{"role": "system", "content": system_prompt}, *history]
+
+            # Last, after the history: see soft_check_in_message.
+            if check_in is not None:
+                messages.append(check_in)
+
+            response = await llm.open_chat_stream(settings.llm_chat_model, messages)
         except OllamaUnavailable as error:
             logger.warning("Chat model %s unavailable: %s.", settings.llm_chat_model, error.reason)
 

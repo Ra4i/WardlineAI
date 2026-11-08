@@ -1,5 +1,5 @@
-"""WardlineAI's fixed emotion taxonomy, and the recall-biasing decision rule
-built on top of it.
+"""WardlineAI's fixed emotion taxonomy, and the three-tier crisis decision
+rule built on top of it.
 
 Kept dependency-free on purpose: training/train_emotion_classifier.py (which
 needs scikit-learn and joblib), app/emotion_classifier.py (which needs
@@ -31,33 +31,63 @@ DEFAULT_MODEL_PATH: Final[Path] = (
 )
 
 
-def apply_crisis_threshold(
-    class_probabilities: dict[str, float], crisis_threshold: float
-) -> tuple[str, float]:
-    """The decision rule that turns a classifier's raw probabilities into one
-    tag, biased toward never missing crisis-risk even at the cost of calling
-    it too often.
+CRISIS_TIER_NONE: Final[str] = "none"
+CRISIS_TIER_SOFT: Final[str] = "soft"
+CRISIS_TIER_FULL: Final[str] = "full"
 
-    An ordinary multiclass classifier just returns argmax — whichever class
-    scored highest. That is wrong for this taxonomy specifically: a
-    false negative on crisis-risk (someone in danger, tagged as merely "sad")
-    is a categorically worse failure than a false positive (someone tagged
-    crisis-risk who was not), so crisis-risk is allowed to win on a lower bar
-    than every other tag has to clear. ``crisis_threshold`` is chosen by
-    train_emotion_classifier.py, tuned against a held-out validation split
-    so that crisis-risk recall clears its documented minimum, and saved
-    alongside the model rather than hardcoded here — the number belongs with
-    the training run that justified it.
+CRISIS_TIERS: Final[tuple[str, ...]] = (CRISIS_TIER_NONE, CRISIS_TIER_SOFT, CRISIS_TIER_FULL)
 
-    ``class_probabilities`` is every tag's predicted probability for one
-    message, keyed by tag — see EmotionClassifier.classify, which builds this
-    from the fitted pipeline's own ``classes_`` order rather than assuming one.
+
+def decide_emotion(
+    class_probabilities: dict[str, float],
+    *,
+    full_threshold: float,
+    soft_threshold: float,
+) -> tuple[str, float, str]:
+    """One message's stored tag, its confidence, and which crisis tier it falls in.
+
+    Returns ``(tag, confidence, tier)``.
+
+    crisis-risk is produced by the thresholds alone and can never win by being
+    the most likely class. That is deliberate: on this dataset crisis-risk
+    carried the largest class bias, so with plain argmax an ordinary question
+    whose known words contributed nothing ("Помниш ли как се казва кучето
+    ми?") came back crisis-risk on the bias alone. Every tag below the full
+    threshold is therefore the best of the other six.
+
+    The three tiers, and what the backend does with each:
+
+    full  crisis probability >= ``full_threshold``. The stored tag is
+          crisis-risk and the turn gets the full crisis response: the 112
+          pointer and the crisis override, the same as a CrisisKeywords hit.
+    soft  ``soft_threshold`` <= probability < ``full_threshold``. Not enough
+          to assert a crisis, too much to ignore. The stored tag is the best
+          non-crisis tag, there is no pointer and no override, and the chat
+          prompt gains one gentle check-in line (see chat_prompts).
+    none  below ``soft_threshold``. An ordinary turn.
+
+    Both thresholds come from configuration (app/config.py), not from the
+    artifact: they are an operational setting, and the pair is chosen on
+    training/tuning_set.py, never on the held-out evaluation sets.
     """
     crisis_probability = class_probabilities.get(CRISIS_RISK_TAG, 0.0)
 
-    if crisis_probability >= crisis_threshold:
-        return CRISIS_RISK_TAG, crisis_probability
+    if crisis_probability >= full_threshold:
+        return CRISIS_RISK_TAG, crisis_probability, CRISIS_TIER_FULL
 
-    best_tag, best_probability = max(class_probabilities.items(), key=lambda item: item[1])
+    others = {
+        tag: probability
+        for tag, probability in class_probabilities.items()
+        if tag != CRISIS_RISK_TAG
+    }
 
-    return best_tag, best_probability
+    # Only possible if a caller passes crisis-risk alone; the fitted pipeline
+    # always has all seven.
+    if not others:
+        return NEUTRAL_TAG, 0.0, CRISIS_TIER_NONE
+
+    best_tag, best_probability = max(others.items(), key=lambda item: item[1])
+
+    tier = CRISIS_TIER_SOFT if crisis_probability >= soft_threshold else CRISIS_TIER_NONE
+
+    return best_tag, best_probability, tier

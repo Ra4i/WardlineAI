@@ -45,6 +45,20 @@ class Settings:
 
     risk_model_path: Path
 
+    # The two crisis thresholds the emotion classifier decides on
+    # (app/emotion_labels.decide_emotion). At or above the full threshold a
+    # message is tagged crisis-risk and gets the 112 pointer and the crisis
+    # override; between the two it keeps its best non-crisis tag and the chat
+    # prompt gains one gentle check-in line; below the soft threshold nothing
+    # changes. crisis-risk is never produced by argmax, only by these.
+    #
+    # The defaults were chosen on training/tuning_set.py, never on the
+    # held-out evaluation sets: the full threshold is a step above the highest
+    # crisis probability any ordinary question scored there, and the soft one
+    # is the largest value that still caught every crisis message in it.
+    emotion_crisis_full_threshold: float = 0.39
+    emotion_crisis_soft_threshold: float = 0.12
+
     # The local LLM (Ollama) behind POST /chat and POST /summarize.
     llm_base_url: str = "http://ollama:11434"
     llm_chat_model: str = DEFAULT_LLM_MODEL
@@ -100,6 +114,12 @@ class Settings:
             risk_model_path=Path(os.environ["RISK_MODEL_PATH"])
             if os.getenv("RISK_MODEL_PATH")
             else DEFAULT_RISK_MODEL_PATH,
+            emotion_crisis_full_threshold=_env_float(
+                "EMOTION_CRISIS_FULL_THRESHOLD", cls.emotion_crisis_full_threshold
+            ),
+            emotion_crisis_soft_threshold=_env_float(
+                "EMOTION_CRISIS_SOFT_THRESHOLD", cls.emotion_crisis_soft_threshold
+            ),
             llm_base_url=_env_str("LLM_BASE_URL", cls.llm_base_url),
             llm_chat_model=_env_str("LLM_CHAT_MODEL", cls.llm_chat_model),
             llm_summary_model=_env_str("LLM_SUMMARY_MODEL", cls.llm_summary_model),
