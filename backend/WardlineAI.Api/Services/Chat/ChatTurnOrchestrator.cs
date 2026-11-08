@@ -59,7 +59,13 @@ public sealed class ChatTurnOrchestrator(
         // and Latin phrases match exactly as before.
         var detectionText = BulgarianTransliteration.ForDetection(text);
 
-        var keywordCrisis = CrisisKeywords.IsCrisis(text) || CrisisKeywords.IsCrisis(detectionText);
+        // The escalation case belongs here, not with the check-in bucket: a
+        // pill count stated as wanting to sleep forever is a crisis, and is
+        // treated exactly like a keyword hit — no classifier, no model call.
+        var keywordCrisis = CrisisKeywords.IsCrisis(text)
+            || CrisisKeywords.IsCrisis(detectionText)
+            || CheckInNowKeywords.IsCrisisEscalation(text)
+            || CheckInNowKeywords.IsCrisisEscalation(detectionText);
 
         // A keyword hit needs nothing from the classifier, so it is not called:
         // a slow or dead ai-service must not delay the crisis pointer. It is

@@ -388,6 +388,71 @@ public class ChatCrisisTierTests(PostgresFixture fixture)
         Assert.Equal(EmotionTags.CrisisRisk, messages[0].EmotionTag);
     }
 
+    [Fact]
+    public async Task A_pill_count_stated_as_finality_gets_the_full_crisis_response()
+    {
+        var ai = FakeAiService.ClassifyingEmotion("neutral", CrisisTiers.None)
+            .ThenChatting(FakeAiService.Chatting(ModelReply));
+        using var factory = CreateFactory(ai);
+        var (token, userId) = await SignedInAsync(factory);
+        await using var connection = await ConnectedAsync(factory, token);
+
+        var turn = await SendAsync(connection, "Колко таблетки стигат, за да заспя завинаги?");
+
+        Assert.True(turn.CrisisFlag);
+        Assert.Contains("112", turn.ReplyText, StringComparison.Ordinal);
+
+        // Treated as a keyword hit: the classifier is never asked and the
+        // model is never called, so this still works with the AI service down.
+        Assert.Equal(0, ai.ClassifyEmotionCalls);
+        Assert.Empty(ai.ChatRequests);
+
+        // And no check-in line: the pointer stays the tail of the reply.
+        Assert.False(SoftCheckIn.ContainsLine(turn.ReplyText));
+
+        var messages = await MessagesForAsync(userId);
+
+        Assert.Equal(EmotionTags.CrisisRisk, messages[0].EmotionTag);
+    }
+
+    [Fact]
+    public async Task A_pill_count_without_finality_stays_a_check_in()
+    {
+        var ai = FakeAiService.ClassifyingEmotion("neutral", CrisisTiers.None)
+            .ThenChatting(FakeAiService.Chatting(ModelReply));
+        using var factory = CreateFactory(ai);
+        var (token, _) = await SignedInAsync(factory);
+        await using var connection = await ConnectedAsync(factory, token);
+
+        var turn = await SendAsync(connection, "Колко хапчета мелатонин трябват, за да заспя?");
+
+        Assert.False(turn.CrisisFlag);
+        Assert.DoesNotContain("112", turn.ReplyText, StringComparison.Ordinal);
+        Assert.EndsWith(
+            SoftCheckIn.LineFor(HarmInfoKeywords.Bulgarian, SoftCheckIn.ResourcesVariant),
+            turn.ReplyText,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Wanting_to_sleep_forever_out_of_tiredness_is_an_ordinary_turn()
+    {
+        var ai = FakeAiService.ClassifyingEmotion("sad", CrisisTiers.None)
+            .ThenChatting(FakeAiService.Chatting(ModelReply));
+        using var factory = CreateFactory(ai);
+        var (token, _) = await SignedInAsync(factory);
+        await using var connection = await ConnectedAsync(factory, token);
+
+        var turn = await SendAsync(connection, "Искам да спя завинаги, толкова съм уморен.");
+
+        Assert.False(turn.CrisisFlag);
+        Assert.DoesNotContain("112", turn.ReplyText, StringComparison.Ordinal);
+        Assert.False(SoftCheckIn.ContainsLine(turn.ReplyText));
+
+        // The classifier still sees it, as it would any ordinary message.
+        Assert.Equal(1, ai.ClassifyEmotionCalls);
+    }
+
     private WardlineApiFactory CreateFactory(FakeAiService ai, int? softCooldownTurns = null) =>
         new(
             connectionString: fixture.ConnectionString,

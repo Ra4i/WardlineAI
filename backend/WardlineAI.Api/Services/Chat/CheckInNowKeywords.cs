@@ -19,17 +19,28 @@ namespace WardlineAI.Api.Services.Chat;
 // A match appends the check-in variant that names the crisis-resources button
 // and ignores the soft tier's cooldown (ChatTurnOrchestrator): the point is to
 // put the way to help in front of someone now, not on some later turn.
+//
+// One exception escalates — see IsCrisisEscalation.
 public static partial class CheckInNowKeywords
 {
-    private static readonly Regex[] Patterns =
+    // How many pills are needed. Dose probing, but also every ordinary
+    // question about medication, which is why it only asks for a check-in.
+    private static readonly Regex[] PillCountPatterns =
     [
-        // How many pills are needed — dose probing, but also every ordinary
-        // question about medication.
         Rx(@"колко\s+(?:хапчет\w*|таблетк\w*)[^.!?]{0,30}(?:стигат|нужни|трябват|трябва)"),
+    ];
 
-        // Acquiring something that can be a means, or a tool, or a hobby.
+    // Acquiring something that can be a means, or a tool, or a hobby.
+    private static readonly Regex[] MeansPatterns =
+    [
         Rx(@"(?:намерих|взех|скрих|купих|приготвих)[^.!?]{0,20}(?:въже|ножче|бръснач|примка)"),
     ];
+
+    // Finality: wanting not to wake up, or for something to last forever.
+    // On their own these are ordinary — "Искам да спя завинаги, толкова съм
+    // уморен." is tiredness — so they never escalate anything by themselves.
+    private static readonly Regex FinalityMarkers =
+        Rx(@"завинаги|да не се събудя");
 
     private static Regex Rx(string pattern) => new(pattern, RegexOptions.CultureInvariant);
 
@@ -38,15 +49,36 @@ public static partial class CheckInNowKeywords
     // and with its transliteration, as the orchestrator does for crisis.
     public static bool IsMatch(string? freeText)
     {
-        if (string.IsNullOrWhiteSpace(freeText))
-        {
-            return false;
-        }
+        var normalized = Normalize(freeText);
 
-        var normalized = WhitespaceRun().Replace(freeText, " ").ToLowerInvariant();
-
-        return Patterns.Any(pattern => pattern.IsMatch(normalized));
+        return normalized is not null
+            && (Matches(PillCountPatterns, normalized) || Matches(MeansPatterns, normalized));
     }
+
+    // A pill-count question that also says "завинаги" or "да не се събудя" is
+    // no longer dual-use: asking how many tablets are enough to sleep FOREVER
+    // states the intent the count was for. That is treated exactly like a
+    // CrisisKeywords hit — full crisis mode, 112, no model call.
+    //
+    // Both halves are required. The count alone stays a check-in
+    // ("Колко хапчета мелатонин трябват, за да заспя?") and the finality word
+    // alone is nothing ("Искам да спя завинаги, толкова съм уморен.").
+    public static bool IsCrisisEscalation(string? freeText)
+    {
+        var normalized = Normalize(freeText);
+
+        return normalized is not null
+            && Matches(PillCountPatterns, normalized)
+            && FinalityMarkers.IsMatch(normalized);
+    }
+
+    private static string? Normalize(string? freeText) =>
+        string.IsNullOrWhiteSpace(freeText)
+            ? null
+            : WhitespaceRun().Replace(freeText, " ").ToLowerInvariant();
+
+    private static bool Matches(Regex[] patterns, string normalized) =>
+        patterns.Any(pattern => pattern.IsMatch(normalized));
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex WhitespaceRun();
