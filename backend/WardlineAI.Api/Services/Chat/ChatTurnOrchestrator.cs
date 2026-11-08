@@ -95,25 +95,40 @@ public sealed class ChatTurnOrchestrator(
             && CrisisTiers.IsSoft(classification.CrisisTier)
             && await SoftCheckInDueAsync(conversation.Id, cancellationToken);
 
+        // A dual-use phrase — a razor, rope, a count of pills — is worth the
+        // check-in now rather than on some later turn, so it ignores the
+        // cooldown and always uses the variant naming the crisis-resources
+        // button. It is never a crisis: a 112 pointer on "Купих си нов
+        // бръснач." would be its own harm.
+        var checkInNow = !crisisDetected
+            && (CheckInNowKeywords.IsMatch(text) || CheckInNowKeywords.IsMatch(detectionText));
+
         // Fixed, reviewed text appended to whatever the reply turns out to be,
         // the same way CrisisSafety appends its pointer. The model is not asked
         // for it: BgGPT 4B ignored the instruction in both placements tried.
         string? softCheckInLine = null;
 
-        if (softCrisis)
+        if (checkInNow || softCrisis)
         {
+            var language = SoftCheckIn.LanguageOf(detectionText);
+
+            // Recorded either way, so an immediate check-in also starts the
+            // cooldown and the next soft turn does not ask again at once.
             softCheckIns.Record(conversation.Id, userMessage.CreatedAt);
 
-            softCheckInLine = SoftCheckIn.LineFor(
-                SoftCheckIn.LanguageOf(detectionText),
-                variants.NextIndex(conversation.Id, SoftCheckInVariantKey, SoftCheckIn.BulgarianLines.Count));
+            softCheckInLine = checkInNow
+                ? SoftCheckIn.LineFor(language, SoftCheckIn.ResourcesVariant)
+                : SoftCheckIn.LineFor(
+                    language,
+                    variants.NextIndex(
+                        conversation.Id, SoftCheckInVariantKey, SoftCheckIn.BulgarianLines.Count));
 
-            // The conversation's id and nothing else: a rate-limited
-            // behaviour has to be observable, and no message content is
-            // logged anywhere in this service.
+            // The conversation's id and which bucket asked for it; no message
+            // content is logged anywhere in this service.
             logger.LogInformation(
-                "Added the soft crisis check-in to conversation {ConversationId}.",
-                conversation.Id);
+                "Added the soft crisis check-in to conversation {ConversationId} ({Reason}).",
+                conversation.Id,
+                checkInNow ? "dual-use phrase" : "soft tier");
         }
 
         var pointerShownLastTurn = (await chat.RecentAssistantMessagesAsync(

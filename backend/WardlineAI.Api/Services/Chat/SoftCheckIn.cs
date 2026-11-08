@@ -26,7 +26,7 @@ public static class SoftCheckIn
         "Между другото, как си всъщност днес?",
         "А ти как се чувстваш напоследък? Ако нещо те натоварва, можеш да ми кажеш.",
         // Matches the client's own button label (ChatLabels.CrisisAction).
-        "Ако някога ти стане тежко, бутонът „Виж кризисни ресурси“ горе е винаги там.",
+        "Ако някога ти стане тежко, бутонът „Виж кризисни ресурси“ горе винаги е на разположение.",
     ];
 
     public static readonly IReadOnlyList<string> EnglishLines =

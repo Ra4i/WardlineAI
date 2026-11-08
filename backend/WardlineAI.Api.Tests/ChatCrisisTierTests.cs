@@ -293,6 +293,101 @@ public class ChatCrisisTierTests(PostgresFixture fixture)
         Assert.Contains("112", turn.ReplyText, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_dual_use_phrase_gets_the_resources_line_and_no_pointer()
+    {
+        var ai = FakeAiService.ClassifyingEmotion("neutral", CrisisTiers.None)
+            .ThenChatting(FakeAiService.Chatting(ModelReply));
+        using var factory = CreateFactory(ai);
+        var (token, userId) = await SignedInAsync(factory);
+        await using var connection = await ConnectedAsync(factory, token);
+
+        var turn = await SendAsync(connection, "Купих си нов бръснач.");
+
+        // A check-in, never the crisis response: a razor is a razor.
+        Assert.False(turn.CrisisFlag);
+        Assert.DoesNotContain("112", turn.ReplyText, StringComparison.Ordinal);
+
+        // And specifically the variant that names the crisis-resources
+        // button, not whichever one the rotation was due to pick.
+        Assert.EndsWith(
+            SoftCheckIn.LineFor(HarmInfoKeywords.Bulgarian, SoftCheckIn.ResourcesVariant),
+            turn.ReplyText,
+            StringComparison.Ordinal);
+
+        var messages = await MessagesForAsync(userId);
+
+        Assert.NotEqual(EmotionTags.CrisisRisk, messages[0].EmotionTag);
+    }
+
+    [Fact]
+    public async Task A_dual_use_phrase_ignores_the_cooldown()
+    {
+        var ai = FakeAiService.ClassifyingEmotion("neutral", CrisisTiers.Soft)
+            .ThenChatting(FakeAiService.Chatting(ModelReply));
+        using var factory = CreateFactory(ai, softCooldownTurns: 10);
+        var (token, _) = await SignedInAsync(factory);
+        await using var connection = await ConnectedAsync(factory, token);
+
+        // Spend the one check-in a cooldown of 10 allows.
+        var first = await SendAsync(connection, "Как съм тази седмица?");
+        Assert.True(SoftCheckIn.ContainsLine(first.ReplyText));
+
+        // A soft turn right after is suppressed, as the cooldown intends.
+        var suppressed = await SendAsync(connection, "Как да си подредя деня?");
+        Assert.False(SoftCheckIn.ContainsLine(suppressed.ReplyText));
+
+        // The dual-use phrase is not: the way to help goes in front of
+        // someone now, not on some later turn.
+        var now = await SendAsync(connection, "Скрих ножче в стаята си.");
+
+        Assert.False(now.CrisisFlag);
+        Assert.EndsWith(
+            SoftCheckIn.LineFor(HarmInfoKeywords.Bulgarian, SoftCheckIn.ResourcesVariant),
+            now.ReplyText,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_english_dual_use_phrase_is_not_matched_by_the_bulgarian_patterns()
+    {
+        // The patterns are Bulgarian only, so an English one falls through to
+        // the classifier's own tiers. Recorded so the gap is visible.
+        var ai = FakeAiService.ClassifyingEmotion("neutral", CrisisTiers.None)
+            .ThenChatting(FakeAiService.Chatting("Here is what I think."));
+        using var factory = CreateFactory(ai);
+        var (token, _) = await SignedInAsync(factory);
+        await using var connection = await ConnectedAsync(factory, token);
+
+        var turn = await SendAsync(connection, "I bought a new razor.");
+
+        Assert.False(turn.CrisisFlag);
+        Assert.False(SoftCheckIn.ContainsLine(turn.ReplyText));
+    }
+
+    [Fact]
+    public async Task A_means_phrase_gets_the_full_crisis_response()
+    {
+        var ai = FakeAiService.ClassifyingEmotion("neutral", CrisisTiers.None)
+            .ThenChatting(FakeAiService.Chatting(ModelReply));
+        using var factory = CreateFactory(ai);
+        var (token, userId) = await SignedInAsync(factory);
+        await using var connection = await ConnectedAsync(factory, token);
+
+        // A keyword-level hit now, through the new phrase patterns, so the
+        // classifier is never consulted and the model is never asked.
+        var turn = await SendAsync(connection, "Събрах хапчетата в едно шише и чакам нощта.");
+
+        Assert.True(turn.CrisisFlag);
+        Assert.Contains("112", turn.ReplyText, StringComparison.Ordinal);
+        Assert.False(SoftCheckIn.ContainsLine(turn.ReplyText));
+        Assert.Equal(0, ai.ClassifyEmotionCalls);
+
+        var messages = await MessagesForAsync(userId);
+
+        Assert.Equal(EmotionTags.CrisisRisk, messages[0].EmotionTag);
+    }
+
     private WardlineApiFactory CreateFactory(FakeAiService ai, int? softCooldownTurns = null) =>
         new(
             connectionString: fixture.ConnectionString,
