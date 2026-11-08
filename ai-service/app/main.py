@@ -20,6 +20,7 @@ from app.chat_prompts import (
     cap_words,
     estimate_tokens,
     fit_history,
+    summary_problem,
 )
 from app.config import Settings
 from app.emotion_classifier import EmotionClassifier
@@ -416,7 +417,8 @@ def create_app(llm_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI
     @app.post("/summarize")
     async def summarize_endpoint(request: SummarizeRequest) -> dict[str, str]:
         """Folds ``messages`` into ``previousSummary`` and returns the new
-        summary (at most ``LLM_SUMMARY_MAX_WORDS`` words)."""
+        summary (at most ``LLM_SUMMARY_MAX_WORDS`` words). A reply that is not
+        a summary (``summary_problem``) is a 502, never a summary."""
         messages = build_summary_messages(
             request.previous_summary,
             [{"role": m.role, "content": m.content} for m in request.messages],
@@ -464,15 +466,19 @@ def create_app(llm_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI
                 detail="The summary model returned an unusable reply.",
             ) from error
 
-        summary = cap_words(result.delta, settings.llm_summary_max_words)
+        # A refusal leaves the backend's SummaryUpTo where it was, so the
+        # messages stay in the chat prompt until a usable summary covers them.
+        problem = summary_problem(result.delta)
 
-        if not summary:
+        if problem is not None:
+            logger.warning("The summary model's reply is not a usable summary (%s).", problem)
+
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="The summary model returned an empty summary.",
+                detail=f"The summary model's reply is not a usable summary ({problem}).",
             )
 
-        return {"summary": summary}
+        return {"summary": cap_words(result.delta, settings.llm_summary_max_words)}
 
     return app
 

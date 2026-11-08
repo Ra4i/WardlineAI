@@ -97,6 +97,9 @@ public static class ServiceCollectionExtensions
         services.AddOptions<ChatOptions>()
             .Bind(configuration.GetSection(ChatOptions.SectionName))
             .ValidateDataAnnotations()
+            .Validate(
+                chat => chat.MaxPromptMessages >= chat.HistoryWindow,
+                "Chat:MaxPromptMessages must be at least Chat:HistoryWindow.")
             .ValidateOnStart();
 
         services.AddOptions<AppOptions>()
@@ -300,6 +303,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<UserContextBuilder>();
 
         services.AddScoped<ConversationSummaryService>();
+        services.AddSingleton<ConversationSummaryAttempts>();
         services.AddSingleton<ConversationSummaryQueue>();
         services.AddHostedService<ConversationSummaryWorker>();
 

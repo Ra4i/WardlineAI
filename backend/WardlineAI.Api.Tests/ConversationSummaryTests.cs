@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using WardlineAI.Api.Services.Chat;
@@ -94,6 +95,94 @@ public class ConversationSummaryTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task A_batch_cut_by_the_character_cap_ends_on_a_reply_not_a_question()
+    {
+        var ai = FakeAiService.ClassifyingEmotion("neutral").ThenSummarizing(FakeAiService.Summarizing("Резюме."));
+        using var factory = CreateFactory(ai, With(SmallWindow, ("Chat:SummarizeMaxChars", "1000")));
+        var conversationId = await SeedConversationAsync(messages: 8, padTo: 300);
+
+        Assert.True(await SummarizeAsync(factory, conversationId));
+
+        // m0..m2 fit 1,000 characters, but m2 is a question: it waits, with
+        // its answer, for the next batch.
+        Assert.Equal(
+            ["user", "assistant"],
+            ai.LastSummarizeRequest().GetProperty("messages").EnumerateArray().Select(m => m.GetProperty("role").GetString()));
+        Assert.Equal(Start.AddMinutes(1), (await ConversationAsync(conversationId)).SummaryUpTo);
+    }
+
+    [Fact]
+    public async Task A_rejected_summary_never_moves_SummaryUpTo_and_its_messages_stay_in_the_prompt()
+    {
+        // What the AI service answers when the model's reply is not a summary.
+        var ai = FakeAiService.ClassifyingEmotion("neutral")
+            .ThenChatting(FakeAiService.Chatting("Добре."))
+            .ThenSummarizing(FakeAiService.Failing(HttpStatusCode.BadGateway));
+        using var factory = CreateFactory(ai, TurnByTurn());
+        var (token, userId) = await SignedInAsync(factory);
+        await using var connection = await ConnectedAsync(factory, token);
+
+        for (var turn = 1; turn <= 3; turn++)
+        {
+            await SendAsync(connection, $"Съобщение {turn}");
+        }
+
+        await UntilAsync(() => ai.SummarizeRequests.Count > 0);
+
+        await SendAsync(connection, "Съобщение 4");
+
+        await using (var context = fixture.CreateContext())
+        {
+            var conversation = await context.Conversations.AsNoTracking().SingleAsync(c => c.UserId == userId);
+            Assert.Null(conversation.Summary);
+            Assert.Null(conversation.SummaryUpTo);
+        }
+
+        // The window is 2, but nothing is summarized, so the first message still goes.
+        var sent = ai.LastChatRequest().GetProperty("messages").EnumerateArray()
+            .Select(m => m.GetProperty("content").GetString()).ToList();
+        Assert.Equal("Съобщение 1", sent[0]);
+        Assert.Equal("Съобщение 4", sent[^1]);
+    }
+
+    [Fact]
+    public async Task Retries_stop_after_the_maximum_number_of_failures_in_a_row()
+    {
+        var ai = FakeAiService.ClassifyingEmotion("neutral").ThenSummarizing(FakeAiService.Failing());
+        using var factory = CreateFactory(ai, With(SmallWindow, ("Chat:SummarizeMaxAttempts", "2")));
+        var conversationId = await SeedConversationAsync(messages: 8);
+
+        for (var check = 1; check <= 4; check++)
+        {
+            Assert.False(await SummarizeAsync(factory, conversationId));
+        }
+
+        Assert.Equal(2, ai.SummarizeRequests.Count);
+        Assert.Null((await ConversationAsync(conversationId)).SummaryUpTo);
+    }
+
+    [Fact]
+    public async Task A_stored_summary_resets_the_count_of_failures()
+    {
+        var ai = FakeAiService.ClassifyingEmotion("neutral").ThenSummarizing(FakeAiService.Failing());
+        using var factory = CreateFactory(ai, With(SmallWindow, ("Chat:SummarizeMaxAttempts", "2")));
+        var conversationId = await SeedConversationAsync(messages: 8);
+
+        Assert.False(await SummarizeAsync(factory, conversationId));
+        ai.ThenSummarizing(FakeAiService.Summarizing("Резюме."));
+        Assert.True(await SummarizeAsync(factory, conversationId));
+
+        await AddMessagesAsync(conversationId, from: 8, count: 4);
+        ai.ThenSummarizing(FakeAiService.Failing());
+
+        // One failure before the success no longer counts: two more are allowed.
+        Assert.False(await SummarizeAsync(factory, conversationId));
+        Assert.False(await SummarizeAsync(factory, conversationId));
+        Assert.False(await SummarizeAsync(factory, conversationId));
+        Assert.Equal(4, ai.SummarizeRequests.Count);
+    }
+
+    [Fact]
     public async Task A_failing_summarize_never_fails_a_chat_turn()
     {
         var ai = FakeAiService.ClassifyingEmotion("neutral")
@@ -151,6 +240,19 @@ public class ConversationSummaryTests(PostgresFixture fixture)
         ["Chat:SummarizeThreshold"] = "1",
     };
 
+    private static Dictionary<string, string?> With(
+        Dictionary<string, string?> settings, params (string Key, string Value)[] extra)
+    {
+        var combined = new Dictionary<string, string?>(settings);
+
+        foreach (var (key, value) in extra)
+        {
+            combined[key] = value;
+        }
+
+        return combined;
+    }
+
     private WardlineApiFactory CreateFactory(FakeAiService ai, Dictionary<string, string?> overrides) =>
         new(connectionString: fixture.ConnectionString, aiHandler: ai, configurationOverrides: overrides);
 
@@ -162,7 +264,7 @@ public class ConversationSummaryTests(PostgresFixture fixture)
             .SummarizeIfDueAsync(conversationId, CancellationToken.None);
     }
 
-    private async Task<Guid> SeedConversationAsync(int messages)
+    private async Task<Guid> SeedConversationAsync(int messages, int padTo = 0)
     {
         await using var context = fixture.CreateContext();
 
@@ -174,12 +276,14 @@ public class ConversationSummaryTests(PostgresFixture fixture)
         context.Conversations.Add(conversation);
         await context.SaveChangesAsync();
 
-        await AddMessagesAsync(conversation.Id, from: 0, count: messages);
+        await AddMessagesAsync(conversation.Id, from: 0, count: messages, padTo);
 
         return conversation.Id;
     }
 
-    private async Task AddMessagesAsync(Guid conversationId, int from, int count)
+    // padTo lengthens each message to that many characters, for the
+    // character cap on a batch.
+    private async Task AddMessagesAsync(Guid conversationId, int from, int count, int padTo = 0)
     {
         await using var context = fixture.CreateContext();
 
@@ -189,7 +293,7 @@ public class ConversationSummaryTests(PostgresFixture fixture)
             {
                 ConversationId = conversationId,
                 Role = i % 2 == 0 ? MessageRoles.User : MessageRoles.Assistant,
-                Content = $"Съобщение {i}",
+                Content = $"Съобщение {i}".PadRight(padTo, '.'),
                 CreatedAt = Start.AddMinutes(i),
             });
         }

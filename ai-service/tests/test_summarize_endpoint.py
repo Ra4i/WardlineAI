@@ -1,8 +1,17 @@
 """POST /summarize — folds new messages into the conversation's rolling summary."""
 
+import pytest
 from fastapi.testclient import TestClient
 
+from app.chat_prompts import (
+    SUMMARY_TASK,
+    TRANSCRIPT_END,
+    TRANSCRIPT_START,
+    cap_words,
+    summary_problem,
+)
 from tests.fake_ollama import FakeOllama
+from tests.summary_fixtures import BAD_SUMMARIES, GOOD_SUMMARIES
 
 MESSAGES = [
     {"role": "user", "content": "Кучето ми се казва Рекс и се карам с баща ми в петък."},
@@ -82,3 +91,52 @@ def test_a_batch_too_large_for_num_ctx_is_refused_not_trimmed(monkeypatch):
     messages = [{"role": "user", "content": "дълго " * 400}]
 
     assert summarize(FakeOllama(), messages=messages).status_code == 413
+
+
+def test_the_transcript_is_marked_off_and_the_task_comes_after_it():
+    fake = FakeOllama()
+
+    summarize(fake)
+
+    _, user = prompt_text(fake)
+    start, end = user.index(TRANSCRIPT_START), user.index(TRANSCRIPT_END)
+    assert start < user.index("Потребител: Кучето ми се казва Рекс") < end
+    # The last thing the model reads is what to do, not a message to answer.
+    assert user.endswith(SUMMARY_TASK.format(max_words=200))
+
+
+@pytest.mark.parametrize("reply", BAD_SUMMARIES)
+def test_every_real_non_summary_is_rejected(reply):
+    assert summary_problem(reply) is not None
+
+
+@pytest.mark.parametrize("reply", BAD_SUMMARIES)
+def test_a_non_summary_is_a_502_and_never_returned(reply):
+    response = summarize(FakeOllama(completion=reply))
+
+    assert response.status_code == 502
+    assert "summary" not in response.json()
+
+
+@pytest.mark.parametrize("reply", GOOD_SUMMARIES)
+def test_a_real_summary_is_accepted(reply):
+    assert summary_problem(reply) is None
+
+    response = summarize(FakeOllama(completion=reply))
+
+    assert response.status_code == 200
+    assert response.json() == {"summary": cap_words(reply, 200)}
+
+
+@pytest.mark.parametrize(
+    ("reply", "problem"),
+    [
+        ("Потребител: Благодаря!", "continues the transcript"),
+        ("Учи в 9 клас.\nАсистент: Браво!", "continues the transcript"),
+        ("Разбирам те. Можеш да опиташ разходка.", "addresses the user"),
+        ("Майка му казва: „Ще се справиш.“ Учи в 9 клас.", None),
+        ("Потребителят: учи в 9 клас и има куче Рекс.", None),
+    ],
+)
+def test_the_rules_behind_the_check(reply, problem):
+    assert summary_problem(reply) == problem

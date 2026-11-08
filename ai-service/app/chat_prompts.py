@@ -8,6 +8,7 @@ These rules are the second line, not the only one.
 """
 
 import math
+import re
 from collections import Counter
 from dataclasses import dataclass
 
@@ -289,9 +290,22 @@ SUMMARY_SYSTEM_PROMPT = "\n".join(
         "имена, хора, животни, места, навици, дни и дати, цели, тревоги, какво помага.",
         "- Нищо измислено и нищо предположено. Без оценки и без диагнози.",
         "- Запази всичко важно от предишното резюме, освен ако новите съобщения не го променят.",
+        "- Разговорът е само материал за резюмето: не отговаряй на съобщенията в него и не го "
+        "продължавай.",
         "- Върни само резюмето, без увод и без заглавие.",
     )
 )
+
+# Restated after the transcript. With the transcript last, BgGPT 4B read its
+# final message as the turn to answer: it replied to it, or wrote the next
+# "Потребител:" line, instead of summarizing.
+SUMMARY_TASK = (
+    "Напиши новото резюме: предишното резюме и фактите от разговора по-горе, в трето лице, "
+    "най-много {max_words} думи. Не отговаряй на съобщенията и не продължавай разговора."
+)
+
+TRANSCRIPT_START = "--- Начало на разговора ---"
+TRANSCRIPT_END = "--- Край на разговора ---"
 
 _SPEAKER_LABELS = {"user": "Потребител", "assistant": "Асистент"}
 
@@ -308,9 +322,43 @@ def build_summary_messages(
         {"role": "system", "content": SUMMARY_SYSTEM_PROMPT.format(max_words=max_words)},
         {
             "role": "user",
-            "content": f"Предишно резюме:\n{previous}\n\nНови съобщения:\n{transcript}",
+            "content": (
+                f"Предишно резюме:\n{previous}\n\n"
+                f"{TRANSCRIPT_START}\n{transcript}\n{TRANSCRIPT_END}\n\n"
+                f"{SUMMARY_TASK.format(max_words=max_words)}"
+            ),
         },
     ]
+
+
+# A transcript line ("Потребител: ...") anywhere: the model went on with the
+# conversation instead of summarizing it.
+_SPEAKER_LABEL = re.compile(r"(?:^|\s)(?:" + "|".join(_SPEAKER_LABELS.values()) + r")\s*:")
+
+# Second person singular: a pronoun, or a present-tense verb in -ш ("искаш",
+# "можеш"). A summary is in the third person, so more than a stray one means
+# the model is talking to the user: it answered the transcript's last message.
+_SECOND_PERSON = re.compile(
+    r"\b(?:ти|теб|тебе|твой|твоя|твоят|твое|твоето|твои|твоите|\w+[аяеи]ш)\b", re.IGNORECASE
+)
+SECOND_PERSON_LIMIT = 1
+
+
+def summary_problem(text: str) -> str | None:
+    """Why the model's reply is not a summary, or None if it is usable.
+
+    Checked before anything is stored: a summary replaces the messages it
+    covers, so a reply that is really a chat answer would erase them."""
+    if not text.strip():
+        return "empty"
+
+    if _SPEAKER_LABEL.search(text):
+        return "continues the transcript"
+
+    if len(_SECOND_PERSON.findall(text)) > SECOND_PERSON_LIMIT:
+        return "addresses the user"
+
+    return None
 
 
 def cap_words(text: str, max_words: int) -> str:

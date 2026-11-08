@@ -13,7 +13,8 @@ namespace WardlineAI.Api.Services.Chat;
 //      request (HarmInfoKeywords) is answered with fixed, reviewed text and
 //      never reaches the model; a crisis keyword skips the AI service entirely.
 //   3. Otherwise the local model (AI service, POST /chat) answers, given the
-//      conversation's window, its rolling summary and the user's app context.
+//      conversation's rolling summary, every message it does not cover yet,
+//      and the user's app context.
 //      If it cannot start (down, model missing, no first token in time), the
 //      reply bank answers instead. If it breaks off mid-reply, the turn ends
 //      with the calm error chunk and only the user's message is kept.
@@ -166,8 +167,12 @@ public sealed class ChatTurnOrchestrator(
     {
         var settings = options.Value;
 
-        // Includes the message just stored, so the window ends with it.
-        var window = await chat.RecentMessagesAsync(conversation.Id, settings.HistoryWindow, cancellationToken);
+        // Everything the summary does not cover yet, which always includes the
+        // last HistoryWindow messages: a message leaves the prompt only once a
+        // summary the AI service accepted has folded it in. Includes the
+        // message just stored, so the history ends with it.
+        var window = await chat.UnsummarizedMessagesAsync(
+            conversation.Id, conversation.SummaryUpTo, settings.MaxPromptMessages, cancellationToken);
         var context = await contextBuilder.BuildAsync(userId, mode, cancellationToken);
 
         return new ChatReplyRequest(

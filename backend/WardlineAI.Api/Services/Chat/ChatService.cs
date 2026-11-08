@@ -108,17 +108,19 @@ public sealed class ChatService(WardlineDbContext database, TimeProvider clock)
             .Select(m => m.Content)
             .ToListAsync(cancellationToken);
 
-    // The conversation's latest `count` messages, oldest first. Queried newest
+    // Every message after `summarizedUpTo` (all of them when there is no
+    // summary yet), at most the latest `max`, oldest first. Queried newest
     // first so Take keeps the right end, then put back in order: a model given
     // history backwards answers the wrong message.
-    public async Task<List<Message>> RecentMessagesAsync(
-        Guid conversationId, int count, CancellationToken cancellationToken)
+    public async Task<List<Message>> UnsummarizedMessagesAsync(
+        Guid conversationId, DateTimeOffset? summarizedUpTo, int max, CancellationToken cancellationToken)
     {
         var newestFirst = await database.Messages
             .AsNoTracking()
-            .Where(m => m.ConversationId == conversationId)
+            .Where(m => m.ConversationId == conversationId
+                && (summarizedUpTo == null || m.CreatedAt > summarizedUpTo))
             .OrderByDescending(m => m.CreatedAt)
-            .Take(count)
+            .Take(max)
             .ToListAsync(cancellationToken);
 
         newestFirst.Reverse();

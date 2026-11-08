@@ -8,14 +8,33 @@ public class ChatOptions
 {
     public const string SectionName = "Chat";
 
-    // How many of the conversation's latest messages are sent with each turn.
+    // The conversation's latest messages, which are never summarized. Every
+    // turn sends these and every older message the summary does not cover yet.
     [Range(2, 200)]
     public int HistoryWindow { get; set; } = 20;
 
     // Older messages are folded into the rolling summary once more than this
-    // many have fallen out of the window unsummarized.
+    // many have fallen out of the window unsummarized. Until then they are
+    // sent as they are, so window plus threshold has to fit the model's
+    // context (num_ctx): with 20 and 10, the 32-turn test's prompt peaked at
+    // 5,666 of 8192 tokens.
     [Range(1, 1000)]
-    public int SummarizeThreshold { get; set; } = 30;
+    public int SummarizeThreshold { get; set; } = 10;
+
+    // A summary that fails or is rejected changes nothing, and the next turn
+    // tries again, at most this many times in a row per conversation. Then
+    // that conversation is left unsummarized until the API restarts: its
+    // messages keep being sent, and only the AI service's fit to num_ctx
+    // drops the oldest once they no longer fit.
+    [Range(1, 20)]
+    public int SummarizeMaxAttempts { get; set; } = 3;
+
+    // At most this many messages go with a turn, however many are
+    // unsummarized, so a conversation whose summary keeps failing cannot grow
+    // the request past the AI service's limit (200 messages). Not fewer than
+    // HistoryWindow (validated at startup).
+    [Range(2, 200)]
+    public int MaxPromptMessages { get; set; } = 60;
 
     // One /summarize call folds at most this many messages, and this many
     // characters of them, so the request always fits the model's context.

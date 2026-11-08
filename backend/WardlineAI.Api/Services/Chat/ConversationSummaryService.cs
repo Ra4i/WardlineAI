@@ -8,13 +8,18 @@ namespace WardlineAI.Api.Services.Chat;
 // Keeps a conversation's rolling summary: once more than SummarizeThreshold
 // messages have fallen out of the history window without being summarized,
 // the oldest of them are folded into Conversation.Summary by the AI service's
-// POST /summarize. Runs off the reply path (ConversationSummaryWorker), and a
-// failure only means the next turn tries again.
+// POST /summarize. Runs off the reply path (ConversationSummaryWorker).
+//
+// SummaryUpTo moves only with a summary the AI service accepted. A failed or
+// rejected one changes nothing, so its messages are still sent with every
+// turn (ChatTurnOrchestrator), and the next turn tries again, at most
+// SummarizeMaxAttempts times in a row (ConversationSummaryAttempts).
 //
 // The summary is stored as plaintext, the same as the messages it is made from.
 public sealed class ConversationSummaryService(
     WardlineDbContext database,
     AiChatClient aiChat,
+    ConversationSummaryAttempts attempts,
     TimeProvider clock,
     IOptions<ChatOptions> options,
     ILogger<ConversationSummaryService> logger)
@@ -23,6 +28,11 @@ public sealed class ConversationSummaryService(
     public async Task<bool> SummarizeIfDueAsync(Guid conversationId, CancellationToken cancellationToken)
     {
         var settings = options.Value;
+
+        if (attempts.FailuresInARow(conversationId) >= settings.SummarizeMaxAttempts)
+        {
+            return false;
+        }
 
         var conversation = await database.Conversations
             .SingleOrDefaultAsync(c => c.Id == conversationId, cancellationToken);
@@ -72,9 +82,25 @@ public sealed class ConversationSummaryService(
 
         if (summary is null)
         {
-            logger.LogWarning(
-                "Conversation {ConversationId} could not be summarized; the next turn will try again.",
-                conversationId);
+            var failures = attempts.RecordFailure(conversationId);
+
+            if (failures >= settings.SummarizeMaxAttempts)
+            {
+                logger.LogWarning(
+                    "Conversation {ConversationId} could not be summarized {Failures} times in a row; "
+                    + "it is not tried again until the API restarts. Its messages are still sent with each turn.",
+                    conversationId,
+                    failures);
+            }
+            else
+            {
+                logger.LogWarning(
+                    "Conversation {ConversationId} could not be summarized (attempt {Failures} of {MaxAttempts}); "
+                    + "the next turn will try again.",
+                    conversationId,
+                    failures,
+                    settings.SummarizeMaxAttempts);
+            }
 
             return false;
         }
@@ -85,6 +111,8 @@ public sealed class ConversationSummaryService(
 
         await database.SaveChangesAsync(cancellationToken);
 
+        attempts.RecordSuccess(conversationId);
+
         logger.LogInformation(
             "Folded {Count} messages into the summary of conversation {ConversationId}.",
             batch.Count,
@@ -93,14 +121,19 @@ public sealed class ConversationSummaryService(
         return true;
     }
 
-    // The oldest messages that fit one request; at least one, so a single long
-    // message can never stall the summary.
+    // The oldest messages that fit one request, ending on a reply. Cut after a
+    // question, a batch leaves the summary model that question last, and
+    // BgGPT answered it instead of summarizing; and the answer, left first
+    // after SummaryUpTo, would be dropped from the chat prompt, which may not
+    // open on a reply. If not one reply fits, the first exchange goes alone,
+    // however long, so it can never stall the summary.
     private static List<Message> Fold(List<Message> oldestFirst, ChatOptions settings)
     {
+        var candidates = oldestFirst.Where(m => !string.IsNullOrWhiteSpace(m.Content)).ToList();
         var batch = new List<Message>();
         var chars = 0;
 
-        foreach (var message in oldestFirst.Where(m => !string.IsNullOrWhiteSpace(m.Content)))
+        foreach (var message in candidates)
         {
             var length = Math.Min(message.Content.Length, settings.MaxPromptMessageChars);
 
@@ -113,6 +146,15 @@ public sealed class ConversationSummaryService(
             chars += length;
         }
 
-        return batch.Count > 0 ? batch : [.. oldestFirst.Take(1)];
+        var lastReply = batch.FindLastIndex(m => m.Role == MessageRoles.Assistant);
+
+        if (lastReply >= 0)
+        {
+            return batch.GetRange(0, lastReply + 1);
+        }
+
+        var firstReply = candidates.FindIndex(m => m.Role == MessageRoles.Assistant);
+
+        return firstReply >= 0 ? candidates.GetRange(0, firstReply + 1) : [.. oldestFirst.Take(1)];
     }
 }

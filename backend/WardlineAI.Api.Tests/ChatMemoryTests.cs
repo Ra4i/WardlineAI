@@ -39,10 +39,52 @@ public class ChatMemoryTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task Only_the_configured_window_is_sent_and_it_still_starts_with_the_user()
+    public async Task Messages_outside_the_window_are_sent_until_a_summary_covers_them()
     {
         var ai = Classifying().ThenChatting(FakeAiService.Chatting("Добре."));
         using var factory = CreateFactory(ai, new() { ["Chat:HistoryWindow"] = "4" });
+        var (token, userId) = await SignedInAsync(factory);
+        await using var connection = await ConnectedAsync(factory, token);
+
+        for (var turn = 1; turn <= 4; turn++)
+        {
+            await SendAsync(connection, $"Съобщение {turn}");
+        }
+
+        // No summary yet, so all of u1 a1 u2 a2 u3 a3 u4 go, not just the window.
+        Assert.Equal(
+            ["Съобщение 1", "Добре.", "Съобщение 2", "Добре.", "Съобщение 3", "Добре.", "Съобщение 4"],
+            Messages(ai.LastChatRequest()).Select(m => m.Content));
+
+        var stored = await MessagesForAsync(userId);
+
+        await using (var context = fixture.CreateContext())
+        {
+            var conversation = await context.Conversations.SingleAsync(c => c.UserId == userId);
+            conversation.Summary = "Резюме на първите две размени.";
+            conversation.SummaryUpTo = stored[3].CreatedAt;
+            await context.SaveChangesAsync();
+        }
+
+        await SendAsync(connection, "Съобщение 5");
+
+        // u1 a1 u2 a2 are in the summary now; everything after them still goes.
+        var request = ai.LastChatRequest();
+        Assert.Equal("Резюме на първите две размени.", request.GetProperty("summary").GetString());
+        Assert.Equal(
+            ["Съобщение 3", "Добре.", "Съобщение 4", "Добре.", "Съобщение 5"],
+            Messages(request).Select(m => m.Content));
+    }
+
+    [Fact]
+    public async Task Past_the_message_cap_only_the_latest_are_sent_and_they_still_start_with_the_user()
+    {
+        var ai = Classifying().ThenChatting(FakeAiService.Chatting("Добре."));
+        using var factory = CreateFactory(ai, new()
+        {
+            ["Chat:HistoryWindow"] = "4",
+            ["Chat:MaxPromptMessages"] = "4",
+        });
         var (token, _) = await SignedInAsync(factory);
         await using var connection = await ConnectedAsync(factory, token);
 
@@ -52,7 +94,7 @@ public class ChatMemoryTests(PostgresFixture fixture)
         }
 
         // Stored before the 4th request: u1 a1 u2 a2 u3 a3 u4. The last four are
-        // a2 u3 a3 u4, and a window may not open on a reply.
+        // a2 u3 a3 u4, and history may not open on a reply.
         var messages = Messages(ai.LastChatRequest());
 
         Assert.Equal([("user", "Съобщение 3"), ("assistant", "Добре."), ("user", "Съобщение 4")], messages);

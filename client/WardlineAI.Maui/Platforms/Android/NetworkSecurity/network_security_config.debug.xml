@@ -7,5 +7,8 @@
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">10.0.2.2</domain>
         <domain includeSubdomains="false">localhost</domain>
+        <!-- Local only, never commit: this machine's LAN IP, for a phone on the
+             same network (matches WardlineApiBaseUrl in the csproj). -->
+        <domain includeSubdomains="false">192.168.0.4</domain>
     </domain-config>
 </network-security-config>

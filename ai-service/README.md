@@ -31,8 +31,15 @@ docker compose exec ollama ollama pull hf.co/INSAIT-Institute/BgGPT-Gemma-3-4B-I
   then `{"done"}`, or `{"error"}` if the stream breaks); a 503 before any
   line means nothing was generated.
 - **`POST /summarize`** folds new messages into the previous summary (at
-  most `LLM_SUMMARY_MAX_WORDS`, facts only) and returns it. The backend
-  stores it; this service keeps nothing.
+  most `LLM_SUMMARY_MAX_WORDS`, facts only) and returns it. The messages go
+  between start and end markers, and the task is restated after them: with
+  the transcript last, BgGPT 4B answered its final message or wrote the next
+  `Потребител:` line instead. A reply that still does either (a speaker label
+  anywhere, or more than one second-person word: a summary is in the third
+  person) is refused with a 502 and never returned, so the backend keeps
+  those messages in the chat prompt. `tests/summary_fixtures.py` holds the
+  model's real replies, rejected and accepted, that the check is tested on.
+  The backend stores the summary; this service keeps nothing.
 - **Every Ollama request** sets `num_ctx` (8192 — Ollama's default is small,
   and it silently drops the start of a longer prompt), `temperature` (0.4;
   0.2 for summaries), `num_predict` (350; 512 for summaries) and
@@ -42,7 +49,7 @@ docker compose exec ollama ollama pull hf.co/INSAIT-Institute/BgGPT-Gemma-3-4B-I
   and loads the model once with the same options, so the first chat is not
   a cold start.
 - Nothing here logs a message, a summary or a context — only model names,
-  status codes and token counts.
+  status codes, token counts and why a summary was refused.
 
 **What this service is not trusted with.** The deterministic safety layer
 lives in the backend and runs before this service is called: crisis
