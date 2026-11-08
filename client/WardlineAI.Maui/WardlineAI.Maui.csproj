@@ -54,7 +54,7 @@
       http://localhost:5242 as your .csproj.user override is the fix that
       stops it moving at all.
     -->
-    <WardlineApiBaseUrl Condition="'$(WardlineApiBaseUrl)' == ''">http://10.0.2.2:5242</WardlineApiBaseUrl>
+    <WardlineApiBaseUrl Condition="'$(WardlineApiBaseUrl)' == ''">http://192.168.0.4:5242</WardlineApiBaseUrl>
   </PropertyGroup>
 
   <!--
@@ -105,7 +105,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.11" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.13" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.11" />
     <PackageReference Include="Microsoft.Maui.Controls" Version="10.0.20" />
   </ItemGroup>
