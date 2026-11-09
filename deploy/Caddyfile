@@ -1,0 +1,65 @@
+# The only public face of the deployment. Mounted read-only into the caddy
+# container by docker-compose.prod.yml; everything it needs comes from two
+# environment variables, so this file is the same locally and on the server.
+#
+#   WARDLINE_DOMAIN  the site address, e.g. wardlineai.duckdns.org
+#                    (localhost when verifying the stack on a laptop)
+#   CADDY_TLS        an email address, which makes Caddy get a real
+#                    Let's Encrypt certificate for WARDLINE_DOMAIN, or the
+#                    word `internal`, which makes it sign one itself with its
+#                    own CA — the local-verification mode, and the only one
+#                    that works without a public DNS name pointing here.
+#
+# Caddy serves HTTPS on 443 and redirects 80 to it by itself; no redirect is
+# written below because adding one would conflict with that.
+
+{
+	# The admin API listens on 2019 by default, with no authentication, and
+	# can rewrite this configuration. Nothing here uses it.
+	admin off
+
+	# Logs belong to the container, which is where `docker compose logs` and
+	# journald look for them.
+	log {
+		output stdout
+		format console
+	}
+}
+
+{$WARDLINE_DOMAIN} {
+	tls {$CADDY_TLS}
+
+	# Written by Caddy on every proxied request: X-Forwarded-For,
+	# X-Forwarded-Proto and X-Forwarded-Host. The API reads the first two when
+	# ForwardedHeaders__Enabled is true (docker-compose.prod.yml sets it), so
+	# the per-IP rate limit on POST /session sees the real client address and
+	# not Caddy's.
+	#
+	# The chat hub needs two things more than an ordinary route: the WebSocket
+	# upgrade, which reverse_proxy performs on its own, and no response
+	# buffering, so each token reaches the phone as it is produced rather than
+	# when the reply is finished. flush_interval -1 is what turns buffering off.
+	handle /hubs/* {
+		reverse_proxy backend:8080 {
+			flush_interval -1
+		}
+	}
+
+	# Compression is deliberately only on this branch. A compressor sitting in
+	# front of the hub's token stream is one more thing that can hold a token
+	# back, and the hub's traffic is small anyway.
+	handle {
+		encode zstd gzip
+		reverse_proxy backend:8080
+	}
+}
+
+# Not published to the host by docker-compose.prod.yml, so this answers only on
+# the container's own loopback and on the internal compose network: it is what
+# the caddy container's health check calls. Without it the check would have to
+# go through the site above, which on the server means a real certificate and a
+# round trip to the public name, and locally means nothing at all.
+:2020 {
+	respond /health "ok" 200
+	respond 404
+}

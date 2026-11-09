@@ -1,4 +1,5 @@
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -6,6 +7,13 @@ from app.emotion_labels import DEFAULT_MODEL_PATH as DEFAULT_EMOTION_MODEL_PATH
 from app.risk_predictor_labels import DEFAULT_MODEL_PATH as DEFAULT_RISK_MODEL_PATH
 
 MINIMUM_API_KEY_LENGTH = 16
+
+# Ollama parses keep_alive with Go's time.ParseDuration when it is a string, so
+# every number needs a unit: "30m" and "-1s" are durations, "-1" is not. Getting
+# it wrong is not a small mistake -- Ollama answers 400 to EVERY chat request,
+# the backend treats that as the model being unavailable, and the whole chat
+# quietly serves the reply bank. So it is checked at startup instead.
+GO_DURATION = re.compile(r"^-?(?:\d+(?:\.\d+)?(?:ns|us|µs|ms|s|m|h))+$")
 
 # BgGPT 3.0 (INSAIT), 4B, Q4_K_M: the file the GGUF repo itself recommends.
 # The 12B variant is a drop-in upgrade; see README.md, "Local chat model".
@@ -73,6 +81,17 @@ class Settings:
     llm_num_predict: int = 350
     llm_keep_alive: str = "30m"
 
+    # Threads llama.cpp runs the model on, sent as num_thread. 0 leaves the
+    # choice to Ollama, which is right on a GPU and on a developer machine, and
+    # is the default so nothing about the local setup changes.
+    #
+    # On a CPU-only server it is worth setting: Ollama counts the host's logical
+    # CPUs, and on an 8-vCPU VPS that means eight threads fighting the backend,
+    # Postgres and each other over the same cores, with hyperthread siblings
+    # adding contention rather than throughput. Set it to the physical cores you
+    # are willing to give the model (see .env.production.example).
+    llm_num_thread: int = 0
+
     # A ~200-word Bulgarian summary needs more room than a chat reply, and a
     # factual summary wants less randomness.
     llm_summary_num_predict: int = 512
@@ -127,6 +146,7 @@ class Settings:
             llm_temperature=_env_float("LLM_TEMPERATURE", cls.llm_temperature),
             llm_num_predict=_env_int("LLM_NUM_PREDICT", cls.llm_num_predict),
             llm_keep_alive=_env_str("LLM_KEEP_ALIVE", cls.llm_keep_alive),
+            llm_num_thread=_env_int("LLM_NUM_THREAD", cls.llm_num_thread),
             llm_summary_num_predict=_env_int(
                 "LLM_SUMMARY_NUM_PREDICT", cls.llm_summary_num_predict
             ),
@@ -181,3 +201,18 @@ class Settings:
 
         if self.llm_chars_per_token <= 0:
             raise RuntimeError("LLM_CHARS_PER_TOKEN must be greater than zero.")
+
+        if not GO_DURATION.fullmatch(self.llm_keep_alive):
+            raise RuntimeError(
+                f'LLM_KEEP_ALIVE ("{self.llm_keep_alive}") is not a duration Ollama '
+                "can read. It needs a unit: 30m, 2h, or -1s, which means never "
+                'unload the model. A bare "-1" is refused by Ollama on every '
+                "single request, which would silently turn the whole chat into "
+                "the reply bank."
+            )
+
+        if self.llm_num_thread < 0:
+            raise RuntimeError(
+                f"LLM_NUM_THREAD ({self.llm_num_thread}) must be zero or more. "
+                "Zero leaves the thread count to Ollama."
+            )

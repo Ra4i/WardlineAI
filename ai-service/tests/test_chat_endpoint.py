@@ -76,6 +76,23 @@ def test_every_request_sets_num_ctx_and_the_configured_options():
     assert body["options"] == {"num_ctx": 8192, "temperature": 0.4, "num_predict": 350}
 
 
+def test_no_thread_count_is_sent_unless_one_is_configured():
+    fake = FakeOllama()
+
+    chat(fake)
+
+    assert "num_thread" not in fake.last_chat_body()["options"]
+
+
+def test_a_configured_thread_count_is_sent_as_num_thread(monkeypatch):
+    monkeypatch.setenv("LLM_NUM_THREAD", "6")
+    fake = FakeOllama()
+
+    chat(fake)
+
+    assert fake.last_chat_body()["options"]["num_thread"] == 6
+
+
 def test_history_is_sent_as_role_messages_after_the_system_prompt():
     fake = FakeOllama()
     history = [

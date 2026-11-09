@@ -54,3 +54,33 @@ def test_the_app_cannot_be_built_without_an_api_key(monkeypatch):
 
     with pytest.raises(RuntimeError, match="AI_SERVICE_API_KEY"):
         create_app()
+
+
+def test_the_thread_count_is_unset_by_default():
+    assert Settings.from_env().llm_num_thread == 0
+
+
+def test_startup_fails_on_a_negative_thread_count(monkeypatch):
+    monkeypatch.setenv("LLM_NUM_THREAD", "-1")
+
+    with pytest.raises(RuntimeError, match="LLM_NUM_THREAD"):
+        Settings.from_env().validate()
+
+
+@pytest.mark.parametrize("keep_alive", ["30m", "2h", "-1s", "1h30m", "500ms"])
+def test_a_keep_alive_ollama_can_read_is_accepted(monkeypatch, keep_alive):
+    monkeypatch.setenv("LLM_KEEP_ALIVE", keep_alive)
+
+    Settings.from_env().validate()
+
+
+# A bare "-1" looks like Ollama's own "never unload" sentinel and is accepted
+# as the OLLAMA_KEEP_ALIVE environment variable, but as a per-request
+# keep_alive it is parsed as a Go duration and refused -- which would make
+# every chat request a 400 and every turn a reply-bank answer.
+@pytest.mark.parametrize("keep_alive", ["-1", "0", "forever", "30 m", "m30"])
+def test_startup_fails_on_a_keep_alive_ollama_cannot_read(monkeypatch, keep_alive):
+    monkeypatch.setenv("LLM_KEEP_ALIVE", keep_alive)
+
+    with pytest.raises(RuntimeError, match="LLM_KEEP_ALIVE"):
+        Settings.from_env().validate()

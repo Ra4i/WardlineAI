@@ -1,0 +1,244 @@
+# Builds the signed Android APK and attaches it to a GitHub Release.
+#
+# Two ways in:
+#   * push a tag that looks like v1.0.0 -- the release is created for that tag;
+#   * run it by hand from the Actions tab, giving the tag and the API address.
+#
+# Nothing here is automatic on a push to main: an APK is a thing people install,
+# and it should be made deliberately.
+#
+# WHAT YOU MUST SET UP ONCE, before the first run
+# -----------------------------------------------
+# Repository variable (Settings -> Secrets and variables -> Actions ->
+# Variables), not a secret, because the address is in every APK anyway and in
+# the app's own traffic:
+#
+#   WARDLINE_API_BASE_URL   https://your-subdomain.duckdns.org
+#
+# Repository secrets (same page, Secrets tab). How to create the keystore and
+# turn it into the first value is in docs/DEPLOY.md, "The release keystore" --
+# which lives on the maintainer's machine, because docs/ is git-ignored here:
+#
+#   ANDROID_KEYSTORE_BASE64     the .keystore file, base64-encoded
+#   ANDROID_KEYSTORE_PASSWORD   the store password
+#   ANDROID_KEY_ALIAS           the key's alias inside the store
+#   ANDROID_KEY_PASSWORD        the key's own password
+#
+# The keystore itself is never committed; .gitignore already refuses *.keystore
+# and *.jks. If you lose it you cannot ship an update that installs over an
+# already-installed APK -- Android refuses a different signature -- so it is
+# backed up outside this repository.
+name: Release APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to release, e.g. v1.0.0. Created if it does not exist."
+        required: true
+      api_base_url:
+        description: "API address. Must be https://. Defaults to the WARDLINE_API_BASE_URL variable."
+        required: false
+      prerelease:
+        description: "Mark the release as a pre-release"
+        type: boolean
+        default: false
+
+# Needed to create the release and upload the APK to it.
+permissions:
+  contents: write
+
+env:
+  DOTNET_VERSION: "10.0.303"
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+
+jobs:
+  apk:
+    name: Signed Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # One place decides the tag and the address, and the build fails here
+      # rather than producing an APK that cannot reach anything.
+      - name: Work out the tag and the API address
+        id: inputs
+        env:
+          EVENT_TAG: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_URL: ${{ inputs.api_base_url }}
+          VARIABLE_URL: ${{ vars.WARDLINE_API_BASE_URL }}
+        run: |
+          set -euo pipefail
+
+          tag="${INPUT_TAG:-$EVENT_TAG}"
+          url="${INPUT_URL:-$VARIABLE_URL}"
+
+          if [ -z "$tag" ]; then
+            echo "::error::No tag to release."
+            exit 1
+          fi
+
+          if [ -z "$url" ]; then
+            echo "::error::No API address. Set the WARDLINE_API_BASE_URL repository variable, or pass api_base_url when running this workflow."
+            exit 1
+          fi
+
+          case "$url" in
+            https://*) ;;
+            *)
+              echo "::error::WARDLINE_API_BASE_URL is '$url'. A Release APK permits no cleartext traffic, so it must be an https:// address."
+              exit 1
+              ;;
+          esac
+
+          # v1.2.3 -> 1.2.3 for the display version; the integer
+          # ApplicationVersion has to increase with every published APK, and the
+          # run number is a value that always does.
+          display="${tag#v}"
+
+          {
+            echo "tag=$tag"
+            echo "api_base_url=$url"
+            echo "display_version=$display"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Releasing $tag against $url"
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install the Android workload
+        run: dotnet workload install maui-android
+
+      # Written to the runner's temporary directory, which is outside the
+      # checkout: it cannot be picked up by a build glob or committed by
+      # accident, and the runner is destroyed with the job. The decode is piped
+      # so the base64 never appears in an argument list.
+      - name: Unpack the signing keystore
+        id: keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${ANDROID_KEYSTORE_BASE64}" ]; then
+            echo "::error::The ANDROID_KEYSTORE_BASE64 secret is not set. See the comments at the top of this workflow."
+            exit 1
+          fi
+
+          path="${RUNNER_TEMP}/wardlineai-release.keystore"
+          printf '%s' "${ANDROID_KEYSTORE_BASE64}" | base64 -d > "$path"
+          chmod 600 "$path"
+
+          echo "path=$path" >> "$GITHUB_OUTPUT"
+
+      - name: Restore
+        run: >
+          dotnet restore client/WardlineAI.Maui/WardlineAI.Maui.csproj
+          -p:TargetFrameworks=net10.0-android
+
+      # The signing passwords are passed through the environment rather than on
+      # the command line: an MSBuild command line is echoed into the log on a
+      # failure, and `ps` on the runner would show it too.
+      - name: Publish the signed APK
+        env:
+          WARDLINE_API_BASE_URL: ${{ steps.inputs.outputs.api_base_url }}
+          KEYSTORE_PATH: ${{ steps.keystore.outputs.path }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          DISPLAY_VERSION: ${{ steps.inputs.outputs.display_version }}
+        run: >
+          dotnet publish client/WardlineAI.Maui/WardlineAI.Maui.csproj
+          -c Release -f net10.0-android
+          -p:TargetFrameworks=net10.0-android
+          --no-restore
+          -p:WardlineApiBaseUrl="$WARDLINE_API_BASE_URL"
+          -p:WardlineRequireHttpsApiBaseUrl=true
+          -p:ApplicationDisplayVersion="$DISPLAY_VERSION"
+          -p:ApplicationVersion=${{ github.run_number }}
+          -p:AndroidPackageFormat=apk
+          -p:AndroidKeyStore=true
+          -p:AndroidSigningKeyStore="$KEYSTORE_PATH"
+          -p:AndroidSigningKeyAlias="$KEY_ALIAS"
+          -p:AndroidSigningStorePass="$KEYSTORE_PASSWORD"
+          -p:AndroidSigningKeyPass="$KEY_PASSWORD"
+
+      - name: Find the APK and give it a name with the version in it
+        id: apk
+        env:
+          TAG: ${{ steps.inputs.outputs.tag }}
+        run: |
+          set -euo pipefail
+
+          # The signed APK is the one to publish; an unsigned one sits beside it
+          # and Android will not install it.
+          apk="$(find client/WardlineAI.Maui/bin/Release -name '*-Signed.apk' -print | head -n 1)"
+
+          if [ -z "$apk" ]; then
+            echo "::error::No signed APK was produced. Look for a signing error above."
+            find client/WardlineAI.Maui/bin/Release -name '*.apk' -print || true
+            exit 1
+          fi
+
+          named="${RUNNER_TEMP}/WardlineAI-${TAG}.apk"
+          cp "$apk" "$named"
+
+          echo "path=$named" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum "$named" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          ls -l "$named"
+
+      - name: Shred the keystore
+        if: always()
+        env:
+          KEYSTORE_PATH: ${{ steps.keystore.outputs.path }}
+        run: rm -f "$KEYSTORE_PATH"
+
+      # The gh CLI is already on the runner, so no third-party action gets a
+      # token that may write to this repository.
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.inputs.outputs.tag }}
+          APK: ${{ steps.apk.outputs.path }}
+          SHA256: ${{ steps.apk.outputs.sha256 }}
+          API_BASE_URL: ${{ steps.inputs.outputs.api_base_url }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+
+          notes="$(printf 'Android APK for %s.\n\nAPI address compiled in: %s\nSHA-256: `%s`\n\nInstall it with `adb install -r WardlineAI-%s.apk`, or copy it to the phone and open it (unknown sources must be allowed).\n' "$TAG" "$API_BASE_URL" "$SHA256" "$TAG")"
+
+          flags=()
+          if [ "${PRERELEASE:-false}" = "true" ]; then
+            flags+=(--prerelease)
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" \
+              --title "WardlineAI $TAG" \
+              --notes "$notes" \
+              "${flags[@]}"
+          fi
+
+      - name: Upload the APK as a build artifact too
+        uses: actions/upload-artifact@v4
+        with:
+          name: wardlineai-apk-${{ steps.inputs.outputs.tag }}
+          path: ${{ steps.apk.outputs.path }}
+          if-no-files-found: error
