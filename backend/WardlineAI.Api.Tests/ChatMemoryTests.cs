@@ -61,7 +61,8 @@ public class ChatMemoryTests(PostgresFixture fixture)
         await using (var context = fixture.CreateContext())
         {
             var conversation = await context.Conversations.SingleAsync(c => c.UserId == userId);
-            conversation.Summary = "Резюме на първите две размени.";
+            // Seeded encrypted, the way the service writes it.
+            conversation.EncryptedSummary = TestEncryption.Encrypt("Резюме на първите две размени.");
             conversation.SummaryUpTo = stored[3].CreatedAt;
             await context.SaveChangesAsync();
         }
@@ -309,7 +310,7 @@ public class ChatMemoryTests(PostgresFixture fixture)
         await using (var context = fixture.CreateContext())
         {
             var conversation = await context.Conversations.SingleAsync(c => c.UserId == userId);
-            conversation.Summary = "Кучето на потребителя се казва Рекс.";
+            conversation.EncryptedSummary = TestEncryption.Encrypt("Кучето на потребителя се казва Рекс.");
             await context.SaveChangesAsync();
         }
 
@@ -403,9 +404,20 @@ public class ChatMemoryTests(PostgresFixture fixture)
     {
         await using var context = fixture.CreateContext();
 
-        return await context.Messages
+        var messages = await context.Messages
+            .AsNoTracking()
             .Where(message => message.Conversation.UserId == userId)
             .OrderBy(message => message.CreatedAt)
             .ToListAsync();
+
+        // Content lives encrypted now, so it is decrypted here and every
+        // assertion below reads it exactly as it did before. The context is
+        // read-only and never saved, so nothing writes plaintext back.
+        foreach (var message in messages)
+        {
+            message.Content = TestEncryption.ContentOf(message);
+        }
+
+        return messages;
     }
 }

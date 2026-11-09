@@ -15,9 +15,12 @@ namespace WardlineAI.Api.Services.Chat;
 // turn (ChatTurnOrchestrator), and the next turn tries again, at most
 // SummarizeMaxAttempts times in a row (ConversationSummaryAttempts).
 //
-// The summary is stored as plaintext, the same as the messages it is made from.
+// The summary is encrypted at rest, the same as the messages it is made
+// from: it is read and written only through ChatService, which owns the
+// encryption, and never touches conversations.summary itself.
 public sealed class ConversationSummaryService(
     WardlineDbContext database,
+    ChatService chat,
     AiChatClient aiChat,
     ConversationSummaryAttempts attempts,
     TimeProvider clock,
@@ -69,14 +72,17 @@ public sealed class ConversationSummaryService(
         }
 
         var batch = Fold(
-            await pending
-                .OrderBy(m => m.CreatedAt)
-                .Take(settings.SummarizeMaxMessages)
-                .ToListAsync(cancellationToken),
+            await chat.DecryptedRangeAsync(
+                conversationId, summarizedUpTo, windowStart.Value, settings.SummarizeMaxMessages, cancellationToken),
             settings);
 
+        if (batch.Count == 0)
+        {
+            return false;
+        }
+
         var summary = await aiChat.SummarizeAsync(
-            conversation.Summary,
+            chat.SummaryOf(conversation),
             [.. batch.Select(m => new ChatTurnMessage(m.Role, ChatHistoryWindow.Cap(m.Content.Trim(), settings.MaxPromptMessageChars)))],
             cancellationToken);
 
@@ -105,7 +111,7 @@ public sealed class ConversationSummaryService(
             return false;
         }
 
-        conversation.Summary = ChatHistoryWindow.Cap(summary, settings.MaxSummaryChars);
+        chat.SetSummary(conversation, ChatHistoryWindow.Cap(summary, settings.MaxSummaryChars));
         conversation.SummaryUpTo = batch[^1].CreatedAt;
         conversation.UpdatedAt = clock.GetUtcNow();
 
@@ -127,10 +133,10 @@ public sealed class ConversationSummaryService(
     // after SummaryUpTo, would be dropped from the chat prompt, which may not
     // open on a reply. If not one reply fits, the first exchange goes alone,
     // however long, so it can never stall the summary.
-    private static List<Message> Fold(List<Message> oldestFirst, ChatOptions settings)
+    private static List<StoredMessage> Fold(List<StoredMessage> oldestFirst, ChatOptions settings)
     {
         var candidates = oldestFirst.Where(m => !string.IsNullOrWhiteSpace(m.Content)).ToList();
-        var batch = new List<Message>();
+        var batch = new List<StoredMessage>();
         var chars = 0;
 
         foreach (var message in candidates)

@@ -29,7 +29,7 @@ public class ChatEmotionEndToEndTests(PostgresFixture postgres, AiServiceFixture
             .SingleAsync();
 
         Assert.False(turn.CrisisFlag);
-        Assert.Equal(text, stored.Content);
+        Assert.Equal(text, TestEncryption.ContentOf(stored));
         Assert.Equal(expected, stored.EmotionTag);
     }
 

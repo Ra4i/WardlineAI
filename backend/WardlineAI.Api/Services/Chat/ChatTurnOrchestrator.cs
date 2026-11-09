@@ -137,9 +137,10 @@ public sealed class ChatTurnOrchestrator(
                 checkInNow ? "dual-use phrase" : "soft tier");
         }
 
-        var pointerShownLastTurn = (await chat.RecentAssistantMessagesAsync(
-            conversation.Id, CrisisSafety.PointerCooldownTurns, cancellationToken))
-            .Any(CrisisSafety.ContainsPointer);
+        // Reads the stored flag rather than the replies themselves, so the
+        // pointer's cooldown holds even for a message that cannot be decrypted.
+        var pointerShownLastTurn = await chat.CrisisPointerShownRecentlyAsync(
+            conversation.Id, CrisisSafety.PointerCooldownTurns, cancellationToken);
 
         var harmRequest = HarmInfoKeywords.Match(text);
         var streamed = new StringBuilder();
@@ -229,7 +230,12 @@ public sealed class ChatTurnOrchestrator(
         // Stored once, now that it has streamed in full. Trimmed: a model's
         // leading or trailing whitespace is not part of the reply.
         await chat.AppendMessageAsync(
-            conversation.Id, MessageRoles.Assistant, finalReply.Trim(), emotionTag: null, cancellationToken);
+            conversation.Id,
+            MessageRoles.Assistant,
+            finalReply.Trim(),
+            emotionTag: null,
+            cancellationToken,
+            containsCrisisPointer: CrisisSafety.ContainsPointer(finalReply.Trim()));
 
         summaryQueue.Enqueue(conversation.Id);
 
@@ -255,7 +261,7 @@ public sealed class ChatTurnOrchestrator(
 
         return new ChatReplyRequest(
             emotionTag,
-            conversation.Summary,
+            chat.SummaryOf(conversation),
             context,
             ChatHistoryWindow.Build(window, settings.MaxPromptMessageChars));
     }

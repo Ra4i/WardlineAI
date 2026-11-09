@@ -96,7 +96,9 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
         {
             entity.ToTable("messages");
             entity.Property(e => e.Role).HasMaxLength(20).IsRequired();
-            entity.Property(e => e.Content).IsRequired();
+            // Nullable now: content lives in EncryptedContent, and this
+            // column only holds rows the backfill has not moved yet.
+            entity.Property(e => e.Content);
             entity.Property(e => e.EmotionTag).HasMaxLength(30);
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
 

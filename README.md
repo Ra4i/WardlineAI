@@ -113,6 +113,8 @@ docker compose -f docker-compose.yml up --build
 
 There is nothing to run by hand. The backend applies EF Core migrations itself on startup (`MigrateWardlineDatabaseAsync` in `Program.cs`), retrying up to 10 times, 2 seconds apart, while PostgreSQL is still starting. Look for `Database migrations are up to date.` in `docker compose logs backend`. Setting `Database__AutoMigrate=false` turns this off.
 
+The same step encrypts any chat content written before chat encryption existed (`ChatContentBackfill`, see [What is stored, and how](#what-is-stored-and-how)). It runs before the app serves a request, logs a count, and does nothing on a database that has none.
+
 ### 4. Check that it is up
 
 ```bash
@@ -145,7 +147,7 @@ For a demo you want a device that already has a risk assessment, a plan with som
 
 The flow: start the stack, **launch the app once** (it creates its anonymous user), run the seeder, then pull to refresh in the app.
 
-The command needs three settings, set for this one shell session only (never write them to a file other than `.env`): the database, the **same** `ENCRYPTION_KEY` the API uses (diary notes are encrypted, so a different key makes them unreadable), and the explicit opt-in. With the default override file Postgres is published on `localhost:5432`; take the values from your `.env`.
+The command needs three settings, set for this one shell session only (never write them to a file other than `.env`): the database, the **same** `ENCRYPTION_KEY` the API uses (diary notes and chat content are encrypted, so a different key makes them unreadable), and the explicit opt-in. With the default override file Postgres is published on `localhost:5432`; take the values from your `.env`.
 
 ```bash
 export Demo__SeedEnabled=true
@@ -183,7 +185,52 @@ A turn runs through these layers, in order (`ChatTurnOrchestrator`):
 4. **The reply bank is the fallback.** If Ollama is down, the model is not pulled, or no first token arrives within `Chat:FirstTokenTimeoutSeconds` (30), the hand-written bank (`backend/WardlineAI.Api/Data/DialogueResponses/*.json`) answers. If a reply breaks off mid-stream, the client shows its calm error card and only the user's message is kept.
 5. **The crisis pointer is enforced in code** on every crisis-flagged turn, whatever the model said (`CrisisSafety`).
 
-**Memory.** Each persona keeps its own conversation, and reopening the chat, or restarting the app, resumes it; "Нов разговор" starts a fresh one. Once more than `Chat:SummarizeThreshold` (10) messages have fallen out of the window unsummarized, a background worker folds the oldest of them, always ending on a reply, into `conversations.summary` (`POST /summarize`, about 200 words, facts only). The AI service refuses a reply that is not a summary: one that goes on with the transcript, or talks to the user instead of about them. A failed or refused summary changes nothing: `conversations.summary_up_to` stays put, those messages are still sent with every turn, and the next turn tries again, at most `Chat:SummarizeMaxAttempts` (3) times in a row; after that the conversation is not summarized again until the API restarts. Summaries are written after the reply, in the background, but Ollama answers one request at a time, so a turn sent while one is being written waits for it (7.9 s at most in the measured run below). The summary is stored like the messages, as plaintext.
+**Memory.** Each persona keeps its own conversation, and reopening the chat, or restarting the app, resumes it; "Нов разговор" starts a fresh one. Once more than `Chat:SummarizeThreshold` (10) messages have fallen out of the window unsummarized, a background worker folds the oldest of them, always ending on a reply, into `conversations.encrypted_summary` (`POST /summarize`, about 200 words, facts only). The AI service refuses a reply that is not a summary: one that goes on with the transcript, or talks to the user instead of about them. A failed or refused summary changes nothing: `conversations.summary_up_to` stays put, those messages are still sent with every turn, and the next turn tries again, at most `Chat:SummarizeMaxAttempts` (3) times in a row; after that the conversation is not summarized again until the API restarts. Summaries are written after the reply, in the background, but Ollama answers one request at a time, so a turn sent while one is being written waits for it (7.9 s at most in the measured run below). The summary is encrypted at rest, like the messages it is made from (below).
+
+### What is stored, and how
+
+Chat content is encrypted at rest with the same `ENCRYPTION_KEY` and the same
+AES-GCM service as diary notes (`IEncryptionService`; blob layout
+`[key version | nonce | GCM tag | ciphertext]`).
+
+| Column | Holds |
+| --- | --- |
+| `messages.encrypted_content` (`bytea`) | What was said, encrypted. |
+| `messages.contains_crisis_pointer` (`boolean`) | Whether that reply ended with the 112 pointer. |
+| `conversations.encrypted_summary` (`bytea`) | The rolling summary, encrypted. |
+
+`ChatService` is the only place chat content is encrypted or decrypted;
+everything above it works with `StoredMessage`, which already holds plaintext,
+so no caller can read a message off an entity and write it back unencrypted.
+
+Two consequences worth knowing:
+
+- **Nothing filters or searches on content in SQL any more.** The crisis
+  pointer's cooldown used to read the last replies and test their text; it
+  reads `contains_crisis_pointer` instead, which also means the cooldown holds
+  for a message that cannot be decrypted. The summary worker reads a decrypted
+  range rather than filtering in the database.
+- **A wrong key is a loud failure, not an empty chat.** A key version the data
+  was not written with, or a corrupted row, raises `DecryptionException`; the
+  app shows its calm "could not load" card with a retry and keeps the
+  conversation on disk. `ENCRYPTION_KEY` and `Encryption:KeyVersion` must match
+  what the data was written with.
+
+**The plaintext columns are still there.** `messages.content` and
+`conversations.summary` are kept, nullable and empty, so this release can be
+rolled back; nothing writes them. On startup, after the migration and before
+the first request, `ChatContentBackfill` encrypts every row written before this
+change, in batches of 200, and nulls the plaintext as it goes. It is
+idempotent — it only touches rows whose encrypted column is null and whose
+plaintext is not — so a repeat, or an interrupted run, is safe, and it logs
+counts only, never a message. It is tied to `Database__AutoMigrate` for the
+same reason the migration is.
+
+> **Follow-up:** once a release with the encrypted columns has been running and
+> no rollback is wanted, drop `messages.content` and `conversations.summary` in
+> their own migration, along with the plaintext fallback in
+> `ChatService.Decrypted`/`SummaryOf` and `ChatContentBackfill` itself. Until
+> then both columns must stay nullable.
 
 ### Local chat model
 
@@ -275,9 +322,9 @@ the same thing: do not change `.env` between the night before and the venue.
   the app keeps its session and the restored data is its own, and with a
   different key the app is a user that no longer exists, so you have to clear
   its data, choose a mode and seed again.
-- `ENCRYPTION_KEY` — diary notes are encrypted with it, so a restore into a
-  stack running a different key leaves the rows there but the notes
-  unreadable. The dump holds the ciphertext, not the key; nothing in
+- `ENCRYPTION_KEY` — diary notes and chat content are encrypted with it, so a
+  restore into a stack running a different key leaves the rows there but the
+  notes, messages and summaries unreadable. The dump holds the ciphertext, not the key; nothing in
   `demo-backups/` can recover it.
 
 ## Tests

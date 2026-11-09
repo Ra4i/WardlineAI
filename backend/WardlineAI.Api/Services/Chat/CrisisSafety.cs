@@ -19,8 +19,10 @@ public static class CrisisSafety
     // replay it on the very next message.
     public const int PointerCooldownTurns = 4;
 
-    // Conversation state is derived from stored replies instead of a new
-    // column; the pointer is always the tail of the message it was added to.
+    // Whether a reply carries the pointer. The pointer is always the tail of
+    // the message it was added to. Content is encrypted at rest, so what a
+    // turn stores is this answer, in messages.contains_crisis_pointer; this
+    // is also how ChatContentBackfill fills that column for older replies.
     public static bool ContainsPointer(string? assistantMessage) =>
         assistantMessage is not null
         && (assistantMessage.EndsWith(PsychologistPointer, StringComparison.Ordinal)

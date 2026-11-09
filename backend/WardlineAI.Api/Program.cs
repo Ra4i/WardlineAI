@@ -121,6 +121,11 @@ app.MapHub<ChatHub>("/hubs/chat");
 
 await app.MigrateWardlineDatabaseAsync();
 
+// After the schema, before the first request: chat content written before it
+// was encrypted is moved into the encrypted columns. Idempotent, so a restart
+// with nothing left to do costs one query per table.
+await app.EncryptExistingChatContentAsync();
+
 app.Run();
 
 return 0;

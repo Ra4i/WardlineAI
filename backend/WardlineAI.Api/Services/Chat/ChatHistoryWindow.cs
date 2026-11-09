@@ -8,7 +8,8 @@ public static class ChatHistoryWindow
 {
     public const string Ellipsis = "…";
 
-    public static IReadOnlyList<ChatTurnMessage> Build(IReadOnlyList<Message> chronological, int maxMessageChars)
+    public static IReadOnlyList<ChatTurnMessage> Build(
+        IReadOnlyList<StoredMessage> chronological, int maxMessageChars)
     {
         var turns = new List<ChatTurnMessage>();
 

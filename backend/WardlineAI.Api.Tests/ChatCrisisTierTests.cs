@@ -516,11 +516,21 @@ public class ChatCrisisTierTests(PostgresFixture fixture)
     {
         await using var context = fixture.CreateContext();
 
-        return await context.Messages
+        var messages = await context.Messages
             .AsNoTracking()
             .Where(m => m.Conversation.UserId == userId)
             .OrderBy(m => m.CreatedAt)
             .ToListAsync();
+
+        // Content lives encrypted now, so it is decrypted here and every
+        // assertion below reads it exactly as it did before. The context is
+        // read-only and never saved, so nothing writes plaintext back.
+        foreach (var message in messages)
+        {
+            message.Content = TestEncryption.ContentOf(message);
+        }
+
+        return messages;
     }
 
     private sealed record TurnResult(string ReplyText, bool CrisisFlag);

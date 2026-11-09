@@ -78,10 +78,14 @@ public class ChatHistoryWindowTests
         Assert.Equal([new ChatTurnMessage("user", "Здравей")], window);
     }
 
-    private static Message User(int minute, string content) => At(minute, MessageRoles.User, content);
+    // Build works on decrypted messages now: ChatService hands it StoredMessage
+    // so nothing above it can read plaintext off a tracked entity.
+    private static StoredMessage User(int minute, string content) =>
+        At(minute, MessageRoles.User, content);
 
-    private static Message Assistant(int minute, string content) => At(minute, MessageRoles.Assistant, content);
+    private static StoredMessage Assistant(int minute, string content) =>
+        At(minute, MessageRoles.Assistant, content);
 
-    private static Message At(int minute, string role, string content) =>
-        new() { Role = role, Content = content, CreatedAt = Start.AddMinutes(minute) };
+    private static StoredMessage At(int minute, string role, string content) =>
+        new(role, content, Start.AddMinutes(minute));
 }

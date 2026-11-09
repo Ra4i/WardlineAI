@@ -166,6 +166,10 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<byte[]>("EncryptedSummary")
+                        .HasColumnType("bytea")
+                        .HasColumnName("encrypted_summary");
+
                     b.Property<DateTimeOffset?>("EndedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ended_at");
@@ -224,8 +228,11 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnName("id")
                         .HasDefaultValueSql("gen_random_uuid()");
 
+                    b.Property<bool>("ContainsCrisisPointer")
+                        .HasColumnType("boolean")
+                        .HasColumnName("contains_crisis_pointer");
+
                     b.Property<string>("Content")
-                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("content");
 
@@ -243,6 +250,10 @@ namespace WardlineAI.Api.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasColumnName("emotion_tag");
+
+                    b.Property<byte[]>("EncryptedContent")
+                        .HasColumnType("bytea")
+                        .HasColumnName("encrypted_content");
 
                     b.Property<string>("Role")
                         .IsRequired()

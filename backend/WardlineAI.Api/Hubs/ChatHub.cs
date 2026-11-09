@@ -31,7 +31,8 @@ public sealed class ChatHub(
 
         var history = await chat.HistoryAsync(conversation.Id, cancellationToken);
 
-        return [.. history.Select(message => new MessageResponse(message.Role, message.Content, message.CreatedAt))];
+        return [.. history.Select(message =>
+            new MessageResponse(message.Role, message.Content, message.CreatedAt))];
     }
 
     // Only on the user's explicit request: ends the current persona's

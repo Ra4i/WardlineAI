@@ -50,7 +50,7 @@ public class ConversationSummaryTests(PostgresFixture fixture)
             request.GetProperty("messages").EnumerateArray().Select(m => m.GetProperty("role").GetString()));
 
         var conversation = await ConversationAsync(conversationId);
-        Assert.Equal("Кучето на потребителя е Рекс.", conversation.Summary);
+        Assert.Equal("Кучето на потребителя е Рекс.", TestEncryption.SummaryOf(conversation));
         Assert.Equal(Start.AddMinutes(3), conversation.SummaryUpTo);
     }
 
@@ -72,7 +72,7 @@ public class ConversationSummaryTests(PostgresFixture fixture)
         Assert.Equal(
             ["Съобщение 4", "Съобщение 5", "Съобщение 6", "Съобщение 7"],
             request.GetProperty("messages").EnumerateArray().Select(m => m.GetProperty("content").GetString()));
-        Assert.Equal("Второ резюме.", (await ConversationAsync(conversationId)).Summary);
+        Assert.Equal("Второ резюме.", TestEncryption.SummaryOf(await ConversationAsync(conversationId)));
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public class ConversationSummaryTests(PostgresFixture fixture)
         Assert.False(await SummarizeAsync(factory, conversationId));
 
         var untouched = await ConversationAsync(conversationId);
-        Assert.Null(untouched.Summary);
+        Assert.Null(TestEncryption.SummaryOf(untouched));
         Assert.Null(untouched.SummaryUpTo);
 
         ai.ThenSummarizing(FakeAiService.Summarizing("Резюме."));
@@ -134,7 +134,7 @@ public class ConversationSummaryTests(PostgresFixture fixture)
         await using (var context = fixture.CreateContext())
         {
             var conversation = await context.Conversations.AsNoTracking().SingleAsync(c => c.UserId == userId);
-            Assert.Null(conversation.Summary);
+            Assert.Null(TestEncryption.SummaryOf(conversation));
             Assert.Null(conversation.SummaryUpTo);
         }
 
@@ -223,7 +223,15 @@ public class ConversationSummaryTests(PostgresFixture fixture)
         await UntilAsync(async () =>
         {
             await using var context = fixture.CreateContext();
-            return await context.Conversations.AnyAsync(c => c.UserId == userId && c.Summary == "Говорихме за Рекс.");
+            // Decrypted in memory: the summary is ciphertext in the database,
+            // so it cannot be compared in SQL any more.
+            var conversations = await context.Conversations
+                .AsNoTracking()
+                .Where(c => c.UserId == userId)
+                .ToListAsync();
+
+            return conversations.Any(c =>
+                TestEncryption.SummaryOf(c) == "Говорихме за Рекс.");
         });
 
         await SendAsync(connection, "Какво помниш?");
