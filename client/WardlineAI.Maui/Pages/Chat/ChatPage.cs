@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using Microsoft.Maui.Controls.Shapes;
 using WardlineAI.Maui.Controls;
@@ -106,6 +107,24 @@ public abstract class ChatPage : ContentPage
         await LoadConversationAsync();
     }
 
+    // Both catches below used to swallow the exception, so a chat that would
+    // not load left nothing anywhere: no server log line, because some of
+    // these failures never reach the network, and nothing in logcat either.
+    //
+    // The type and the message only. Never the user's message, a token or a
+    // reply: Debug.WriteLine goes to logcat, which is readable by anything
+    // with the device plugged in. It is [Conditional("DEBUG")], so Release
+    // builds do not even call it.
+    private static void LogFailure(string what, Exception exception)
+    {
+        Debug.WriteLine($"[WardlineAI.Chat] {what} failed: {exception.GetType().FullName}: {exception.Message}");
+
+        for (var inner = exception.InnerException; inner is not null; inner = inner.InnerException)
+        {
+            Debug.WriteLine($"[WardlineAI.Chat]   inner: {inner.GetType().FullName}: {inner.Message}");
+        }
+    }
+
     private async Task LoadConversationAsync()
     {
         _messages.Clear();
@@ -135,8 +154,10 @@ public abstract class ChatPage : ContentPage
                 }
             }
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            LogFailure("loading the conversation", exception);
+
             _messages.Clear();
             _messages.Add(ErrorCard(ChatLabels.HistoryFailed, () => _ = LoadConversationAsync()));
         }
@@ -253,8 +274,10 @@ public abstract class ChatPage : ContentPage
         {
             await _chat.StartNewConversationAsync();
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            LogFailure("starting a new conversation", exception);
+
             await DisplayAlertAsync(ChatLabels.NewConversation, ChatLabels.NewConversationFailed, ChatLabels.NewConversationCancel);
             return;
         }
