@@ -54,7 +54,7 @@
       http://localhost:5242 as your .csproj.user override is the fix that
       stops it moving at all.
     -->
-    <WardlineApiBaseUrl Condition="'$(WardlineApiBaseUrl)' == ''">http://192.168.0.4:5242</WardlineApiBaseUrl>
+    <WardlineApiBaseUrl Condition="'$(WardlineApiBaseUrl)' == ''">http://192.168.0.2:5242</WardlineApiBaseUrl>
   </PropertyGroup>
 
   <!--
@@ -78,10 +78,19 @@
     A Release APK that points at plain HTTP builds fine but cannot reach its
     API, which is easy to miss until it is installed. Warn rather than fail so
     CI, which builds Release with the default address, stays green.
+
+    A build whose APK is going to be installed by someone else says so with
+    -p:WardlineRequireHttpsApiBaseUrl=true, and then the same mistake fails the
+    build instead of scrolling past. The release workflow
+    (.github/workflows/release-apk.yml) and the command in docs/DEPLOY.md both
+    pass it, so no published APK can carry an http:// address.
   -->
   <Target Name="WarnAboutCleartextApiInRelease" BeforeTargets="CoreCompile"
           Condition="'$(Configuration)' != 'Debug' and !$(WardlineApiBaseUrl.StartsWith('https://', System.StringComparison.OrdinalIgnoreCase))">
-    <Warning Text="WardlineApiBaseUrl is '$(WardlineApiBaseUrl)'. This build permits no cleartext traffic, so the app will not reach an http:// API. Pass -p:WardlineApiBaseUrl=https://your-api-host for a Release build." />
+    <Error Condition="'$(WardlineRequireHttpsApiBaseUrl)' == 'true'"
+           Text="WardlineApiBaseUrl is '$(WardlineApiBaseUrl)', and this build was asked for an https:// one (WardlineRequireHttpsApiBaseUrl=true). A Release build permits no cleartext traffic, so this APK could not reach its API. Pass -p:WardlineApiBaseUrl=https://your-api-host." />
+    <Warning Condition="'$(WardlineRequireHttpsApiBaseUrl)' != 'true'"
+             Text="WardlineApiBaseUrl is '$(WardlineApiBaseUrl)'. This build permits no cleartext traffic, so the app will not reach an http:// API. Pass -p:WardlineApiBaseUrl=https://your-api-host for a Release build." />
   </Target>
 
   <ItemGroup>
