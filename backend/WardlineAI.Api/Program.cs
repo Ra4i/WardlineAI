@@ -101,6 +101,14 @@ if (await SeedJuryCommand.RunIfRequestedAsync(args, app.Services, app.Configurat
     return juryExitCode;
 }
 
+// And the one administrator, who can manage education content from /admin.
+// Also before the migration step, and it checks the schema itself too.
+if (await SeedAdminCommand.RunIfRequestedAsync(args, app.Services, app.Configuration, Console.Out)
+    is { } adminExitCode)
+{
+    return adminExitCode;
+}
+
 // First, so everything after it (logging, rate limiting) sees the real client.
 if (app.Configuration.GetValue<bool>("ForwardedHeaders:Enabled"))
 {
@@ -123,6 +131,12 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
     app.MapScalarApiReference();
 }
+
+// Before the endpoints, and scoped to /admin only: the static admin page with
+// its own Content-Security-Policy. After UseAuthentication/UseAuthorization so
+// the branch sits in the normal pipeline, but the page itself is anonymous --
+// it is the /admin/education API behind it that requires the role.
+app.UseWardlineAdminPage();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapControllers();

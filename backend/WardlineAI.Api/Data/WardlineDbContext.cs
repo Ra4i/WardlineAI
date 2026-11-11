@@ -52,6 +52,12 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
                     "ck_users_mode",
                     $"mode IS NULL OR mode IN ('{string.Join("', '", UserModes.All)}')");
 
+                // The database refuses a role the API does not know, so a bad
+                // UPDATE by hand cannot invent a privilege level.
+                table.HasCheckConstraint(
+                    "ck_users_role",
+                    $"role IN ('{string.Join("', '", UserRoles.All)}')");
+
                 // Optional credentials are all three or none of them. A row with
                 // a username but no hash would be an account nobody can log into
                 // and nobody else can claim.
@@ -67,6 +73,16 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
                 .HasConversion(
                     mode => UserModes.ToWire(mode!.Value),
                     value => UserModes.Parse(value));
+
+            // Stored as the same text the wire uses, with a database default so
+            // that rows written outside EF are "user" rather than invalid.
+            entity.Property(e => e.Role)
+                .HasMaxLength(16)
+                .IsRequired()
+                .HasDefaultValue(UserRole.User)
+                .HasConversion(
+                    role => UserRoles.ToWire(role),
+                    value => UserRoles.Parse(value));
 
             entity.Property(e => e.Preferences)
                 .HasColumnType("jsonb")

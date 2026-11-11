@@ -295,6 +295,41 @@ Like `seed-demo`, it runs before the web host and so does **not** apply
 migrations. Start the backend once first; if the schema is behind, the command
 says so instead of half-running.
 
+### The administrator
+
+Education content is data, so adding an article or fixing a typo in the
+Education tab should not need a new build. `seed-admin` creates the one account
+that can do it from a browser:
+
+```bash
+dotnet run --project backend/WardlineAI.Api -- seed-admin
+```
+
+Both values come from `WARDLINE_ADMIN_USERNAME` and `WARDLINE_ADMIN_PASSWORD`
+and nowhere else, with the same rules as `seed-jury`: it refuses unless both are
+set, refuses a username or password that fails the policy, never prints a
+password, and is idempotent — a second run with a new password is how the
+password is changed, and pointing it at an existing ordinary account is how that
+account becomes the admin, keeping its id and its data. There is no sign-up and
+no "promote" endpoint; this command is the only thing in the codebase that ever
+writes the admin role, and `POST /account/claim` has no role field to send.
+
+The page is at `/admin`, served by the API itself as three static files with no
+framework and no third-party script. Log in there with the admin's username and
+password; the token is held in memory only, so closing the tab ends the session.
+Anyone may load the page, but only an admin token gets anything out of the
+`/admin/education` API behind it — a normal account's token gets a 403.
+
+Admin tokens last **60 minutes**, not the 90 days an app session gets
+(`Jwt:AdminTokenLifetimeMinutes`). They are the only tokens that can change what
+every user reads and the only ones that sit in a browser, and an admin has a
+password to log back in with. When one expires the page says so and keeps the
+form open, so nothing being written is lost.
+
+The drug A–Z ("Азбука на наркотиците") is listed there but read-only: those rows
+are rewritten from the bundled `substances.json` on every startup, so an edit
+would be reverted on the next restart. Edit that file and redeploy instead.
+
 > **Note:** Friend mode is switched off in the client
 > (`AppModes.FriendModeEnabled`), so the friend account logs in and lands on
 > mode selection rather than a friend dashboard. The backend account is correct;

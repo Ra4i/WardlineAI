@@ -11,7 +11,7 @@ public class SchemaTests(PostgresFixture fixture)
         {
             "users",
             [
-                "id", "mode", "preferences", "is_active", "deleted_at", "username",
+                "id", "mode", "role", "preferences", "is_active", "deleted_at", "username",
                 "normalized_username", "password_hash", "created_at", "updated_at",
             ]
         },
@@ -195,6 +195,7 @@ public class SchemaTests(PostgresFixture fixture)
     [Theory]
     [InlineData("users", "id", "uuid")]
     [InlineData("users", "preferences", "jsonb")]
+    [InlineData("users", "role", "character varying")]
     [InlineData("users", "created_at", "timestamp with time zone")]
     [InlineData("users", "deleted_at", "timestamp with time zone")]
     [InlineData("risk_assessments", "answers", "jsonb")]

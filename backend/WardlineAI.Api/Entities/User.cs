@@ -24,6 +24,12 @@ public class User
 
     public string? PasswordHash { get; set; }
 
+    // Not part of the credentials above: every user has a role, anonymous ones
+    // included, and it is "user" for all of them. Only the seed command writes
+    // "admin" -- no endpoint reads a role off a request or sets one, so there
+    // is no path from the public API to a privilege.
+    public UserRole Role { get; set; } = UserRole.User;
+
     public UserPreferences Preferences { get; set; } = UserPreferences.Default;
 
     public bool IsActive { get; set; } = true;

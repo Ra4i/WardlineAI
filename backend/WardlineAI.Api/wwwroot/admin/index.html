@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="bg">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>WardlineAI · Управление на съдържанието</title>
+    <link rel="stylesheet" href="admin.css" />
+</head>
+<body>
+
+<header>
+    <h1>Образователно съдържание</h1>
+    <div id="session" hidden>
+        <span id="who"></span>
+        <button type="button" id="sign-out">Изход</button>
+    </div>
+</header>
+
+<!-- Login. The token this gets never leaves memory: no localStorage, no
+     sessionStorage, no cookie, so closing the tab ends the session. -->
+<section id="login-panel">
+    <h2>Вход</h2>
+    <form id="login-form" autocomplete="off">
+        <label for="login-username">Потребителско име</label>
+        <input type="text" id="login-username" name="username" required autocomplete="username" />
+
+        <label for="login-password">Парола</label>
+        <input type="password" id="login-password" name="password" required
+               autocomplete="current-password" />
+
+        <button type="submit" id="login-submit">Влез</button>
+    </form>
+    <p class="note">Достъпът е само за администратори.</p>
+</section>
+
+<main id="app" hidden>
+
+    <section id="list-panel">
+        <div class="row">
+            <h2>Материали</h2>
+            <button type="button" id="new-item">Нов материал</button>
+        </div>
+        <p id="list-empty" hidden>Няма материали.</p>
+        <table id="list">
+            <thead>
+                <tr>
+                    <th>Заглавие</th>
+                    <th>Тип</th>
+                    <th>Категория</th>
+                    <th>Режими</th>
+                    <th>Ред</th>
+                    <th>Състояние</th>
+                    <th>Действия</th>
+                </tr>
+            </thead>
+            <tbody id="list-body"></tbody>
+        </table>
+    </section>
+
+    <section id="editor-panel" hidden>
+        <h2 id="editor-title">Нов материал</h2>
+
+        <form id="editor-form" autocomplete="off">
+            <label for="field-title">Заглавие</label>
+            <input type="text" id="field-title" maxlength="255" required />
+
+            <label for="field-type">Тип</label>
+            <select id="field-type">
+                <option value="video">Видео</option>
+                <option value="story">История</option>
+                <option value="simulation">Симулация</option>
+                <option value="quiz">Тест</option>
+                <option value="testimonial">Свидетелство</option>
+            </select>
+
+            <label for="field-slug">Кратко име (slug, незадължително)</label>
+            <input type="text" id="field-slug" maxlength="255" pattern="[a-z0-9\-]*" />
+
+            <label for="field-category">Категория (незадължително)</label>
+            <input type="text" id="field-category" maxlength="128" />
+
+            <label for="field-order">Ред в категорията</label>
+            <input type="number" id="field-order" min="0" max="100000" value="0" />
+
+            <fieldset>
+                <legend>Режими (без избран = всички)</legend>
+                <label class="inline"><input type="checkbox" id="mode-problem" value="problem" /> Имам проблем</label>
+                <label class="inline"><input type="checkbox" id="mode-parent" value="parent" /> Родител</label>
+                <label class="inline"><input type="checkbox" id="mode-friend" value="friend" /> Приятел</label>
+            </fieldset>
+
+            <label class="inline">
+                <input type="checkbox" id="field-published" /> Публикувано (видимо в приложението)
+            </label>
+
+            <!-- One sub-form per content type, built by admin.js. No raw JSON is
+                 ever typed by hand for these five types. -->
+            <fieldset id="body-fields">
+                <legend>Съдържание</legend>
+                <div id="body-host"></div>
+            </fieldset>
+
+            <div class="row">
+                <button type="submit" id="editor-save">Запази</button>
+                <button type="button" id="editor-cancel">Отказ</button>
+            </div>
+        </form>
+    </section>
+
+</main>
+
+<p id="status" role="status" aria-live="polite" hidden></p>
+
+<script src="admin.js"></script>
+</body>
+</html>

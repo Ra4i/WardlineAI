@@ -1750,6 +1750,14 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnName("preferences")
                         .HasDefaultValueSql("'{\"notificationsEnabled\":true,\"safeModeDefault\":false,\"appLockEnabled\":false,\"language\":\"bg\"}'::jsonb");
 
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("user")
+                        .HasColumnName("role");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -1777,6 +1785,8 @@ namespace WardlineAI.Api.Migrations
                             t.HasCheckConstraint("ck_users_credentials_all_or_none", "(username IS NULL AND normalized_username IS NULL AND password_hash IS NULL) OR (username IS NOT NULL AND normalized_username IS NOT NULL AND password_hash IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_users_mode", "mode IS NULL OR mode IN ('problem', 'parent', 'friend')");
+
+                            t.HasCheckConstraint("ck_users_role", "role IN ('user', 'admin')");
                         });
                 });
 

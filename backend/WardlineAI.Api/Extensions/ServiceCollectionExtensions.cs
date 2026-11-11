@@ -13,6 +13,7 @@ using Microsoft.IdentityModel.Tokens;
 using WardlineAI.Api.Authentication;
 using WardlineAI.Api.Configuration;
 using WardlineAI.Api.Data;
+using WardlineAI.Api.Entities;
 using WardlineAI.Api.Errors;
 using WardlineAI.Api.Services.Chat;
 using WardlineAI.Api.Services.Demo;
@@ -166,6 +167,12 @@ public static class ServiceCollectionExtensions
                     ClockSkew = TimeSpan.FromSeconds(options.ClockSkewSeconds),
                     ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
                     NameClaimType = JwtRegisteredClaimNames.Sub,
+
+                    // MapInboundClaims is off, so a claim keeps the name it was
+                    // issued with. Point the role lookup at that short name
+                    // rather than the WS-* URI, so RequireRole matches what
+                    // SessionTokenService writes.
+                    RoleClaimType = UserRoles.ClaimType,
                 };
 
                 bearer.IncludeErrorDetails = false;
@@ -214,7 +221,8 @@ public static class ServiceCollectionExtensions
 
         services.AddAuthorizationBuilder()
             .SetDefaultPolicy(SessionPolicy())
-            .AddPolicy(AuthorizationPolicies.AnonymousSession, SessionPolicy());
+            .AddPolicy(AuthorizationPolicies.AnonymousSession, SessionPolicy())
+            .AddPolicy(AuthorizationPolicies.AdminOnly, AdminPolicy());
 
         return services;
     }
@@ -223,6 +231,16 @@ public static class ServiceCollectionExtensions
         new AuthorizationPolicyBuilder(JwtBearerDefaults.AuthenticationScheme)
             .RequireAuthenticatedUser()
             .RequireAssertion(context => context.User.FindUserId() is not null)
+            .Build();
+
+    // Everything the session policy asks for, plus the role claim. A missing
+    // claim is a 403 rather than a 401, because the caller did authenticate --
+    // they are simply not an admin.
+    private static AuthorizationPolicy AdminPolicy() =>
+        new AuthorizationPolicyBuilder(JwtBearerDefaults.AuthenticationScheme)
+            .RequireAuthenticatedUser()
+            .RequireAssertion(context => context.User.FindUserId() is not null)
+            .RequireRole(UserRoles.Admin)
             .Build();
 
     public static IServiceCollection AddWardlineErrorHandling(this IServiceCollection services)
@@ -420,6 +438,7 @@ public static class ServiceCollectionExtensions
 
         services.AddScoped<AccountService>();
         services.AddScoped<JuryAccountSeeder>();
+        services.AddScoped<AdminAccountSeeder>();
 
         return services;
     }

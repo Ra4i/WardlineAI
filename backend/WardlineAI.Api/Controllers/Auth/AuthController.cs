@@ -35,7 +35,10 @@ public class AuthController(AccountService accounts, SessionTokenService tokens)
         var user = await accounts.AuthenticateAsync(
             request?.Username, request?.Password, cancellationToken);
 
-        var (token, expiresAt) = tokens.Issue(user.Id);
+        // The one place a role claim is ever issued, and only for an account the
+        // database already calls an admin. POST /session goes through the
+        // overload that has no role at all.
+        var (token, expiresAt) = tokens.Issue(user.Id, user.Role);
 
         return Ok(new SessionResponse(token, user.Id.ToString(), expiresAt));
     }

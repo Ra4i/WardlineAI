@@ -30,6 +30,48 @@ public class MigrationReversibilityTests : IAsyncLifetime
         Assert.Equal(["__EFMigrationsHistory"], remaining);
     }
 
+    // The brief's requirement, proved against a real upgrade rather than
+    // asserted: rows that existed before the role column get 'user', so the
+    // migration hands nobody a privilege.
+    [Fact]
+    public async Task The_role_migration_gives_every_existing_row_the_user_role()
+    {
+        await using var context = CreateContext();
+        var migrator = context.Database.GetService<IMigrator>();
+
+        // The migration immediately before AdminRole.
+        await migrator.MigrateAsync("20261110192205_OptionalCredentials");
+
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO users (id, mode) VALUES
+                ('33333333-3333-3333-3333-333333333333', 'problem'),
+                ('44444444-4444-4444-4444-444444444444', NULL);
+            """);
+
+        await migrator.MigrateAsync("20261111204432_AdminRole");
+
+        var roles = await context.Database
+            .SqlQueryRaw<string>("SELECT role AS \"Value\" FROM users ORDER BY id")
+            .ToListAsync();
+
+        Assert.Equal(["user", "user"], roles);
+    }
+
+    // And the column really is constrained, so no UPDATE can invent a role.
+    [Fact]
+    public async Task The_role_column_refuses_a_value_the_api_does_not_know()
+    {
+        await using var context = CreateContext();
+        await context.Database.MigrateAsync();
+
+        await context.Database.ExecuteSqlRawAsync(
+            "INSERT INTO users (id) VALUES ('55555555-5555-5555-5555-555555555555');");
+
+        await Assert.ThrowsAnyAsync<Exception>(() => context.Database.ExecuteSqlRawAsync(
+            "UPDATE users SET role = 'superuser' WHERE id = '55555555-5555-5555-5555-555555555555';"));
+    }
+
     // Conversations from before per-persona chats take their user's current
     // mode, so reopening the chat after the upgrade resumes them.
     [Fact]
