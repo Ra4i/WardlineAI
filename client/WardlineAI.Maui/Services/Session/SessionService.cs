@@ -75,6 +75,48 @@ public sealed class SessionService(SessionClient client, ISessionStore store)
         }
     }
 
+    // Forgets the stored token and the cached session, so the next launch
+    // starts over as nobody in particular.
+    //
+    // Only ever offered to a user who has a username and password to come back
+    // with (AccountPanel): for an anonymous user the stored token is the only
+    // key to their own data, and clearing it would lose that data for good.
+    public async Task SignOutAsync(CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            store.Clear();
+            _session = null;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    // Takes over a token the app was handed outside this class -- today only
+    // POST /auth/login (AccountService). Replaces whatever was stored, so the
+    // next request goes out as the account that was logged into rather than as
+    // the anonymous user the app happened to be before.
+    //
+    // Only called after a successful login: a failed one must leave the stored
+    // session alone, so nobody is locked out of their own anonymous data by
+    // mistyping a password.
+    public async Task<StoredSession> AdoptAsync(
+        SessionResponse response, CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            return await AdoptAsync(response);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     private async Task<StoredSession> AdoptAsync(SessionResponse response)
     {
         var session = new StoredSession(response.SessionToken, response.UserId);

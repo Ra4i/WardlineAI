@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:services="clr-namespace:WardlineAI.Maui.Services"
+             xmlns:account="clr-namespace:WardlineAI.Maui.Services.Account"
+             x:Class="WardlineAI.Maui.Pages.Session.WelcomePage"
+             Shell.NavBarIsVisible="False"
+             Shell.TabBarIsVisible="False">
+
+    <!-- Bottom padding keeps the content clear of the floating SOS button. -->
+    <ScrollView>
+        <VerticalStackLayout VerticalOptions="Center" Padding="24,32,24,120" Spacing="24">
+
+            <VerticalStackLayout Spacing="8">
+                <Label Text="{x:Static services:WelcomeLabels.Welcome}"
+                       Style="{StaticResource TitleLabel}"
+                       SemanticProperties.HeadingLevel="Level1" />
+                <Label Text="{x:Static services:WelcomeLabels.Tagline}"
+                       TextColor="{StaticResource TextMuted}" />
+            </VerticalStackLayout>
+
+            <!-- Offering an account must not retract the anonymity promise, so
+                 it is said on this screen too, before the three choices. -->
+            <Border BackgroundColor="{StaticResource PrimarySoft}"
+                    StrokeThickness="0"
+                    Padding="16,12">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="12" />
+                </Border.StrokeShape>
+                <Label Text="{x:Static services:WelcomeLabels.Anonymity}"
+                       TextColor="{StaticResource PrimaryDark}" />
+            </Border>
+
+            <Label Text="{x:Static services:WelcomeLabels.ChooseHowHeading}"
+                   Style="{StaticResource HeadingLabel}" />
+
+            <VerticalStackLayout Spacing="8">
+                <Button x:Name="CreateAccountButton"
+                        AutomationId="welcome:create-account"
+                        Style="{StaticResource SecondaryButton}"
+                        Text="{x:Static services:WelcomeLabels.CreateAccount}"
+                        Clicked="OnCreateAccountClicked" />
+                <Label Text="{x:Static services:WelcomeLabels.CreateAccountDescription}"
+                       Style="{StaticResource CaptionLabel}" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="8">
+                <Button x:Name="LoginButton"
+                        AutomationId="welcome:login"
+                        Style="{StaticResource SecondaryButton}"
+                        Text="{x:Static account:AccountLabels.LoginTitle}"
+                        Clicked="OnLoginClicked" />
+                <Label Text="{x:Static services:WelcomeLabels.LoginDescription}"
+                       Style="{StaticResource CaptionLabel}" />
+            </VerticalStackLayout>
+
+            <!-- The default way in, and the only one of the three with the
+                 primary button style: an account is offered, never required. -->
+            <VerticalStackLayout Spacing="8">
+                <Button x:Name="ContinueButton"
+                        AutomationId="welcome:continue-anonymously"
+                        Text="{x:Static services:WelcomeLabels.ContinueAnonymously}"
+                        Clicked="OnContinueClicked" />
+                <Label Text="{x:Static services:WelcomeLabels.ContinueAnonymouslyDescription}"
+                       Style="{StaticResource CaptionLabel}" />
+            </VerticalStackLayout>
+
+            <ActivityIndicator x:Name="Spinner" IsRunning="False" IsVisible="False"
+                               HorizontalOptions="Center" />
+
+            <Label x:Name="ErrorLabel"
+                   IsVisible="False"
+                   HorizontalTextAlignment="Center"
+                   TextColor="{StaticResource TextMuted}" />
+
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>

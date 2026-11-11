@@ -103,6 +103,48 @@ public sealed class FakeSessionApi : HttpMessageHandler
 
     public void RevokeAll() => _validTokens.Clear();
 
+    // --- optional accounts -------------------------------------------------------
+    // Normalized username -> (user id, password). The API's own normalization
+    // rule, so the fake agrees with it on case and padding.
+    private readonly Dictionary<string, (string UserId, string Password)> _accounts =
+        new(StringComparer.Ordinal);
+
+    private readonly Dictionary<string, string> _usernames = new(StringComparer.Ordinal);
+
+    public int LoginAttempts { get; private set; }
+
+    public int ClaimAttempts { get; private set; }
+
+    // Answers every login with 429, whatever the credentials.
+    public bool ThrottleLogin { get; set; }
+
+    public bool ThrottleClaim { get; set; }
+
+    // Answers every login by refusing to connect at all.
+    public bool AccountsOffline { get; set; }
+
+    public static string Normalize(string username) =>
+        username.Trim().Normalize(System.Text.NormalizationForm.FormC).ToLowerInvariant();
+
+    // Puts an account in place without going through /account/claim, for the
+    // "second device" case where the app only ever logs in.
+    public string GivenAccount(string username, string password)
+    {
+        var userId = NewUser();
+
+        _accounts[Normalize(username)] = (userId, password);
+        _usernames[userId] = username.Trim();
+
+        return userId;
+    }
+
+    public string? UsernameOf(string userId) =>
+        _usernames.TryGetValue(userId, out var username) ? username : null;
+
+    // The mode a user already has on the server, for the "log in on a second
+    // device and see that account's data" case.
+    public void GivenMode(string userId, string? mode) => _modes[userId] = mode;
+
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -115,6 +157,12 @@ public sealed class FakeSessionApi : HttpMessageHandler
         {
             SessionsCreated++;
             return Json(HttpStatusCode.Created, Issue(NewUser()));
+        }
+
+        // Anonymous, like the real one: a caller logging in holds no token.
+        if (path == "/auth/login" && request.Method == HttpMethod.Post)
+        {
+            return await LoginAsync(request, cancellationToken);
         }
 
         var authenticated = token is not null && _validTokens.Contains(token);
@@ -131,6 +179,14 @@ public sealed class FakeSessionApi : HttpMessageHandler
             case "/session" when request.Method == HttpMethod.Get:
                 Refreshes++;
                 return Json(HttpStatusCode.OK, Issue(userId));
+
+            case "/account" when request.Method == HttpMethod.Get:
+                return AccountsOffline
+                    ? throw new HttpRequestException("Connection refused.")
+                    : Json(HttpStatusCode.OK, new AccountResponse(userId, UsernameOf(userId)));
+
+            case "/account/claim" when request.Method == HttpMethod.Post:
+                return await ClaimAsync(userId, request, cancellationToken);
 
             case "/profile" when request.Method == HttpMethod.Get:
                 return Json(HttpStatusCode.OK, new ProfileResponse(userId, _modes[userId]));
@@ -420,6 +476,110 @@ public sealed class FakeSessionApi : HttpMessageHandler
 
     private static string? Text(JsonElement body, string name) =>
         body.TryGetProperty(name, out var value) ? value.GetString() : null;
+
+    // Mirrors the real endpoint's answers, which is the whole point of it being
+    // here: one 401 with one body for every way a login can fail, so a test can
+    // show the app cannot tell them apart either.
+    private async Task<HttpResponseMessage> LoginAsync(
+        HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        LoginAttempts++;
+
+        if (AccountsOffline)
+        {
+            throw new HttpRequestException("Connection refused.");
+        }
+
+        if (ThrottleLogin)
+        {
+            return Json(
+                HttpStatusCode.TooManyRequests,
+                new { error = new { code = "rate_limited", message = "Твърде много опити." } });
+        }
+
+        var body = (await request.Content!.ReadFromJsonAsync<Credentials>(cancellationToken))!;
+
+        var normalized = Normalize(body.Username ?? string.Empty);
+
+        if (!_accounts.TryGetValue(normalized, out var account)
+            || !string.Equals(account.Password, body.Password, StringComparison.Ordinal))
+        {
+            return Rejected();
+        }
+
+        return Json(HttpStatusCode.OK, Issue(account.UserId));
+    }
+
+    private static HttpResponseMessage Rejected() =>
+        Json(
+            HttpStatusCode.Unauthorized,
+            new
+            {
+                error = new
+                {
+                    code = "unauthorized",
+                    message = "Грешно потребителско име или парола. "
+                        + "Ако си опитвал няколко пъти, изчакай малко и опитай отново.",
+                },
+            });
+
+    private async Task<HttpResponseMessage> ClaimAsync(
+        string userId, HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        ClaimAttempts++;
+
+        if (AccountsOffline)
+        {
+            throw new HttpRequestException("Connection refused.");
+        }
+
+        if (ThrottleClaim)
+        {
+            return Json(
+                HttpStatusCode.TooManyRequests,
+                new { error = new { code = "rate_limited", message = "Твърде много опити." } });
+        }
+
+        var body = (await request.Content!.ReadFromJsonAsync<Credentials>(cancellationToken))!;
+
+        if (_usernames.ContainsKey(userId))
+        {
+            return Json(
+                HttpStatusCode.Conflict,
+                new
+                {
+                    error = new
+                    {
+                        code = "credentials_already_set",
+                        message = "Този профил вече има потребителско име и парола. "
+                            + "Няма как да бъдат сменени.",
+                    },
+                });
+        }
+
+        var normalized = Normalize(body.Username ?? string.Empty);
+
+        if (_accounts.ContainsKey(normalized))
+        {
+            return Json(
+                HttpStatusCode.Conflict,
+                new
+                {
+                    error = new
+                    {
+                        code = "username_taken",
+                        message = "Това потребителско име е заето. Опитай друго.",
+                    },
+                });
+        }
+
+        _accounts[normalized] = (userId, body.Password!);
+        _usernames[userId] = body.Username!.Trim();
+
+        return Json(HttpStatusCode.OK, new AccountResponse(userId, _usernames[userId]));
+    }
+
+    private sealed record Credentials(string? Username, string? Password);
 
     private string NewUser()
     {

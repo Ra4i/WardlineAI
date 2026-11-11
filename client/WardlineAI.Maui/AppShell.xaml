@@ -10,6 +10,7 @@
 
     <ShellContent x:Name="StartupContent" Route="startup" />
     <ShellContent x:Name="DisclaimerContent" Route="disclaimer" />
+    <ShellContent x:Name="WelcomeContent" Route="welcome" />
     <ShellContent x:Name="ModeSelectionContent" Route="mode-selection" />
 
 

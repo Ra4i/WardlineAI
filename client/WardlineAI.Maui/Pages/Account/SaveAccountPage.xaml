@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:account="clr-namespace:WardlineAI.Maui.Services.Account"
+             xmlns:services="clr-namespace:WardlineAI.Maui.Services"
+             xmlns:controls="clr-namespace:WardlineAI.Maui.Controls"
+             x:Class="WardlineAI.Maui.Pages.Account.SaveAccountPage"
+             Shell.NavBarIsVisible="True"
+             Title="{x:Static account:AccountLabels.SaveTitle}">
+
+    <!-- Bottom padding keeps the content clear of the floating SOS button. -->
+    <ScrollView>
+        <VerticalStackLayout Padding="16,16,16,112" Spacing="16">
+
+            <VerticalStackLayout Spacing="8">
+                <Label Text="{x:Static account:AccountLabels.SaveHeading}"
+                       Style="{StaticResource TitleLabel}"
+                       SemanticProperties.HeadingLevel="Level1" />
+                <Label Text="{x:Static account:AccountLabels.SaveExplanation}"
+                       TextColor="{StaticResource TextMuted}" />
+                <Label Text="{x:Static account:AccountLabels.SaveStillAnonymous}"
+                       Style="{StaticResource CaptionLabel}" />
+            </VerticalStackLayout>
+
+            <!-- Before the fields, not after: with no reset, this is the one
+                 thing somebody has to read before choosing a password. -->
+            <Border x:Name="NoResetNotice" BackgroundColor="{StaticResource PrimarySoft}"
+                    StrokeThickness="0"
+                    Padding="16,12">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="12" />
+                </Border.StrokeShape>
+                <Label Text="{x:Static account:AccountLabels.NoPasswordReset}"
+                       TextColor="{StaticResource PrimaryDark}" />
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="16">
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="{x:Static account:AccountLabels.Username}"
+                               Style="{StaticResource CaptionLabel}"
+                               FontAttributes="Bold" />
+                        <Border Style="{StaticResource InputFrame}">
+                            <controls:BorderlessEntry x:Name="UsernameEntry"
+                                    AutomationId="account:username"
+                                    TextColor="{StaticResource Text}"
+                                    Placeholder="{x:Static account:AccountLabels.UsernameHint}" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="{x:Static account:AccountLabels.Password}"
+                               Style="{StaticResource CaptionLabel}"
+                               FontAttributes="Bold" />
+                        <Border Style="{StaticResource InputFrame}">
+                            <controls:BorderlessEntry x:Name="PasswordEntry"
+                                    AutomationId="account:password"
+                                    IsPassword="True"
+                                    TextColor="{StaticResource Text}"
+                                    Placeholder="{x:Static account:AccountLabels.PasswordHint}" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="{x:Static account:AccountLabels.PasswordAgain}"
+                               Style="{StaticResource CaptionLabel}"
+                               FontAttributes="Bold" />
+                        <Border Style="{StaticResource InputFrame}">
+                            <controls:BorderlessEntry x:Name="PasswordAgainEntry"
+                                    AutomationId="account:password-again"
+                                    IsPassword="True"
+                                    TextColor="{StaticResource Text}" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                </VerticalStackLayout>
+            </Border>
+
+            <Button x:Name="SaveButton"
+                    Text="{x:Static account:AccountLabels.Save}"
+                    Clicked="OnSaveClicked" />
+
+            <!-- Only when this screen was opened from the first one, and only
+                 once there is an account: the way on into the app, after the
+                 message that says to write the password down. -->
+            <Button x:Name="ContinueButton"
+                    AutomationId="account:continue"
+                    IsVisible="False"
+                    Text="{x:Static services:WelcomeLabels.ContinueIntoTheApp}"
+                    Clicked="OnContinueClicked" />
+
+            <ActivityIndicator x:Name="Spinner" IsRunning="False" IsVisible="False"
+                               HorizontalOptions="Center" />
+
+            <Label x:Name="StatusLabel"
+                   IsVisible="False"
+                   HorizontalTextAlignment="Center"
+                   TextColor="{StaticResource TextMuted}" />
+
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>

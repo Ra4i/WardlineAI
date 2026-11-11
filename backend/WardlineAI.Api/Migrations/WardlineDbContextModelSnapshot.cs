@@ -1734,6 +1734,15 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("mode");
 
+                    b.Property<string>("NormalizedUsername")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("normalized_username");
+
+                    b.Property<string>("PasswordHash")
+                        .HasColumnType("text")
+                        .HasColumnName("password_hash");
+
                     b.Property<string>("Preferences")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -1747,14 +1756,26 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnName("updated_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<string>("Username")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("username");
+
                     b.HasKey("Id")
                         .HasName("pk_users");
 
                     b.HasIndex("DeletedAt")
                         .HasDatabaseName("ix_users_deleted_at");
 
+                    b.HasIndex("NormalizedUsername")
+                        .IsUnique()
+                        .HasDatabaseName("ix_users_normalized_username")
+                        .HasFilter("normalized_username IS NOT NULL");
+
                     b.ToTable("users", null, t =>
                         {
+                            t.HasCheckConstraint("ck_users_credentials_all_or_none", "(username IS NULL AND normalized_username IS NULL AND password_hash IS NULL) OR (username IS NOT NULL AND normalized_username IS NOT NULL AND password_hash IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_users_mode", "mode IS NULL OR mode IN ('problem', 'parent', 'friend')");
                         });
                 });

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using WardlineAI.Api.Services.Accounts;
 
 namespace WardlineAI.Api.Data;
 
@@ -45,9 +46,21 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
 
         modelBuilder.Entity<User>(entity =>
         {
-            entity.ToTable("users", table => table.HasCheckConstraint(
-                "ck_users_mode",
-                $"mode IS NULL OR mode IN ('{string.Join("', '", UserModes.All)}')"));
+            entity.ToTable("users", table =>
+            {
+                table.HasCheckConstraint(
+                    "ck_users_mode",
+                    $"mode IS NULL OR mode IN ('{string.Join("', '", UserModes.All)}')");
+
+                // Optional credentials are all three or none of them. A row with
+                // a username but no hash would be an account nobody can log into
+                // and nobody else can claim.
+                table.HasCheckConstraint(
+                    "ck_users_credentials_all_or_none",
+                    "(username IS NULL AND normalized_username IS NULL AND password_hash IS NULL)"
+                    + " OR (username IS NOT NULL AND normalized_username IS NOT NULL"
+                    + " AND password_hash IS NOT NULL)");
+            });
 
             entity.Property(e => e.Mode)
                 .HasMaxLength(16)
@@ -69,6 +82,22 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
             entity.HasIndex(e => e.DeletedAt);
+
+            // Optional credentials; null for every anonymous user. Both name
+            // columns are bounded by the username policy's maximum, and the
+            // hash is left unbounded because its length is a property of
+            // whatever format PasswordHasher<User> writes.
+            entity.Property(e => e.Username).HasMaxLength(UsernamePolicy.MaxStoredLength);
+            entity.Property(e => e.NormalizedUsername).HasMaxLength(UsernamePolicy.MaxStoredLength);
+
+            // Filtered, so the many anonymous users with a null username do not
+            // collide with each other -- Postgres would allow repeated NULLs in
+            // a plain unique index too, but the filter also keeps the index to
+            // the few rows that have a username at all.
+            entity.HasIndex(e => e.NormalizedUsername)
+                .IsUnique()
+                .HasFilter("normalized_username IS NOT NULL");
+
         });
 
         modelBuilder.Entity<Conversation>(entity =>

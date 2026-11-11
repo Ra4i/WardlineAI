@@ -10,7 +10,10 @@ public class SchemaTests(PostgresFixture fixture)
     {
         {
             "users",
-            ["id", "mode", "preferences", "is_active", "deleted_at", "created_at", "updated_at"]
+            [
+                "id", "mode", "preferences", "is_active", "deleted_at", "username",
+                "normalized_username", "password_hash", "created_at", "updated_at",
+            ]
         },
         {
             "risk_assessment_questions",
@@ -107,16 +110,76 @@ public class SchemaTests(PostgresFixture fixture)
         },
     };
 
+    // Still nothing that identifies a person. `username` and `password_hash`
+    // left this list when optional accounts arrived: a username may be
+    // invented, nobody is asked for a real one, and a password hash identifies
+    // nobody. What remains forbidden is anything that reaches a person outside
+    // the app, or that says who they are.
     [Fact]
     public async Task Users_table_has_no_identifying_columns()
     {
-        var columns = await QueryStringsAsync(
-            "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users'");
+        var columns = await UsersColumnsAsync();
 
         Assert.Empty(columns.Intersect(
-            ["email", "password_hash", "display_name", "phone_number", "date_of_birth", "name", "username"],
+            [
+                "email", "email_address", "display_name", "phone_number", "phone",
+                "date_of_birth", "birth_date", "name", "full_name", "first_name", "last_name",
+                "address", "device_id", "ip_address",
+            ],
             StringComparer.Ordinal));
     }
+
+    // The credentials are optional, which in the schema means nullable. A
+    // NOT NULL on any of the three would make every anonymous user illegal.
+    [Theory]
+    [InlineData("username")]
+    [InlineData("normalized_username")]
+    [InlineData("password_hash")]
+    public async Task The_credential_columns_are_nullable_so_anonymous_stays_possible(string column)
+    {
+        var nullable = await QueryStringsAsync(
+            "SELECT is_nullable FROM information_schema.columns "
+            + "WHERE table_schema = 'public' AND table_name = 'users' AND column_name = @column",
+            new NpgsqlParameter("column", column));
+
+        Assert.Equal(["YES"], nullable);
+    }
+
+    // No column holds a password in any readable form: only the hash, and only
+    // under a name that says so.
+    [Fact]
+    public async Task No_column_could_hold_a_password_as_written()
+    {
+        var columns = await UsersColumnsAsync();
+
+        Assert.Empty(columns.Intersect(
+            ["password", "password_plain", "plaintext_password", "secret", "passphrase", "pin"],
+            StringComparer.Ordinal));
+
+        Assert.Contains("password_hash", columns);
+    }
+
+    // The index that makes a username unique exists, and is filtered, so the
+    // anonymous rows -- which all have a null username -- are not in it.
+    [Fact]
+    public async Task The_username_index_is_unique_and_filtered_to_the_rows_that_have_one()
+    {
+        var definitions = await QueryStringsAsync(
+            "SELECT indexdef FROM pg_indexes "
+            + "WHERE schemaname = 'public' AND tablename = 'users' "
+            + "AND indexname = 'ix_users_normalized_username'");
+
+        var definition = Assert.Single(definitions);
+
+        Assert.Contains("UNIQUE", definition, StringComparison.Ordinal);
+        Assert.Contains("normalized_username", definition, StringComparison.Ordinal);
+        Assert.Contains("IS NOT NULL", definition, StringComparison.Ordinal);
+    }
+
+    private Task<List<string>> UsersColumnsAsync() =>
+        QueryStringsAsync(
+            "SELECT column_name FROM information_schema.columns "
+            + "WHERE table_schema = 'public' AND table_name = 'users'");
 
     [Theory]
     [MemberData(nameof(ExpectedTables))]

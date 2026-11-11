@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql;
 using Testcontainers.PostgreSql;
 using WardlineAI.Api.Data;
 
@@ -56,6 +57,118 @@ public class MigrationReversibilityTests : IAsyncLifetime
 
         Assert.Equal(["parent", null], modes);
     }
+
+    // The credentials columns are added to a table that already has rows, and
+    // every one of those rows is an anonymous user who must be left alone -- by
+    // the migration up, by the unique index, and by the migration back down.
+    [Fact]
+    public async Task The_credentials_migration_leaves_existing_anonymous_users_untouched_both_ways()
+    {
+        await using var context = CreateContext();
+        var migrator = context.Database.GetService<IMigrator>();
+
+        await migrator.MigrateAsync("20261109144303_EncryptChatContent");
+
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO users (id, mode) VALUES
+                ('11111111-1111-1111-1111-111111111111', 'problem'),
+                ('22222222-2222-2222-2222-222222222222', NULL),
+                ('33333333-3333-3333-3333-333333333333', 'parent');
+            """);
+
+        await migrator.MigrateAsync("20261110192205_OptionalCredentials");
+
+        // Still there, still anonymous, mode intact.
+        var after = await context.Database
+            .SqlQueryRaw<string>(
+                """
+                SELECT (mode || ':' || coalesce(username, '-')
+                        || ':' || coalesce(normalized_username, '-')
+                        || ':' || coalesce(password_hash, '-')) AS "Value"
+                FROM users WHERE mode IS NOT NULL ORDER BY id
+                """)
+            .ToListAsync();
+
+        Assert.Equal(["problem:-:-:-", "parent:-:-:-"], after);
+        Assert.Equal(3, await CountUsersAsync(context));
+
+        await migrator.MigrateAsync("20261109144303_EncryptChatContent");
+
+        // And back down: the rows survive, the columns are gone.
+        Assert.Equal(3, await CountUsersAsync(context));
+
+        Assert.Empty(
+            await context.Database
+                .SqlQueryRaw<string>(
+                    """
+                    SELECT column_name AS "Value" FROM information_schema.columns
+                    WHERE table_name = 'users' AND column_name IN
+                        ('username', 'normalized_username', 'password_hash')
+                    """)
+                .ToListAsync());
+    }
+
+    // The index is filtered, so the anonymous majority -- every row with a null
+    // username -- is outside it and cannot collide.
+    [Fact]
+    public async Task The_unique_index_refuses_a_repeated_username_and_allows_any_number_of_nulls()
+    {
+        await using var context = CreateContext();
+        await context.Database.MigrateAsync();
+
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO users (id) VALUES
+                ('aaaaaaaa-0000-0000-0000-000000000001'),
+                ('aaaaaaaa-0000-0000-0000-000000000002'),
+                ('aaaaaaaa-0000-0000-0000-000000000003');
+            """);
+
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO users (id, username, normalized_username, password_hash)
+            VALUES ('bbbbbbbb-0000-0000-0000-000000000001', 'Ivan', 'ivan', 'not-a-real-hash');
+            """);
+
+        var duplicate = await Assert.ThrowsAsync<PostgresException>(() =>
+            context.Database.ExecuteSqlRawAsync(
+                """
+                INSERT INTO users (id, username, normalized_username, password_hash)
+                VALUES ('bbbbbbbb-0000-0000-0000-000000000002', 'IVAN', 'ivan', 'not-a-real-hash');
+                """));
+
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, duplicate.SqlState);
+    }
+
+    // A username with no hash, or a hash with no username, is not a state the
+    // app can produce; the check constraint makes it one the database refuses.
+    [Theory]
+    // A username with no hash.
+    [InlineData(
+        "INSERT INTO users (id, username, normalized_username, password_hash) "
+        + "VALUES ('cccccccc-0000-0000-0000-000000000001', 'Ivan', 'ivan', NULL);")]
+    // A hash with no username.
+    [InlineData(
+        "INSERT INTO users (id, username, normalized_username, password_hash) "
+        + "VALUES ('cccccccc-0000-0000-0000-000000000002', NULL, NULL, 'not-a-real-hash');")]
+    // A display name with neither of the other two.
+    [InlineData(
+        "INSERT INTO users (id, username, normalized_username, password_hash) "
+        + "VALUES ('cccccccc-0000-0000-0000-000000000003', 'Ivan', NULL, NULL);")]
+    public async Task Half_a_set_of_credentials_is_refused(string insert)
+    {
+        await using var context = CreateContext();
+        await context.Database.MigrateAsync();
+
+        var refused = await Assert.ThrowsAsync<PostgresException>(
+            () => context.Database.ExecuteSqlRawAsync(insert));
+
+        Assert.Equal(PostgresErrorCodes.CheckViolation, refused.SqlState);
+    }
+
+    private static Task<int> CountUsersAsync(WardlineDbContext context) =>
+        context.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM users").SingleAsync();
 
     private static async Task<List<string>> GetTableNamesAsync(WardlineDbContext context)
     {

@@ -27,6 +27,8 @@ public sealed class PrivacyPage : ContentPage
                     Section(
                         PrivacyLabels.CollectedHeading,
                         PrivacyLabels.AccountExplanation,
+                        PrivacyLabels.OptionalAccountExplanation,
+                        PrivacyLabels.NoPasswordResetExplanation,
                         PrivacyLabels.ContentExplanation,
                         PrivacyLabels.TrustedContactExplanation),
                     Section(
@@ -34,6 +36,7 @@ public sealed class PrivacyPage : ContentPage
                         PrivacyLabels.NoDeviceTracking,
                         PrivacyLabels.NoAnalytics,
                         PrivacyLabels.NoIpRetention,
+                        PrivacyLabels.LoginAttemptsExplanation,
                         PrivacyLabels.AiServiceExplanation),
                     Section(PrivacyLabels.DeleteHeading, PrivacyLabels.DeleteExplanation),
                     _actionArea,

@@ -1,3 +1,4 @@
+global using WardlineAI.Maui.Pages.Account;
 global using WardlineAI.Maui.Pages.ActionPlan;
 global using WardlineAI.Maui.Pages.Dashboard;
 global using WardlineAI.Maui.Pages.Diary;
@@ -11,6 +12,7 @@ global using WardlineAI.Maui.Pages.Progress;
 global using WardlineAI.Maui.Pages.RiskAssessment;
 global using WardlineAI.Maui.Pages.Safety;
 global using WardlineAI.Maui.Pages.Session;
+global using WardlineAI.Maui.Services.Account;
 global using WardlineAI.Maui.Services.ActionPlan;
 global using WardlineAI.Maui.Services.Chat;
 global using WardlineAI.Maui.Services.Dashboard;

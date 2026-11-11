@@ -7,6 +7,8 @@ public static class RouteRegistrar
     {
         [AppRoutes.Sos] = typeof(SosPage),
         [AppRoutes.Settings] = typeof(SettingsPage),
+        [AppRoutes.Login] = typeof(LoginPage),
+        [AppRoutes.SaveAccount] = typeof(SaveAccountPage),
         [AppRoutes.Privacy] = typeof(PrivacyPage),
         [AppRoutes.RiskAssessment] = typeof(RiskAssessmentPage),
         [AppRoutes.ActionPlan] = typeof(ActionPlanPage),

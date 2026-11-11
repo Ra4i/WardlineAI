@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:services="clr-namespace:WardlineAI.Maui.Services"
              xmlns:controls="clr-namespace:WardlineAI.Maui.Controls"
+             xmlns:account="clr-namespace:WardlineAI.Maui.Services.Account"
              x:Class="WardlineAI.Maui.Pages.Profile.ModeSelectionPage"
              Shell.NavBarIsVisible="False"
              Shell.TabBarIsVisible="False">
@@ -58,6 +59,14 @@
                    IsVisible="False"
                    HorizontalTextAlignment="Center"
                    TextColor="{StaticResource TextMuted}" />
+
+            <!-- Below the three modes, not instead of them: choosing a mode is
+                 still the way in, and this is only for someone who has already
+                 saved an account and is on a new device. -->
+            <Button x:Name="LoginButton"
+                    Style="{StaticResource SecondaryButton}"
+                    Text="{x:Static account:AccountLabels.LoginTitle}"
+                    Clicked="OnLoginClicked" />
 
         </VerticalStackLayout>
     </ScrollView>

@@ -46,6 +46,15 @@ public static class MauiProgram
         builder.Services.AddHttpClient<WardlineApiClient>(ConfigureAddress)
             .AddHttpMessageHandler<SessionAuthenticationHandler>();
 
+        // No session handler: logging in is the one request that must not
+        // depend on already holding a token (see AccountClient).
+        builder.Services.AddHttpClient<AccountClient>(ConfigureAddress);
+
+        builder.Services.AddSingleton<AccountService>();
+        builder.Services.AddSingleton<AccountPanel>();
+        builder.Services.AddSingleton<WelcomeFlow>();
+        builder.Services.AddSingleton<LoginFlow>();
+
         builder.Services.AddSingleton<ProfileService>();
         builder.Services.AddSingleton<RiskAssessmentService>();
         builder.Services.AddSingleton<ActionPlanService>();
@@ -83,6 +92,7 @@ public static class MauiProgram
 
         builder.Services.AddSingleton<StartupPage>();
         builder.Services.AddSingleton<DisclaimerPage>();
+        builder.Services.AddSingleton<WelcomePage>();
         builder.Services.AddSingleton<ModeSelectionPage>();
         builder.Services.AddSingleton<ProblemDashboardPage>();
         builder.Services.AddSingleton<ParentDashboardPage>();

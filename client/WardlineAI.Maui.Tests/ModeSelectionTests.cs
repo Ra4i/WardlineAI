@@ -3,14 +3,16 @@ namespace WardlineAI.Maui.Tests;
 
 public class ModeSelectionTests
 {
+    // Mode selection is now one screen in, behind the first screen's three
+    // choices (WelcomeScreenTests); all three of them land here.
     [Fact]
-    public async Task A_first_launch_goes_to_mode_selection()
+    public async Task A_first_launch_reaches_mode_selection_through_the_first_screen()
     {
         var harness = ClientHarness.Create();
+        var services = harness.Launch();
 
-        var route = await harness.Launch().Router.ResolveStartRouteAsync();
-
-        Assert.Equal($"//{AppRoutes.ModeSelection}", route);
+        Assert.Equal($"//{AppRoutes.Welcome}", await services.Router.ResolveStartRouteAsync());
+        Assert.Equal($"//{AppRoutes.ModeSelection}", await services.Router.ResolveAfterWelcomeAsync());
     }
 
     [Theory]

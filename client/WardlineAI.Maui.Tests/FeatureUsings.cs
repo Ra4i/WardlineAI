@@ -1,3 +1,4 @@
+global using WardlineAI.Maui.Services.Account;
 global using WardlineAI.Maui.Services.ActionPlan;
 global using WardlineAI.Maui.Services.Chat;
 global using WardlineAI.Maui.Services.Dashboard;
@@ -7,6 +8,7 @@ global using WardlineAI.Maui.Services.Education;
 global using WardlineAI.Maui.Services.Gamification;
 global using WardlineAI.Maui.Services.Guidance;
 global using WardlineAI.Maui.Services.Preferences;
+global using WardlineAI.Maui.Services.Privacy;
 global using WardlineAI.Maui.Services.Profile;
 global using WardlineAI.Maui.Services.Progress;
 global using WardlineAI.Maui.Services.RiskAssessment;

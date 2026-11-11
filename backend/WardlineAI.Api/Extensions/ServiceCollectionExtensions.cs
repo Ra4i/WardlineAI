@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Threading.RateLimiting;
+using WardlineAI.Api.Services.Accounts;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -65,6 +66,11 @@ public static class ServiceCollectionExtensions
 
         services.AddOptions<RiskPredictionOptions>()
             .Bind(configuration.GetSection(RiskPredictionOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddOptions<AccountOptions>()
+            .Bind(configuration.GetSection(AccountOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
@@ -404,6 +410,20 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
+    public static IServiceCollection AddWardlineAccounts(this IServiceCollection services)
+    {
+        // Singletons: the hasher holds the one decoy hash that makes an unknown
+        // username cost what a known one does, and the throttle has to remember
+        // attempts across requests.
+        services.AddSingleton<IPasswordHashing, IdentityPasswordHashing>();
+        services.AddSingleton<CredentialThrottle>();
+
+        services.AddScoped<AccountService>();
+        services.AddScoped<JuryAccountSeeder>();
+
+        return services;
+    }
+
     public static IServiceCollection AddWardlineRateLimiting(this IServiceCollection services)
     {
         services.AddSingleton<ChatRateLimiter>();
@@ -461,6 +481,27 @@ public static class ServiceCollectionExtensions
                     {
                         PermitLimit = rateLimiting.SessionPermitLimit,
                         Window = TimeSpan.FromSeconds(rateLimiting.SessionWindowSeconds),
+                        QueueLimit = 0,
+                    });
+            });
+
+            // /auth/login and /account/claim. Keyed by IP alone, never by
+            // user: a caller logging in has no token, and one who is claiming a
+            // username has an anonymous token that costs nothing to replace, so
+            // partitioning by it would let an attacker have a fresh bucket per
+            // attempt. The other half of the defence is keyed on the username
+            // itself (CredentialThrottle), which an attacker cannot change
+            // without giving up on the account they are after.
+            options.AddPolicy("credentials", httpContext =>
+            {
+                var rateLimiting = RateLimitingOptionsFor(httpContext);
+
+                return RateLimitPartition.GetFixedWindowLimiter(
+                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = rateLimiting.LoginPermitLimit,
+                        Window = TimeSpan.FromSeconds(rateLimiting.LoginWindowSeconds),
                         QueueLimit = 0,
                     });
             });

@@ -9,6 +9,26 @@ public static class WelcomeLabels
     public const string Anonymity = "Не са нужни име, телефон или имейл.";
     public const string ChooseHeading = "Как да започнем?";
 
+    // --- the first screen's three choices ------------------------------------
+    // Carrying on anonymously is the plain way in and stays the default; the
+    // other two are offered, never required.
+    public const string ChooseHowHeading = "Как искаш да продължиш?";
+
+    public const string CreateAccount = "Създай акаунт";
+
+    public const string CreateAccountDescription =
+        "Избираш потребителско име и парола, за да влизаш в същия акаунт и от друго устройство.";
+
+    public const string LoginDescription = "Вече имаш акаунт с потребителско име и парола.";
+
+    public const string ContinueAnonymously = "Продължи анонимно";
+
+    public const string ContinueAnonymouslyDescription =
+        "Без потребителско име и без парола. Можеш да запазиш акаунт и по-късно от Настройки.";
+
+    // The way on from the claim form when it was opened as a step on the way in.
+    public const string ContinueIntoTheApp = "Продължи";
+
     public const string ProblemDescription = "Разговор и подкрепа, когато нещо те тревожи.";
     public const string ParentDescription = "Съвети и подкрепа за Вас като родител.";
 

@@ -53,6 +53,7 @@ builder.Services.AddWardlineOptions(builder.Configuration, builder.Environment);
 builder.Services.AddWardlineDatabase();
 builder.Services.AddWardlineErrorHandling();
 builder.Services.AddWardlineAuthentication();
+builder.Services.AddWardlineAccounts();
 builder.Services.AddAiServiceClient();
 builder.Services.AddWardlineRiskScoring();
 builder.Services.AddWardlinePlanGeneration();
@@ -90,6 +91,14 @@ var app = builder.Build();
 if (await SeedDemoCommand.RunIfRequestedAsync(args, app.Services, app.Configuration, Console.Out) is { } seedExitCode)
 {
     return seedExitCode;
+}
+
+// The same, for the three competition test accounts. Like seed-demo it runs
+// before the migration step below, so it checks the schema itself rather than
+// applying one.
+if (await SeedJuryCommand.RunIfRequestedAsync(args, app.Services, app.Configuration, Console.Out) is { } juryExitCode)
+{
+    return juryExitCode;
 }
 
 // First, so everything after it (logging, rate limiting) sees the real client.
