@@ -16,8 +16,7 @@
 #   WARDLINE_API_BASE_URL   https://your-subdomain.duckdns.org
 #
 # Repository secrets (same page, Secrets tab). How to create the keystore and
-# turn it into the first value is in docs/DEPLOY.md, "The release keystore" --
-# which lives on the maintainer's machine, because docs/ is git-ignored here:
+# turn it into the first value is in deploy/DEPLOY.md, "The release keystore":
 #
 #   ANDROID_KEYSTORE_BASE64     the .keystore file, base64-encoded
 #   ANDROID_KEYSTORE_PASSWORD   the store password

@@ -82,7 +82,7 @@
     A build whose APK is going to be installed by someone else says so with
     -p:WardlineRequireHttpsApiBaseUrl=true, and then the same mistake fails the
     build instead of scrolling past. The release workflow
-    (.github/workflows/release-apk.yml) and the command in docs/DEPLOY.md both
+    (.github/workflows/release-apk.yml) and the command in deploy/DEPLOY.md both
     pass it, so no published APK can carry an http:// address.
   -->
   <Target Name="WarnAboutCleartextApiInRelease" BeforeTargets="CoreCompile"
