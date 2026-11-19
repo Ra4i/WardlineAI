@@ -93,6 +93,9 @@ services:
       Chat__FirstTokenTimeoutSeconds: ${CHAT_FIRST_TOKEN_TIMEOUT_SECONDS:-75}
       Chat__StreamIdleTimeoutSeconds: ${CHAT_STREAM_IDLE_TIMEOUT_SECONDS:-45}
       Chat__SummarizeTimeoutSeconds: ${CHAT_SUMMARIZE_TIMEOUT_SECONDS:-600}
+      # Per client IP, per 300 s, shared by /auth/login and /account/claim. The
+      # code default of 10 would block several jurors sharing one address.
+      RateLimiting__LoginPermitLimit: ${LOGIN_PERMIT_LIMIT:-60}
     # The model is loaded and warmed before ai-service reports healthy, and the
     # backend waits for that, so the first start is slower than on a GPU.
     healthcheck:
