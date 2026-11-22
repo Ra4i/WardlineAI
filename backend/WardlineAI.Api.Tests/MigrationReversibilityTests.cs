@@ -58,6 +58,82 @@ public class MigrationReversibilityTests : IAsyncLifetime
         Assert.Equal(["user", "user"], roles);
     }
 
+    private const string SeededIds =
+        "'6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d01','6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d02','6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d03','6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d04','6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d05'";
+
+    // A database from before this change holds the five seeded items next to
+    // whatever an admin published and the drug A-Z. The upgrade takes out the
+    // seeded five and nothing else.
+    [Fact]
+    public async Task The_cleanup_migration_removes_only_the_seeded_items()
+    {
+        await using var context = CreateContext();
+        var migrator = context.Database.GetService<IMigrator>();
+
+        await migrator.MigrateAsync("20261111204432_AdminRole");
+
+        Assert.Equal(5, await CountEducationAsync(context, $"id IN ({SeededIds})"));
+
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO educational_content (id, title, slug, content_type, body, target_modes, category, is_published)
+            VALUES
+                ('aaaaaaaa-0000-0000-0000-000000000001', 'Admin item', 'admin-item', 'video',
+                 '{{"url":"https://example.org/a.mp4","durationSeconds":60}}', '["problem"]', 'Основи', true),
+                ('aaaaaaaa-0000-0000-0000-000000000002', 'Admin draft', 'admin-draft', 'story',
+                 '{{"paragraphs":["x"]}}', '[]', NULL, false),
+                ('aaaaaaaa-0000-0000-0000-000000000003', 'Cannabis', 'kanabis', 'substance',
+                 '{{"slug":"kanabis"}}', '[]', 'Азбука', true);
+            """);
+
+        await migrator.MigrateAsync();
+
+        Assert.Equal(0, await CountEducationAsync(context, $"id IN ({SeededIds})"));
+        Assert.Equal(0, await CountEducationAsync(context, "slug IN ('kakvo-e-triger','edin-truden-den','kak-da-reagirash-v-kriza','proveri-znaniyata-si','ne-sym-sam-v-tova')"));
+
+        var survivors = await context.Database
+            .SqlQueryRaw<string>("SELECT slug AS \"Value\" FROM educational_content ORDER BY slug")
+            .ToListAsync();
+
+        Assert.Equal(["admin-draft", "admin-item", "kanabis"], survivors);
+    }
+
+    // A database made from scratch ends with no item of its own: what the
+    // Education tab shows is the drug A-Z (added at startup) plus what an admin publishes.
+    [Fact]
+    public async Task A_fresh_database_has_no_seeded_education_content()
+    {
+        await using var context = CreateContext();
+        await context.Database.MigrateAsync();
+
+        Assert.Equal(0, await CountEducationAsync(context, "true"));
+    }
+
+    // Down puts the five back, and migrating up again takes them out again.
+    [Fact]
+    public async Task The_cleanup_migration_reverses_and_reapplies()
+    {
+        await using var context = CreateContext();
+        var migrator = context.Database.GetService<IMigrator>();
+
+        await migrator.MigrateAsync();
+        await migrator.MigrateAsync("20261111204432_AdminRole");
+
+        Assert.Equal(5, await CountEducationAsync(context, $"id IN ({SeededIds})"));
+
+        await migrator.MigrateAsync();
+
+        Assert.Equal(0, await CountEducationAsync(context, "true"));
+    }
+
+    // `where` is always a literal from this file, never input.
+#pragma warning disable EF1002
+    private static async Task<int> CountEducationAsync(WardlineDbContext context, string where) =>
+        (await context.Database
+            .SqlQueryRaw<int>($"SELECT count(*)::int AS \"Value\" FROM educational_content WHERE {where}")
+            .ToListAsync()).Single();
+#pragma warning restore EF1002
+
     // And the column really is constrained, so no UPDATE can invent a role.
     [Fact]
     public async Task The_role_column_refuses_a_value_the_api_does_not_know()

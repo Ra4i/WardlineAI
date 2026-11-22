@@ -298,7 +298,8 @@ says so instead of half-running.
 ### The administrator
 
 Education content is data, so adding an article or fixing a typo in the
-Education tab should not need a new build. `seed-admin` creates the one account
+Education tab should not need a new build. Out of the box the tab shows only the
+drug A–Z (see below); anything else appears once an admin publishes it here. `seed-admin` creates the one account
 that can do it from a browser:
 
 ```bash
