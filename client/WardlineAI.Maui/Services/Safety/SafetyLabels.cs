@@ -14,7 +14,6 @@ public static class SafetyLabels
 
     public const string NamePrompt = "Име";
     public const string PhonePrompt = "Телефонен номер";
-    public const string EmailPrompt = "Имейл (по избор)";
     public const string RelationshipPrompt = "Връзка (по избор, напр. „родител“)";
     public const string Cancel = "Отказ";
     public const string Save = "Запази";
@@ -22,48 +21,39 @@ public static class SafetyLabels
     public const string NameRequired = "Напиши име.";
     public const string PhoneRequired = "Напиши телефонен номер.";
     public const string PhoneInvalid = "Номерът не изглежда правилно. Използвай цифри, интервали и знака +.";
-    public const string EmailInvalid = "Имейлът не изглежда правилно.";
-    public const string NoContactsHint = "Добави човек, на когото се доверяваш. Той ще бъде уведомен, ако използваш SOS.";
+    public const string NoContactsHint =
+        "Добави човек, на когото се доверяваш. От екрана „Помощ сега“ ще можеш да му се обадиш или да му пишеш.";
     public const string DeleteTitle = "Да изтрием ли контакта?";
-    public const string DeleteBody = "{0} вече няма да бъде уведомяван, ако използваш SOS.";
-    public const string SosContactPending = "Доверен контакт ще бъде уведомен.";
-    public const string SosContactNotified = "Довереният контакт е уведомен.";
+    public const string DeleteBody = "{0} ще бъде премахнат от списъка ти.";
 
+    // The consent text. It says three things and nothing more.
     public const string ConsentTitle = "Преди да добавиш доверен контакт";
-    public const string ConsentBody = ConsentSosItem + " " + ConsentLocationItem;
-    public const string ConsentSosHeading = "Известие при SOS";
-    public const string ConsentSosItem = "Доверен контакт ще бъде уведомен, ако използваш SOS.";
+    public const string ConsentSendsNothingHeading = "Нищо не се изпраща";
+    public const string ConsentSendsNothingItem = "WardlineAI не изпраща нищо на контактите ти.";
+    public const string ConsentYouChooseHeading = "Ти решаваш";
+    public const string ConsentYouChooseItem = "Ти избираш кога да им се обадиш или да им пишеш.";
     public const string ConsentLocationHeading = "Местоположение";
     public const string ConsentLocationItem =
-        "Ако включиш Безопасен режим и не покажеш активност в приложението през "
-        + "избраното от теб време, посочените от теб контакти ще бъдат уведомени и "
-        + "ще получат последното известно ти местоположение. Местоположението не се "
-        + "следи на живо и се изтрива, когато изключиш Безопасен режим.";
+        "Местоположението ти попада само в текста, който сам(а) изпращаш.";
+    public const string ConsentBody =
+        ConsentSendsNothingItem + " " + ConsentYouChooseItem + " " + ConsentLocationItem;
     public const string ConsentAccept = "Разбирам, продължи";
     public const string ConsentDecline = "Назад";
 
-    public const string SafeModeTitle = "Безопасен режим";
-    public const string SafeModeOn = "Безопасен режим е включен";
-    public const string SafeModeOff = "Безопасен режим е изключен";
-    public const string SafeModeExplanation =
-        "Ако не покажеш активност за избраното време, доверените ти контакти ще бъдат "
-        + "уведомени и ще получат последното известно ти местоположение. "
-        + "Местоположението не се следи на живо.";
-    public const string SafeModeLocationOnlyWhileOpen =
-        "Местоположението се изпраща само докато приложението е отворено. Ако не го "
-        + "отваряш, няма да се обновява, а контактите ще бъдат уведомени след избраното време. "
-        + "Когато изключиш Безопасен режим, запазеното местоположение се изтрива.";
-    public const string SafeModeThresholdMinimum = "Минимум: {0} минути";
-    public const string SafeModeNeedsContact =
-        "Добави поне един доверен контакт, за да включиш Безопасен режим.";
-    public const string SafeModeContactsRemoved =
-        "Безопасен режим беше изключен, защото изтри последния си доверен контакт, "
-        + "а няма кого да известим. Запазеното местоположение също е изтрито. "
-        + "Добави контакт и включи режима отново.";
-    public const string SafeModePermissionDenied =
-        "Безопасен режим се нуждае от достъп до местоположението, за да работи. "
-        + "Разреши достъп от настройките на телефона и опитай пак.";
-    public const string SafeModeThreshold = "Известие при липса на активност (минути)";
-    public const string SafeModeLoadFailed = "Състоянието не можа да се зареди.";
-    public const string SafeModeActionFailed = "Действието не можа да се завърши.";
+    // "Help now": the one screen behind the SOS button and the dashboard card.
+    public const string HelpNowTitle = "Помощ сега";
+    public const string HelpNowIntro =
+        "Обади се или пиши на човек, на когото се доверяваш. WardlineAI не изпраща нищо на контактите ти: ти решаваш кога да им се обадиш или да им пишеш.";
+    public const string HelpNowContactsHeading = "Твоите доверени контакти";
+    public const string HelpNowNoContacts = "Нямаш доверени контакти. Можеш да добавиш такъв.";
+    public const string HelpNowContactsFailed = "Контактите не можаха да се заредят.";
+    public const string HelpNowHelplinesHeading = "Телефони за помощ";
+    public const string HelpNowHelplinesIntro = "Обади се на едно от следните, или на спешния номер за твоята страна.";
+    public const string CallContact = "Обади се";
+    public const string TextContact = "Изпрати текст";
+    public const string FindingLocation = "Взимаме местоположението ти за текста…";
+    public const string TextWithoutLocation =
+        "Текстът е без местоположение, защото нямаме достъп до него. Можеш да го разрешиш от настройките на телефона.";
+    public const string TextUnavailable = "Този телефон не може да изпраща текстови съобщения.";
+    public const string CallUnavailable = "Този телефон не може да се обажда.";
 }

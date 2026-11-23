@@ -22,8 +22,6 @@ public partial class TrustedContactsController(
     private const int MaxNameLength = 255;
     private const int MaxRelationshipLength = 100;
 
-    private const int MaxEmailLength = 254;
-
     [HttpPost]
     [ProducesResponseType<TrustedContactResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -35,7 +33,6 @@ public partial class TrustedContactsController(
 
         var name = RequireName(request.Name);
         var phoneNumber = RequirePhoneNumber(request.PhoneNumber);
-        var email = RequireValidEmailOrNull(request.Email);
         var relationship = NormaliseRelationship(request.Relationship);
 
         var contact = new TrustedContact
@@ -43,7 +40,6 @@ public partial class TrustedContactsController(
             UserId = userId,
             EncryptedName = encryption.Encrypt(name),
             EncryptedPhoneNumber = encryption.Encrypt(phoneNumber),
-            EncryptedEmail = email is null ? null : encryption.Encrypt(email),
             Relationship = relationship,
             Priority = request.Priority ?? 0,
         };
@@ -106,13 +102,6 @@ public partial class TrustedContactsController(
             contact.EncryptedPhoneNumber = encryption.Encrypt(RequirePhoneNumber(request.PhoneNumber));
         }
 
-        if (request.Email is not null)
-        {
-            contact.EncryptedEmail = request.Email.Trim().Length == 0
-                ? null
-                : encryption.Encrypt(RequireValidEmailOrNull(request.Email)!);
-        }
-
         if (request.Relationship is not null)
         {
             contact.Relationship = NormaliseRelationship(request.Relationship);
@@ -137,33 +126,6 @@ public partial class TrustedContactsController(
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
         var contact = await LoadAsync(id, cancellationToken);
-        var userId = contact.UserId;
-
-        // Safe Mode with nobody to tell is a promise nobody can keep. If this was
-        // the last designated contact, turn Safe Mode off and delete the stored
-        // location, in the same save as the delete, and leave a notice for the
-        // app to show.
-        var safeMode = await database.SafeModeStatuses
-            .Include(status => status.DesignatedContacts)
-            .FirstOrDefaultAsync(status => status.UserId == userId, cancellationToken);
-
-        if (safeMode is { IsActive: true }
-            && safeMode.DesignatedContacts.Any(designated => designated.TrustedContactId == id)
-            && safeMode.DesignatedContacts.All(designated => designated.TrustedContactId == id))
-        {
-            safeMode.Deactivate(clock.GetUtcNow());
-            safeMode.PendingNotice = SafeModeNotices.ContactsRemoved;
-
-            var location = await database.SafeModeLocations
-                .FirstOrDefaultAsync(l => l.UserId == userId, cancellationToken);
-
-            if (location is not null)
-            {
-                database.SafeModeLocations.Remove(location);
-            }
-
-            logger.LogInformation("Safe Mode turned off: the last designated contact was deleted.");
-        }
 
         database.TrustedContacts.Remove(contact);
         await database.SaveChangesAsync(cancellationToken);
@@ -208,25 +170,6 @@ public partial class TrustedContactsController(
         return trimmed;
     }
 
-    private static string? RequireValidEmailOrNull(string? email)
-    {
-        var trimmed = email?.Trim();
-
-        if (string.IsNullOrEmpty(trimmed))
-        {
-            return null;
-        }
-
-        if (trimmed.Length > MaxEmailLength)
-        {
-            throw new ValidationException($"email must be {MaxEmailLength} characters or fewer.");
-        }
-
-        return EmailPattern().IsMatch(trimmed)
-            ? trimmed
-            : throw new ValidationException("email must be a valid email address.");
-    }
-
     private static string? NormaliseRelationship(string? relationship)
     {
         var trimmed = relationship?.Trim();
@@ -246,7 +189,6 @@ public partial class TrustedContactsController(
             contact.Id.ToString(),
             encryption.Decrypt(contact.EncryptedName),
             encryption.Decrypt(contact.EncryptedPhoneNumber),
-            contact.EncryptedEmail is null ? null : encryption.Decrypt(contact.EncryptedEmail),
             contact.Relationship,
             contact.Priority,
             contact.CreatedAt,
@@ -255,6 +197,4 @@ public partial class TrustedContactsController(
     [GeneratedRegex(@"^\+?[0-9()\-.\s]{5,30}$")]
     private static partial Regex PhonePattern();
 
-    [GeneratedRegex(@"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
-    private static partial Regex EmailPattern();
 }

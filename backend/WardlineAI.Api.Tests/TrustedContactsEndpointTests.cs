@@ -21,7 +21,6 @@ public class TrustedContactsEndpointTests(PostgresFixture fixture)
         {
             name = "Jordan Alvarez",
             phoneNumber = "+1 555-0100",
-            email = "jordan@example.com",
             relationship = "Sibling",
             priority = 1,
         });
@@ -31,7 +30,6 @@ public class TrustedContactsEndpointTests(PostgresFixture fixture)
         var created = await response.Content.ReadFromJsonAsync<TrustedContactResponse>();
         Assert.Equal("Jordan Alvarez", created!.Name);
         Assert.Equal("+1 555-0100", created.PhoneNumber);
-        Assert.Equal("jordan@example.com", created.Email);
         Assert.Equal("Sibling", created.Relationship);
         Assert.Equal(1, created.Priority);
     }
@@ -46,7 +44,6 @@ public class TrustedContactsEndpointTests(PostgresFixture fixture)
         {
             name = "Priya Shah",
             phoneNumber = "+1 555-0199",
-            email = "priya@example.com",
         });
 
         var created = await response.Content.ReadFromJsonAsync<TrustedContactResponse>();
@@ -65,24 +62,25 @@ public class TrustedContactsEndpointTests(PostgresFixture fixture)
         var reread = await client.GetFromJsonAsync<TrustedContactResponse>($"/trusted-contacts/{created!.Id}");
         Assert.Equal("Priya Shah", reread!.Name);
         Assert.Equal("+1 555-0199", reread.PhoneNumber);
-        Assert.Equal("priya@example.com", reread.Email);
     }
 
+    // No email field exists any more: a client that still sends one is not
+    // refused, but nothing is stored and nothing comes back.
     [Fact]
-    public async Task A_contact_with_no_email_stores_a_null_encrypted_email()
+    public async Task A_contact_carries_no_email_in_or_out()
     {
         using var factory = CreateFactory();
         var client = await CreateSignedInClientAsync(factory);
 
         var response = await client.PostAsJsonAsync(
-            "/trusted-contacts", new { name = "No Email", phoneNumber = "555-0111" });
+            "/trusted-contacts",
+            new { name = "Jordan", phoneNumber = "+359 88 123 4567", email = "jordan@example.com" });
 
-        var created = await response.Content.ReadFromJsonAsync<TrustedContactResponse>();
-        Assert.Null(created!.Email);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
-        await using var context = fixture.CreateContext();
-        var stored = await context.TrustedContacts.SingleAsync(c => c.Id == Guid.Parse(created.Id));
-        Assert.Null(stored.EncryptedEmail);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.False(body.RootElement.TryGetProperty("email", out _));
+        Assert.DoesNotContain("example.com", body.RootElement.GetRawText());
     }
 
     [Fact]
@@ -123,32 +121,6 @@ public class TrustedContactsEndpointTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task An_invalid_email_is_rejected()
-    {
-        using var factory = CreateFactory();
-        var client = await CreateSignedInClientAsync(factory);
-
-        var response = await client.PostAsJsonAsync(
-            "/trusted-contacts", new { name = "A", phoneNumber = "555-0100", email = "not-an-email" });
-
-        await AssertBadRequestShapeAsync(response);
-    }
-
-    [Fact]
-    public async Task An_overly_long_email_is_rejected()
-    {
-        using var factory = CreateFactory();
-        var client = await CreateSignedInClientAsync(factory);
-
-        var overlong = new string('a', 250) + "@example.com";
-
-        var response = await client.PostAsJsonAsync(
-            "/trusted-contacts", new { name = "A", phoneNumber = "555-0100", email = overlong });
-
-        await AssertBadRequestShapeAsync(response);
-    }
-
-    [Fact]
     public async Task A_partial_update_leaves_other_fields_alone()
     {
         using var factory = CreateFactory();
@@ -166,23 +138,6 @@ public class TrustedContactsEndpointTests(PostgresFixture fixture)
         Assert.Equal("555-0100", updated.PhoneNumber);
         Assert.Equal("Friend", updated.Relationship);
         Assert.Equal(3, updated.Priority);
-    }
-
-    [Fact]
-    public async Task Setting_email_to_an_empty_string_clears_it()
-    {
-        using var factory = CreateFactory();
-        var client = await CreateSignedInClientAsync(factory);
-
-        var response = await client.PostAsJsonAsync(
-            "/trusted-contacts", new { name = "A", phoneNumber = "555-0100", email = "a@example.com" });
-        var created = await response.Content.ReadFromJsonAsync<TrustedContactResponse>();
-
-        var updateResponse = await client.PatchAsJsonAsync(
-            $"/trusted-contacts/{created!.Id}", new { email = "" });
-        var updated = await updateResponse.Content.ReadFromJsonAsync<TrustedContactResponse>();
-
-        Assert.Null(updated!.Email);
     }
 
     [Fact]
@@ -219,27 +174,6 @@ public class TrustedContactsEndpointTests(PostgresFixture fixture)
 
         var getResponse = await client.GetAsync($"/trusted-contacts/{created.Id}");
         Assert.Equal(HttpStatusCode.NotFound, getResponse.StatusCode);
-    }
-
-    [Fact]
-    public async Task Deleting_a_contact_that_is_designated_for_safe_mode_removes_the_designation_too()
-    {
-        using var factory = CreateFactory();
-        var client = await CreateSignedInClientAsync(factory);
-
-        var response = await client.PostAsJsonAsync(
-            "/trusted-contacts", new { name = "Designated", phoneNumber = "555-0100" });
-        var contact = await response.Content.ReadFromJsonAsync<TrustedContactResponse>();
-
-        var activateResponse = await client.PostAsJsonAsync(
-            "/safe-mode/activate", new { trustedContactIds = new[] { contact!.Id } });
-        Assert.Equal(HttpStatusCode.OK, activateResponse.StatusCode);
-
-        var deleteResponse = await client.DeleteAsync($"/trusted-contacts/{contact.Id}");
-        Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
-
-        var status = await client.GetFromJsonAsync<SafeModeStatusResponse>("/safe-mode");
-        Assert.Empty(status!.TrustedContactIds);
     }
 
     [Fact]

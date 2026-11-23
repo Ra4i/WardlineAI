@@ -5,7 +5,6 @@ public sealed class TrustedContactResponse : IEquatable<TrustedContactResponse>
     public string Id { get; init; }
     public string Name { get; init; }
     public string PhoneNumber { get; init; }
-    public string? Email { get; init; }
     public string? Relationship { get; init; }
     public int Priority { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
@@ -15,7 +14,6 @@ public sealed class TrustedContactResponse : IEquatable<TrustedContactResponse>
         string id,
         string name,
         string phoneNumber,
-        string? email,
         string? relationship,
         int priority,
         DateTimeOffset createdAt,
@@ -24,7 +22,6 @@ public sealed class TrustedContactResponse : IEquatable<TrustedContactResponse>
         Id = id;
         Name = name;
         PhoneNumber = phoneNumber;
-        Email = email;
         Relationship = relationship;
         Priority = priority;
         CreatedAt = createdAt;
@@ -36,7 +33,6 @@ public sealed class TrustedContactResponse : IEquatable<TrustedContactResponse>
         && EqualityComparer<string>.Default.Equals(Id, other.Id)
         && EqualityComparer<string>.Default.Equals(Name, other.Name)
         && EqualityComparer<string>.Default.Equals(PhoneNumber, other.PhoneNumber)
-        && EqualityComparer<string?>.Default.Equals(Email, other.Email)
         && EqualityComparer<string?>.Default.Equals(Relationship, other.Relationship)
         && EqualityComparer<int>.Default.Equals(Priority, other.Priority)
         && EqualityComparer<DateTimeOffset>.Default.Equals(CreatedAt, other.CreatedAt)
@@ -44,10 +40,10 @@ public sealed class TrustedContactResponse : IEquatable<TrustedContactResponse>
 
     public override bool Equals(object? obj) => Equals(obj as TrustedContactResponse);
 
-    public override int GetHashCode() => HashCode.Combine(Id, Name, PhoneNumber, Email, Relationship, Priority, CreatedAt, UpdatedAt);
+    public override int GetHashCode() => HashCode.Combine(Id, Name, PhoneNumber, Relationship, Priority, CreatedAt, UpdatedAt);
 
     public override string ToString() =>
-        $"TrustedContactResponse {{ Id = {Id}, Name = {Name}, PhoneNumber = {PhoneNumber}, Email = {Email}, "
+        $"TrustedContactResponse {{ Id = {Id}, Name = {Name}, PhoneNumber = {PhoneNumber}, "
         + $"Relationship = {Relationship}, Priority = {Priority}, CreatedAt = {CreatedAt}, UpdatedAt = {UpdatedAt} }}";
 
     public static bool operator ==(TrustedContactResponse? left, TrustedContactResponse? right) =>

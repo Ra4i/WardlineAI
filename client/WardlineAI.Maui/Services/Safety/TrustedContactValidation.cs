@@ -20,17 +20,4 @@ public static class TrustedContactValidation
 
         return allowed && text.Any(char.IsDigit) ? null : SafetyLabels.PhoneInvalid;
     }
-
-    public static string? EmailError(string? email)
-    {
-        if (string.IsNullOrWhiteSpace(email))
-        {
-            return null;
-        }
-
-        var text = email.Trim();
-        var at = text.IndexOf('@');
-
-        return at > 0 && at < text.Length - 1 && !text.Contains(' ') ? null : SafetyLabels.EmailInvalid;
-    }
 }

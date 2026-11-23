@@ -83,9 +83,6 @@ services:
       # encrypted with it.
       - key: Encryption__Key
         sync: false
-      # Resend API key for SOS alert emails. Leave empty to run without email.
-      - key: Email__ApiKey
-        sync: false
       # The API's own host name, e.g. wardlineai-api.onrender.com (semicolon
       # separated for several). Use * until the first deploy has succeeded.
       - key: AllowedHosts

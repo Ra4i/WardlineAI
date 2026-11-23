@@ -319,8 +319,8 @@ public class DemoSeedTests(PostgresFixture fixture)
     }
 
     // The real entry point, as a laptop would run it: a child process with only
-    // the database, the encryption key and the flag configured (no JWT, AI or
-    // email settings), so Program.cs wiring and the minimal configuration are
+    // the database, the encryption key and the flag configured (no JWT or AI
+    // settings), so Program.cs wiring and the minimal configuration are
     // what is tested, not the test host.
     [Fact]
     public async Task The_command_line_works_as_a_separate_process_with_only_the_database_and_key_configured()

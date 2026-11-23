@@ -2,36 +2,6 @@ namespace WardlineAI.Maui.Tests;
 
 public class SafetyPresentationTests
 {
-    private static SosEventResult Result(bool notified, string status) =>
-        new("e1", DateTimeOffset.UtcNow, notified, status);
-
-    [Fact]
-    public void A_queued_alert_says_the_contact_will_be_notified()
-    {
-        Assert.Equal(SafetyLabels.SosContactPending, SosAlertStatus.For(Result(false, "pending")));
-    }
-
-    [Fact]
-    public void A_sent_alert_says_the_contact_was_notified()
-    {
-        Assert.Equal(SafetyLabels.SosContactNotified, SosAlertStatus.For(Result(true, "sent")));
-    }
-
-    [Theory]
-    [InlineData("not_applicable")]
-    [InlineData("failed")]
-    [InlineData("something_new")]
-    public void No_message_is_shown_when_there_is_nothing_to_promise(string status)
-    {
-        Assert.Null(SosAlertStatus.For(Result(false, status)));
-    }
-
-    [Fact]
-    public void No_message_is_shown_when_the_trigger_got_no_answer()
-    {
-        Assert.Null(SosAlertStatus.For(null));
-    }
-
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -73,30 +43,51 @@ public class SafetyPresentationTests
         Assert.Equal(SafetyLabels.PhoneInvalid, TrustedContactValidation.PhoneError(phone));
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("name@example.com")]
-    public void The_email_is_optional_and_a_plain_one_is_accepted(string? email)
+    // The consent says three things and nothing more.
+    [Fact]
+    public void The_consent_body_is_exactly_its_three_sentences()
     {
-        Assert.Null(TrustedContactValidation.EmailError(email));
-    }
-
-    [Theory]
-    [InlineData("name")]
-    [InlineData("@example.com")]
-    [InlineData("name@")]
-    [InlineData("na me@example.com")]
-    public void A_malformed_email_is_rejected(string email)
-    {
-        Assert.Equal(SafetyLabels.EmailInvalid, TrustedContactValidation.EmailError(email));
+        Assert.Equal(
+            SafetyLabels.ConsentSendsNothingItem + " " + SafetyLabels.ConsentYouChooseItem + " " + SafetyLabels.ConsentLocationItem,
+            SafetyLabels.ConsentBody);
     }
 
     [Fact]
-    public void The_consent_items_are_the_original_sentences_split_in_two()
+    public void The_consent_says_nothing_is_sent_and_that_the_person_chooses()
     {
-        Assert.Equal(
-            SafetyLabels.ConsentBody,
-            SafetyLabels.ConsentSosItem + " " + SafetyLabels.ConsentLocationItem);
+        Assert.Equal("WardlineAI не изпраща нищо на контактите ти.", SafetyLabels.ConsentSendsNothingItem);
+        Assert.Equal("Ти избираш кога да им се обадиш или да им пишеш.", SafetyLabels.ConsentYouChooseItem);
+        Assert.Contains("само в текста, който сам(а) изпращаш", SafetyLabels.ConsentLocationItem, StringComparison.Ordinal);
+    }
+
+    // No sentence the app shows about contacts may promise an alert, a
+    // notification or an email: the app sends none.
+    [Fact]
+    public void No_safety_or_privacy_text_promises_an_alert_or_an_email()
+    {
+        string[] shown =
+        [
+            SafetyLabels.NoContactsHint, SafetyLabels.DeleteBody, SafetyLabels.ConsentBody,
+            SafetyLabels.HelpNowIntro, SafetyLabels.HelpNowNoContacts, SafetyLabels.TextWithoutLocation,
+            PrivacyLabels.TrustedContactExplanation,
+        ];
+
+        string[] forbidden = ["уведом", "известие", "имейл", "e-mail", "email", "автоматично", "ще получат"];
+
+        foreach (var text in shown)
+        {
+            foreach (var phrase in forbidden)
+            {
+                Assert.DoesNotContain(phrase, text, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+    }
+
+    [Fact]
+    public void The_privacy_text_states_the_same_three_things()
+    {
+        Assert.Contains("не изпраща нищо на контактите ти", PrivacyLabels.TrustedContactExplanation, StringComparison.Ordinal);
+        Assert.Contains("ти решаваш кога да им се обадиш или да им пишеш", PrivacyLabels.TrustedContactExplanation, StringComparison.Ordinal);
+        Assert.Contains("само в текста, който сам(а) изпращаш", PrivacyLabels.TrustedContactExplanation, StringComparison.Ordinal);
     }
 }

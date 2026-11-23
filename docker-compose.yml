@@ -94,11 +94,6 @@ services:
       Jwt__SigningKey: ${JWT_SIGNING_KEY}
       Encryption__Key: ${ENCRYPTION_KEY}
       AiService__ApiKey: ${AI_SERVICE_API_KEY}
-      Email__ApiKey: ${EMAIL_API_KEY:-}
-      Email__FromAddress: ${EMAIL_FROM_ADDRESS:-onboarding@resend.dev}
-      # Keep the :-15 equal to SafeModeOptions.MinInactivityThresholdMinutes. An
-      # empty value must not reach the API: it cannot be read as a number.
-      SafeMode__MinInactivityThresholdMinutes: ${SAFE_MODE_MIN_THRESHOLD_MINUTES:-15}
       AllowedHosts: ${ALLOWED_HOSTS:-*}
       ForwardedHeaders__Enabled: ${FORWARDED_HEADERS_ENABLED:-false}
     ports:

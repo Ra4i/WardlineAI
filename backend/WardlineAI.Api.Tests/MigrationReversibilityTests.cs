@@ -191,6 +191,74 @@ public class MigrationReversibilityTests : IAsyncLifetime
     }
 
     // `where` is always a literal from this file, never input.
+    // WardlineAI stopped sending anything to anyone. One migration drops what the
+    // server kept for alerting and the contact e-mail column, and retires the
+    // "reached_out" badge. Data in the dropped objects is lost for good; Down only
+    // restores structure and the badge definition, never the awards.
+    [Fact]
+    public async Task The_remove_email_migration_drops_alerting_state_and_retires_the_badge_and_reverses()
+    {
+        await using var context = CreateContext();
+        var migrator = context.Database.GetService<IMigrator>();
+
+        await migrator.MigrateAsync("20261125090000_AddSafeModePendingNotice");
+
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO users (id, mode) VALUES ('55555555-5555-5555-5555-555555555555', 'problem');
+            INSERT INTO trusted_contacts (id, user_id, encrypted_name, encrypted_phone_number, encrypted_email)
+            VALUES ('66666666-6666-6666-6666-666666666666', '55555555-5555-5555-5555-555555555555', '', '', '');
+            INSERT INTO safe_mode_statuses (id, user_id, is_active, inactivity_threshold_minutes)
+            VALUES ('aaaaaaaa-2222-2222-2222-222222222222', '55555555-5555-5555-5555-555555555555', true, 30);
+            INSERT INTO safe_mode_contacts (id, safe_mode_status_id, trusted_contact_id)
+            VALUES ('bbbbbbbb-2222-2222-2222-222222222222', 'aaaaaaaa-2222-2222-2222-222222222222', '66666666-6666-6666-6666-666666666666');
+            INSERT INTO sos_events (id, user_id, status) VALUES ('cccccccc-2222-2222-2222-222222222222', '55555555-5555-5555-5555-555555555555', 'triggered');
+            INSERT INTO user_badges (id, user_id, badge_id)
+            VALUES ('dddddddd-2222-2222-2222-222222222222', '55555555-5555-5555-5555-555555555555', '8c4d5e6f-1a2b-4c3d-8e9f-0a1b2c3d4e04'),
+                   ('dddddddd-3333-3333-3333-333333333333', '55555555-5555-5555-5555-555555555555', '8c4d5e6f-1a2b-4c3d-8e9f-0a1b2c3d4e05');
+            """);
+
+        var badgesBefore = await CountAsync(context, "badges");
+
+        await migrator.MigrateAsync();
+
+        var tables = await GetTableNamesAsync(context);
+        Assert.DoesNotContain("sos_events", tables);
+        Assert.DoesNotContain("safe_mode_statuses", tables);
+        Assert.DoesNotContain("safe_mode_contacts", tables);
+        Assert.DoesNotContain("safe_mode_locations", tables);
+
+        Assert.Empty(await ColumnsAsync(context, "trusted_contacts", "encrypted_email"));
+        Assert.Equal(1, await CountAsync(context, "trusted_contacts"));
+
+        Assert.Equal(badgesBefore - 1, await CountAsync(context, "badges"));
+        Assert.Equal(0, await CountAsync(context, "badges WHERE code = 'reached_out'"));
+        Assert.Equal(1, await CountAsync(context, "user_badges"));
+        Assert.Equal(1, await CountAsync(context, "user_badges WHERE badge_id = '8c4d5e6f-1a2b-4c3d-8e9f-0a1b2c3d4e05'"));
+
+        await migrator.MigrateAsync("20261125090000_AddSafeModePendingNotice");
+
+        tables = await GetTableNamesAsync(context);
+        Assert.Contains("sos_events", tables);
+        Assert.Contains("safe_mode_statuses", tables);
+        Assert.Contains("safe_mode_contacts", tables);
+        Assert.Contains("safe_mode_locations", tables);
+        Assert.Equal(0, await CountAsync(context, "sos_events"));
+        Assert.Equal(0, await CountAsync(context, "safe_mode_statuses"));
+
+        Assert.Equal(["encrypted_email"], await ColumnsAsync(context, "trusted_contacts", "encrypted_email"));
+        Assert.Equal(0, await CountAsync(context, "trusted_contacts WHERE encrypted_email IS NOT NULL"));
+
+        // The definition is back, the awards are not.
+        Assert.Equal(1, await CountAsync(context, "badges WHERE code = 'reached_out'"));
+        Assert.Equal(0, await CountAsync(context, "user_badges WHERE badge_id = '8c4d5e6f-1a2b-4c3d-8e9f-0a1b2c3d4e04'"));
+        Assert.Equal(1, await CountAsync(context, "users"));
+
+        // And up again.
+        await migrator.MigrateAsync();
+        Assert.Equal(0, await CountAsync(context, "badges WHERE code = 'reached_out'"));
+    }
+
 #pragma warning disable EF1002
     private static async Task<int> CountEducationAsync(WardlineDbContext context, string where) =>
         (await context.Database
@@ -371,7 +439,7 @@ public class MigrationReversibilityTests : IAsyncLifetime
             VALUES ('88888888-8888-8888-8888-888888888888', '77777777-7777-7777-7777-777777777777', 42.6977, 23.3217);
             """);
 
-        await migrator.MigrateAsync();
+        await migrator.MigrateAsync("20261125090000_AddSafeModePendingNotice");
 
         Assert.Equal(0, await CountAsync(context, "safe_mode_locations"));
         Assert.Equal(
@@ -406,7 +474,7 @@ public class MigrationReversibilityTests : IAsyncLifetime
             VALUES ('aaaaaaaa-1111-1111-1111-111111111111', '99999999-9999-9999-9999-999999999999', true, 30);
             """);
 
-        await migrator.MigrateAsync();
+        await migrator.MigrateAsync("20261125090000_AddSafeModePendingNotice");
 
         Assert.Equal(1, await CountAsync(context, "safe_mode_statuses"));
         Assert.Equal(

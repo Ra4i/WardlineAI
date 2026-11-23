@@ -9,12 +9,6 @@ public abstract class ApiException(string code, string message, int statusCode) 
 public sealed class ValidationException(string message = "The request was invalid.")
     : ApiException(ErrorCodes.Validation, message, StatusCodes.Status400BadRequest);
 
-// Safe Mode cannot be on with nobody to tell. A code of its own, so the app can
-// answer in Bulgarian without reading the English message.
-public sealed class SafeModeNeedsContactException(
-    string message = "Choose at least one trusted contact to turn Safe Mode on.")
-    : ApiException(ErrorCodes.SafeModeNeedsContact, message, StatusCodes.Status400BadRequest);
-
 public sealed class NotFoundException(string message = "The requested resource was not found.")
     : ApiException(ErrorCodes.NotFound, message, StatusCodes.Status404NotFound);
 

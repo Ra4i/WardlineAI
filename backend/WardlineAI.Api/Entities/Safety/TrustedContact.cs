@@ -9,8 +9,6 @@ public class TrustedContact
 
     public byte[] EncryptedPhoneNumber { get; set; } = null!;
 
-    public byte[]? EncryptedEmail { get; set; }
-
     public string? Relationship { get; set; }
     public int Priority { get; set; }
     public DateTimeOffset CreatedAt { get; set; }

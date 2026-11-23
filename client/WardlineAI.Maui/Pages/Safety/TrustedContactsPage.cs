@@ -6,18 +6,16 @@ public sealed class TrustedContactsPage : ContentPage
 {
     private readonly TrustedContactsService _contacts;
     private readonly IConsentStore _consent;
-    private readonly SafeModeLifecycle _safeModeLifecycle;
     private readonly VerticalStackLayout _list = new() { Spacing = 12 };
     private readonly Button _addButton;
 
     private bool _busy;
 
     public TrustedContactsPage(
-        TrustedContactsService contacts, IConsentStore consent, SafeModeLifecycle safeModeLifecycle)
+        TrustedContactsService contacts, IConsentStore consent)
     {
         _contacts = contacts;
         _consent = consent;
-        _safeModeLifecycle = safeModeLifecycle;
 
         Title = SafetyLabels.ContactsTitle;
         Shell.SetNavBarIsVisible(this, true);
@@ -92,12 +90,10 @@ public sealed class TrustedContactsPage : ContentPage
 
         var name = FormEntry(existing?.Name, Keyboard.Default, "trusted-contacts:field:name");
         var phone = FormEntry(existing?.PhoneNumber, Keyboard.Telephone, "trusted-contacts:field:phone");
-        var email = FormEntry(existing?.Email, Keyboard.Email, "trusted-contacts:field:email");
         var relationship = FormEntry(existing?.Relationship, Keyboard.Default, "trusted-contacts:field:relationship");
 
         var nameError = ErrorLabel("trusted-contacts:error:name");
         var phoneError = ErrorLabel("trusted-contacts:error:phone");
-        var emailError = ErrorLabel("trusted-contacts:error:email");
 
         var save = new Button
         {
@@ -109,13 +105,11 @@ public sealed class TrustedContactsPage : ContentPage
         {
             var nameProblem = TrustedContactValidation.NameError(name.Text);
             var phoneProblem = TrustedContactValidation.PhoneError(phone.Text);
-            var emailProblem = TrustedContactValidation.EmailError(email.Text);
 
             ShowError(nameError, nameProblem);
             ShowError(phoneError, phoneProblem);
-            ShowError(emailError, emailProblem);
 
-            if (nameProblem is not null || phoneProblem is not null || emailProblem is not null)
+            if (nameProblem is not null || phoneProblem is not null)
             {
                 return;
             }
@@ -123,7 +117,6 @@ public sealed class TrustedContactsPage : ContentPage
             var input = new TrustedContactInput(
                 name.Text!.Trim(),
                 phone.Text!.Trim(),
-                (email.Text ?? string.Empty).Trim(),
                 (relationship.Text ?? string.Empty).Trim(),
                 existing?.Priority);
 
@@ -149,7 +142,6 @@ public sealed class TrustedContactsPage : ContentPage
                 {
                     Field(SafetyLabels.NamePrompt, name, nameError),
                     Field(SafetyLabels.PhonePrompt, phone, phoneError),
-                    Field(SafetyLabels.EmailPrompt, email, emailError),
                     Field(SafetyLabels.RelationshipPrompt, relationship, null),
                     save,
                     cancel,
@@ -196,9 +188,6 @@ public sealed class TrustedContactsPage : ContentPage
         {
             await _contacts.DeleteAsync(contact.Id);
 
-            // Deleting the last designated contact turns Safe Mode off on the
-            // server; the banner and the location timer must not carry on.
-            await _safeModeLifecycle.RefreshAsync();
             await LoadAsync();
         }
         catch (Exception)

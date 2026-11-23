@@ -67,23 +67,10 @@ public sealed class FakeSessionApi : HttpMessageHandler
     private readonly Dictionary<string, ActionPlan> _plans = [];
 
     private readonly Dictionary<string, List<FakeContact>> _contacts = [];
-    private readonly Dictionary<string, FakeSafeMode> _safeMode = [];
     private int _nextContactId;
 
     private sealed record FakeContact(
-        string Id, string Name, string PhoneNumber, string? Email, string? Relationship, int Priority);
-
-    private sealed class FakeSafeMode
-    {
-        public bool IsActive;
-        public int ThresholdMinutes = 60;
-        public List<string> ContactIds = [];
-        public string? PendingNotice;
-    }
-
-    public List<string> ObservedLocationUpdates { get; } = [];
-
-    public int NoticeDismissals { get; private set; }
+        string Id, string Name, string PhoneNumber, string? Relationship, int Priority);
 
     public List<CrisisResource> CrisisResources { get; set; } =
     [
@@ -91,10 +78,6 @@ public sealed class FakeSessionApi : HttpMessageHandler
     ];
 
     public bool FailCrisisResources { get; set; }
-
-    public bool FailNextSosTrigger { get; set; }
-
-    public int SosTriggers { get; private set; }
 
     public UserPoints Points { get; set; } = new(0, 1);
 
@@ -236,35 +219,10 @@ public sealed class FakeSessionApi : HttpMessageHandler
             case "/trusted-contacts" when request.Method == HttpMethod.Get:
                 return Json(HttpStatusCode.OK, _contacts[userId].OrderBy(c => c.Priority).ToList());
 
-            case "/safe-mode" when request.Method == HttpMethod.Get:
-                return Json(HttpStatusCode.OK, Describe(_safeMode[userId]));
-
-            case "/safe-mode/activate" when request.Method == HttpMethod.Post:
-                return await ActivateSafeModeAsync(userId, request, cancellationToken);
-
-            case "/safe-mode/deactivate" when request.Method == HttpMethod.Post:
-                _safeMode[userId].IsActive = false;
-                _safeMode[userId].PendingNotice = null;
-                return Json(HttpStatusCode.OK, Describe(_safeMode[userId]));
-
-            case "/safe-mode/notice/dismiss" when request.Method == HttpMethod.Post:
-                NoticeDismissals++;
-                _safeMode[userId].PendingNotice = null;
-                return new HttpResponseMessage(HttpStatusCode.NoContent);
-
-            case "/safe-mode/settings" when request.Method == HttpMethod.Patch:
-                return await UpdateSafeModeSettingsAsync(userId, request, cancellationToken);
-
-            case "/safe-mode/location" when request.Method == HttpMethod.Post:
-                return await PostLocationAsync(userId, request, cancellationToken);
-
             case "/crisis-resources" when request.Method == HttpMethod.Get:
                 return FailCrisisResources
                     ? new HttpResponseMessage(HttpStatusCode.InternalServerError)
                     : Json(HttpStatusCode.OK, CrisisResources);
-
-            case "/sos-events" when request.Method == HttpMethod.Post:
-                return TriggerSos();
 
             case "/gamification/points" when request.Method == HttpMethod.Get:
                 return Json(HttpStatusCode.OK, Points);
@@ -596,7 +554,6 @@ public sealed class FakeSessionApi : HttpMessageHandler
         _modes[userId] = null;
         _preferences[userId] = new UserPreferences();
         _contacts[userId] = [];
-        _safeMode[userId] = new FakeSafeMode();
 
         return userId;
     }
@@ -612,7 +569,7 @@ public sealed class FakeSessionApi : HttpMessageHandler
         }
 
         var contact = new FakeContact(
-            $"contact-{++_nextContactId}", input.Name, input.PhoneNumber, input.Email,
+            $"contact-{++_nextContactId}", input.Name, input.PhoneNumber,
             input.Relationship, input.Priority ?? 0);
 
         _contacts[userId].Add(contact);
@@ -646,7 +603,6 @@ public sealed class FakeSessionApi : HttpMessageHandler
         {
             Name = input.Name ?? current.Name,
             PhoneNumber = input.PhoneNumber ?? current.PhoneNumber,
-            Email = input.Email is null ? current.Email : (input.Email.Length == 0 ? null : input.Email),
             Relationship = input.Relationship ?? current.Relationship,
             Priority = input.Priority ?? current.Priority,
         };
@@ -665,87 +621,6 @@ public sealed class FakeSessionApi : HttpMessageHandler
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         }
 
-        // Mirrors the server: deleting the last designated contact turns Safe Mode
-        // off and leaves a notice for the next status load.
-        var state = _safeMode[userId];
-
-        if (state.IsActive && state.ContactIds.Contains(contactId) && state.ContactIds.Count == 1)
-        {
-            state.IsActive = false;
-            state.PendingNotice = "contacts_removed";
-        }
-
-        state.ContactIds.Remove(contactId);
-
-        return new HttpResponseMessage(HttpStatusCode.NoContent);
-    }
-
-    private async Task<HttpResponseMessage> ActivateSafeModeAsync(
-        string userId, HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        var body = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken);
-        var contactIds = body.TryGetProperty("trustedContactIds", out var ids)
-            ? ids.EnumerateArray().Select(id => id.GetString()!).ToList()
-            : [];
-
-        if (contactIds.Count == 0)
-        {
-            // The same shape and code the real API answers with.
-            return Json(HttpStatusCode.BadRequest, new
-            {
-                error = new
-                {
-                    code = "safe_mode_needs_contact",
-                    message = "Choose at least one trusted contact to turn Safe Mode on.",
-                },
-            });
-        }
-
-        var state = _safeMode[userId];
-        state.IsActive = true;
-        state.PendingNotice = null;
-        state.ContactIds = contactIds;
-
-        if (body.TryGetProperty("inactivityThresholdMinutes", out var threshold)
-            && threshold.ValueKind == JsonValueKind.Number)
-        {
-            state.ThresholdMinutes = threshold.GetInt32();
-        }
-
-        return Json(HttpStatusCode.OK, Describe(state));
-    }
-
-    private async Task<HttpResponseMessage> UpdateSafeModeSettingsAsync(
-        string userId, HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        var body = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken);
-        var state = _safeMode[userId];
-
-        if (body.TryGetProperty("inactivityThresholdMinutes", out var threshold)
-            && threshold.ValueKind == JsonValueKind.Number)
-        {
-            state.ThresholdMinutes = threshold.GetInt32();
-        }
-
-        if (body.TryGetProperty("trustedContactIds", out var ids) && ids.ValueKind == JsonValueKind.Array)
-        {
-            state.ContactIds = ids.EnumerateArray().Select(id => id.GetString()!).ToList();
-        }
-
-        return Json(HttpStatusCode.OK, Describe(state));
-    }
-
-    private async Task<HttpResponseMessage> PostLocationAsync(
-        string userId, HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        var body = await request.Content!.ReadAsStringAsync(cancellationToken);
-        ObservedLocationUpdates.Add(body);
-
-        if (!_safeMode[userId].IsActive)
-        {
-            return new HttpResponseMessage(HttpStatusCode.BadRequest);
-        }
-
         return new HttpResponseMessage(HttpStatusCode.NoContent);
     }
 
@@ -754,22 +629,10 @@ public sealed class FakeSessionApi : HttpMessageHandler
         id = contact.Id,
         name = contact.Name,
         phoneNumber = contact.PhoneNumber,
-        email = contact.Email,
         relationship = contact.Relationship,
         priority = contact.Priority,
         createdAt = DateTimeOffset.UtcNow,
         updatedAt = DateTimeOffset.UtcNow,
-    };
-
-    private static object Describe(FakeSafeMode state) => new
-    {
-        isActive = state.IsActive,
-        activatedAt = state.IsActive ? DateTimeOffset.UtcNow : (DateTimeOffset?)null,
-        inactivityThresholdMinutes = state.ThresholdMinutes,
-        minInactivityThresholdMinutes = 15,
-        lastActivityAt = state.IsActive ? DateTimeOffset.UtcNow : (DateTimeOffset?)null,
-        trustedContactIds = state.ContactIds,
-        notice = state.PendingNotice,
     };
 
     private SessionResponse Issue(string userId)
@@ -831,23 +694,6 @@ public sealed class FakeSessionApi : HttpMessageHandler
         _diary.Add((userId, body.ClientEntryId, entry));
 
         return Json(HttpStatusCode.Created, entry);
-    }
-
-    private HttpResponseMessage TriggerSos()
-    {
-        SosTriggers++;
-
-        if (FailNextSosTrigger)
-        {
-            FailNextSosTrigger = false;
-
-            return new HttpResponseMessage(HttpStatusCode.InternalServerError);
-        }
-
-        return Json(
-            HttpStatusCode.Created,
-            new SosEventResult(
-                $"sos-{SosTriggers}", DateTimeOffset.UtcNow, contactNotified: false, notificationStatus: "pending"));
     }
 
     private static HttpResponseMessage Json<T>(HttpStatusCode status, T body) =>

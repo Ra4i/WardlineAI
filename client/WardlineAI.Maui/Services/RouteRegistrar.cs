@@ -16,7 +16,6 @@ public static class RouteRegistrar
         [AppRoutes.Substance] = typeof(SubstancePage),
         [AppRoutes.TrustedContacts] = typeof(TrustedContactsPage),
         [AppRoutes.TrustedContactConsent] = typeof(TrustedContactConsentPage),
-        [AppRoutes.SafeMode] = typeof(SafeModePage),
     };
 
     public static void RegisterAll()

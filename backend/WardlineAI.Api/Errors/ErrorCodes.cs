@@ -13,7 +13,6 @@ public static class ErrorCodes
     // the message, so each gets a code of its own.
     public const string UsernameTaken = "username_taken";
     public const string CredentialsAlreadySet = "credentials_already_set";
-    public const string SafeModeNeedsContact = "safe_mode_needs_contact";
     public const string Unauthorized = "unauthorized";
     public const string Forbidden = "forbidden";
     public const string PayloadTooLarge = "payload_too_large";

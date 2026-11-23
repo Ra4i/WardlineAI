@@ -185,7 +185,6 @@ Then edit `.env` and set:
 | `WARDLINE_DOMAIN` | `your-subdomain.duckdns.org`, no scheme, no path |
 | `CADDY_TLS` | your email address — Let's Encrypt sends expiry notices there |
 | `POSTGRES_PASSWORD`, `JWT_SIGNING_KEY`, `ENCRYPTION_KEY`, `AI_SERVICE_API_KEY` | the four values above |
-| `EMAIL_API_KEY` | a Resend send-only key, or leave empty to run without SOS email |
 
 Every other line in the file is already right. Read the comments beside
 `ENCRYPTION_KEY` before you move on: **that key can never be rotated**, and a

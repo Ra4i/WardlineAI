@@ -80,22 +80,6 @@ public static class ServiceCollectionExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        services.AddOptions<SafeModeOptions>()
-            .Bind(configuration.GetSection(SafeModeOptions.SectionName))
-            .ValidateDataAnnotations()
-            .ValidateOnStart();
-
-        services.AddOptions<SosNotificationOptions>()
-            .Bind(configuration.GetSection(SosNotificationOptions.SectionName))
-            .ValidateDataAnnotations()
-            .ValidateOnStart();
-
-        // No ApiKey is valid: it keeps the logging email stub (AddWardlineSosNotifications).
-        services.AddOptions<EmailOptions>()
-            .Bind(configuration.GetSection(EmailOptions.SectionName))
-            .ValidateDataAnnotations()
-            .ValidateOnStart();
-
         services.AddOptions<RateLimitingOptions>()
             .Bind(configuration.GetSection(RateLimitingOptions.SectionName))
             .ValidateDataAnnotations()
@@ -355,17 +339,6 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    public static IServiceCollection AddWardlineSafety(this IServiceCollection services)
-    {
-        services.AddScoped<IAlertService, SafeModeAlertService>();
-
-        services.AddScoped<SafeModeInactivityService>();
-        services.AddSingleton<SafeModeInactivityCheckJob>();
-        services.AddHostedService(provider => provider.GetRequiredService<SafeModeInactivityCheckJob>());
-
-        return services;
-    }
-
     // Not reachable from any route: only the seed-demo command resolves it.
     public static IServiceCollection AddWardlineDemoSeeding(this IServiceCollection services)
     {
@@ -400,34 +373,6 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    public static IServiceCollection AddWardlineSosNotifications(this IServiceCollection services)
-    {
-        services.AddSingleton<ISmsSender, LoggingSmsSender>();
-
-        services.AddHttpClient<HttpEmailSender>((provider, client) =>
-        {
-            var options = provider.GetRequiredService<IOptions<EmailOptions>>().Value;
-
-            client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", options.ApiKey);
-            // Resend rejects requests without a User-Agent.
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("WardlineAI");
-        });
-
-        // Scoped, not singleton: the typed HttpClient must be re-resolved so its
-        // handler is recycled. The real sender is used only when a key is set.
-        services.AddScoped<IEmailSender>(provider =>
-            provider.GetRequiredService<IOptions<EmailOptions>>().Value.IsConfigured
-                ? provider.GetRequiredService<HttpEmailSender>()
-                : ActivatorUtilities.CreateInstance<LoggingEmailSender>(provider));
-
-        services.AddScoped<SosNotificationService>();
-        services.AddSingleton<SosNotificationQueue>();
-        services.AddHostedService<SosNotificationWorker>();
-
-        return services;
-    }
-
     public static IServiceCollection AddWardlineAccounts(this IServiceCollection services)
     {
         // Singletons: the hasher holds the one decoy hash that makes an unknown
@@ -453,13 +398,7 @@ public static class ServiceCollectionExtensions
 
             options.OnRejected = async (context, cancellationToken) =>
             {
-                var isSafetyCritical = context.HttpContext.Request.Path
-                    .StartsWithSegments("/sos-events", StringComparison.OrdinalIgnoreCase);
-
-                var message = isSafetyCritical
-                    ? "Получаваме много заявки от това устройство в момента. "
-                      + "Ако имаш нужда от спешна помощ, ресурсите за помощ по-долу остават достъпни."
-                    : "Твърде много заявки за кратко време. Изчакай малко и опитай отново.";
+                const string message = "Твърде много заявки за кратко време. Изчакай малко и опитай отново.";
 
                 context.HttpContext.Response.ContentType = "application/json";
 
@@ -522,22 +461,6 @@ public static class ServiceCollectionExtensions
                         PermitLimit = rateLimiting.LoginPermitLimit,
                         Window = TimeSpan.FromSeconds(rateLimiting.LoginWindowSeconds),
                         QueueLimit = 0,
-                    });
-            });
-
-            options.AddPolicy("sos", httpContext =>
-            {
-                var rateLimiting = RateLimitingOptionsFor(httpContext);
-
-                return RateLimitPartition.GetSlidingWindowLimiter(
-                    PartitionKey(httpContext),
-                    _ => new SlidingWindowRateLimiterOptions
-                    {
-                        PermitLimit = rateLimiting.SosPermitLimit,
-                        Window = TimeSpan.FromSeconds(rateLimiting.SosWindowSeconds),
-                        SegmentsPerWindow = 4,
-                        QueueLimit = 0,
-                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
                     });
             });
         });
