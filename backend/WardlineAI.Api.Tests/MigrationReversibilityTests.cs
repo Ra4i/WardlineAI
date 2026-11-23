@@ -126,6 +126,70 @@ public class MigrationReversibilityTests : IAsyncLifetime
         Assert.Equal(0, await CountEducationAsync(context, "true"));
     }
 
+    private const string PreviousMigration = "20261122090000_RemoveSeededEducationContent";
+
+    // Up rewrites the wording of exactly the two school questions (7 and 8:
+    // both prompts, the options of 8) and nothing else; Down restores them.
+    [Fact]
+    public async Task The_wording_migration_changes_only_the_two_school_questions_and_reverses()
+    {
+        await using var context = CreateContext();
+        var migrator = context.Database.GetService<IMigrator>();
+
+        await migrator.MigrateAsync(PreviousMigration);
+
+        var before = await context.Database
+            .SqlQueryRaw<string>("SELECT (id::text || '|' || prompt || '|' || options::text || '|' || display_order || '|' || is_active) AS \"Value\" FROM risk_assessment_questions ORDER BY id")
+            .ToListAsync();
+        Assert.Equal(12, before.Count);
+
+        await migrator.MigrateAsync();
+
+        var after = await context.Database
+            .SqlQueryRaw<string>("SELECT (id::text || '|' || prompt || '|' || options::text || '|' || display_order || '|' || is_active) AS \"Value\" FROM risk_assessment_questions ORDER BY id")
+            .ToListAsync();
+
+        var changed = before.Zip(after).Where(pair => pair.First != pair.Second).ToList();
+        Assert.Equal(2, changed.Count);
+        Assert.All(changed, pair => Assert.Contains("-7e6f5a4b000", pair.First));
+        Assert.Equal(
+            ["3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0007", "3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0008"],
+            changed.Select(pair => pair.Second.Split('|')[0]).ToList());
+
+        Assert.Equal(
+            "Колко често отсъстваш от училище/работа без основателна причина?",
+            (await context.Database.SqlQueryRaw<string>("SELECT prompt AS \"Value\" FROM risk_assessment_questions WHERE id = '3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0007'").ToListAsync()).Single());
+
+        var q8 = changed[1].Second.Split('|');
+        Assert.Equal("Кое описва най-добре положението ти в училище/работа сега?", q8[1]);
+        Assert.Contains("Имам проблеми с колегите/съучениците", q8[2]);
+        Assert.Contains("Имам проблеми с отсъствията и/или дисциплината", q8[2]);
+
+        // The option values (the scored part) are unchanged.
+        Assert.Equal(
+            [0, 1, 2, 3],
+            System.Text.Json.JsonDocument.Parse(q8[2]).RootElement.EnumerateArray()
+                .Select(o => o.GetProperty("value").GetInt32()).ToList());
+
+        await migrator.MigrateAsync(PreviousMigration);
+
+        var restored = await context.Database
+            .SqlQueryRaw<string>("SELECT (id::text || '|' || prompt || '|' || options::text || '|' || display_order || '|' || is_active) AS \"Value\" FROM risk_assessment_questions ORDER BY id")
+            .ToListAsync();
+        Assert.Equal(before, restored);
+    }
+
+    // The model has no pending changes after all migrations: the exact check
+    // that crashed the API at startup when the seed changed without a migration.
+    [Fact]
+    public async Task The_model_has_no_pending_changes_after_the_last_migration()
+    {
+        await using var context = CreateContext();
+        await context.Database.MigrateAsync();
+
+        Assert.False(context.Database.HasPendingModelChanges());
+    }
+
     // `where` is always a literal from this file, never input.
 #pragma warning disable EF1002
     private static async Task<int> CountEducationAsync(WardlineDbContext context, string where) =>

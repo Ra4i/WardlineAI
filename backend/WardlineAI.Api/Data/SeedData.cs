@@ -295,7 +295,7 @@ public static class SeedData
             {
                 Id = Guid.Parse("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0007"),
                 Dimension = RiskDimension.SchoolProblems,
-                Prompt = "Колко често отсъстваш от училище без основателна причина?",
+                Prompt = "Колко често отсъстваш от училище/работа без основателна причина?",
                 Kind = QuestionKinds.Scale,
                 Options =
                 [
@@ -313,13 +313,13 @@ public static class SeedData
             {
                 Id = Guid.Parse("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0008"),
                 Dimension = RiskDimension.SchoolProblems,
-                Prompt = "Кое описва най-добре положението ти в училище сега?",
+                Prompt = "Кое описва най-добре положението ти в училище/работа сега?",
                 Kind = QuestionKinds.Choice,
                 Options =
                 [
                     new QuestionOption(0, "Справям се добре"),
-                    new QuestionOption(1, "Имам проблеми с оценките"),
-                    new QuestionOption(2, "Имам проблеми с поведението"),
+                    new QuestionOption(1, "Имам проблеми с колегите/съучениците"),
+                    new QuestionOption(2, "Имам проблеми с отсъствията и/или дисциплината"),
                     new QuestionOption(3, "Не ходя редовно"),
                 ],
                 DisplayOrder = 80,
