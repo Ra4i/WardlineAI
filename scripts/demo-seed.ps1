@@ -96,7 +96,7 @@ Open the app and choose a mode on the first screen, then run this again.
 
         Write-Host ''
         Write-Detail 'If the one above is not the phone you just set up, stop and pass -UserId instead.'
-        Confirm-Action -Question "Seed $UserId?"
+        Confirm-Action -Question "Seed ${UserId}?"
     }
 }
 else {
