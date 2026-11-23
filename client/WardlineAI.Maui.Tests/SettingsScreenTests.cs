@@ -8,7 +8,6 @@ public class SettingsScreenTests
     [InlineData(SettingsLabels.Mode, "Режим")]
     [InlineData(SettingsLabels.Language, "Език")]
     [InlineData(SettingsLabels.Notifications, "Известия")]
-    [InlineData(SettingsLabels.SafeMode, "Стартирай в безопасен режим")]
     [InlineData(SettingsLabels.AppLock, "Заключване на приложението")]
     public void Every_field_label_is_the_bulgarian_wording(string actual, string expected)
     {
@@ -62,12 +61,24 @@ public class SettingsScreenTests
             AppModes.All.Select(ModeLabels.For));
     }
 
+    // "Стартирай в безопасен режим" saved a preference nothing read, so it
+    // promised behaviour the app never had. The server field stays; the toggle is gone.
+    [Fact]
+    public void There_is_no_start_in_safe_mode_toggle_because_nothing_acts_on_it()
+    {
+        var xaml = Xaml();
+
+        Assert.DoesNotContain("SafeModeSwitch", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("OnSafeModeToggled", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Стартирай в безопасен режим", xaml, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void The_fields_are_in_the_order_the_spec_requires()
     {
         var xaml = Xaml();
 
-        string[] fields = ["Mode", "Language", "Notifications", "SafeMode", "AppLock"];
+        string[] fields = ["Mode", "Language", "Notifications", "AppLock"];
 
         var positions = fields.Select(field =>
         {
@@ -122,7 +133,6 @@ public class SettingsScreenTests
         SettingsLabels.Mode,
         SettingsLabels.Language,
         SettingsLabels.Notifications,
-        SettingsLabels.SafeMode,
         SettingsLabels.AppLock,
     ];
 

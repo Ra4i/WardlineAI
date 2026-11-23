@@ -32,7 +32,7 @@ public class SafeModeServiceTests
     {
         var services = await SignedInAsync();
 
-        await Assert.ThrowsAsync<HttpRequestException>(
+        await Assert.ThrowsAsync<SafeModeNeedsContactException>(
             () => services.SafeMode.ActivateAsync([], null));
     }
 

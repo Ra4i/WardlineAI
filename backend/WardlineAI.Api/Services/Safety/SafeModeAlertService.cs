@@ -3,15 +3,19 @@ using WardlineAI.Api.Data;
 
 namespace WardlineAI.Api.Services.Safety;
 
+// Records the inactivity alert and hands delivery to the same queue the SOS
+// button uses, so a slow or retrying email provider cannot hold up the sweep
+// (and with it every other user's alert).
 public sealed class SafeModeAlertService(
     WardlineDbContext database,
-    SosNotificationService notifications,
+    SosNotificationQueue queue,
     TimeProvider clock) : IAlertService
 {
     public async Task SendInactivityAlertAsync(Guid userId, CancellationToken cancellationToken = default)
     {
-        var hasTrustedContact = await database.TrustedContacts
-            .AnyAsync(contact => contact.UserId == userId, cancellationToken);
+        // Only the contacts the person designated for Safe Mode are alerted.
+        var hasDesignatedContact = await database.SafeModeContacts
+            .AnyAsync(designated => designated.SafeModeStatus.UserId == userId, cancellationToken);
 
         var sosEvent = new SosEvent
         {
@@ -19,7 +23,7 @@ public sealed class SafeModeAlertService(
             Status = SosEventStatuses.Triggered,
             Details = SosEventSources.SafeModeInactivity,
             TriggeredAt = clock.GetUtcNow(),
-            NotificationStatus = hasTrustedContact
+            NotificationStatus = hasDesignatedContact
                 ? SosNotificationStatuses.Pending
                 : SosNotificationStatuses.NotApplicable,
         };
@@ -27,9 +31,12 @@ public sealed class SafeModeAlertService(
         database.SosEvents.Add(sosEvent);
         await database.SaveChangesAsync(cancellationToken);
 
-        if (hasTrustedContact)
+        // A full queue drops the event (and logs it); record that honestly
+        // instead of leaving it "pending" forever.
+        if (hasDesignatedContact && !queue.Enqueue(sosEvent.Id))
         {
-            await notifications.NotifyAsync(sosEvent.Id, cancellationToken);
+            sosEvent.NotificationStatus = SosNotificationStatuses.Failed;
+            await database.SaveChangesAsync(cancellationToken);
         }
     }
 }

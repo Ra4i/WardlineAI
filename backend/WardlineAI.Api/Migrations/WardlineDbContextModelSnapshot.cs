@@ -1442,13 +1442,15 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnName("id")
                         .HasDefaultValueSql("gen_random_uuid()");
 
-                    b.Property<double>("Latitude")
-                        .HasColumnType("double precision")
-                        .HasColumnName("latitude");
+                    b.Property<byte[]>("EncryptedLatitude")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("encrypted_latitude");
 
-                    b.Property<double>("Longitude")
-                        .HasColumnType("double precision")
-                        .HasColumnName("longitude");
+                    b.Property<byte[]>("EncryptedLongitude")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("encrypted_longitude");
 
                     b.Property<DateTimeOffset>("RecordedAt")
                         .ValueGeneratedOnAdd()
@@ -1499,6 +1501,11 @@ namespace WardlineAI.Api.Migrations
                     b.Property<DateTimeOffset?>("LastAlertSentAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_alert_sent_at");
+
+                    b.Property<string>("PendingNotice")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("pending_notice");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()

@@ -78,6 +78,10 @@ public static class MauiProgram
         builder.Services.AddSingleton<SubstanceDirectory>();
 
         builder.Services.AddSingleton<SafeModeLocationTimer>();
+        builder.Services.AddSingleton(provider => new SafeModeLifecycle(
+            provider.GetRequiredService<SafeModeService>(),
+            provider.GetRequiredService<SafeModeLocationTimer>(),
+            SafeModeIndicator.Instance));
 
         builder.Services.AddSingleton<IChatConnectionFactory, SignalRChatConnectionFactory>();
         builder.Services.AddSingleton<ChatService>();

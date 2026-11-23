@@ -30,16 +30,15 @@ public static class SafetyLabels
     public const string SosContactNotified = "Довереният контакт е уведомен.";
 
     public const string ConsentTitle = "Преди да добавиш доверен контакт";
-    public const string ConsentBody =
-        "Доверен контакт ще бъде уведомен, ако използваш SOS. "
-        + "Ако включиш Безопасен режим, той ще може да вижда местоположението "
-        + "ти само докато режимът е включен — никога след това.";
+    public const string ConsentBody = ConsentSosItem + " " + ConsentLocationItem;
     public const string ConsentSosHeading = "Известие при SOS";
     public const string ConsentSosItem = "Доверен контакт ще бъде уведомен, ако използваш SOS.";
     public const string ConsentLocationHeading = "Местоположение";
     public const string ConsentLocationItem =
-        "Ако включиш Безопасен режим, той ще може да вижда местоположението "
-        + "ти само докато режимът е включен — никога след това.";
+        "Ако включиш Безопасен режим и не покажеш активност в приложението през "
+        + "избраното от теб време, посочените от теб контакти ще бъдат уведомени и "
+        + "ще получат последното известно ти местоположение. Местоположението не се "
+        + "следи на живо и се изтрива, когато изключиш Безопасен режим.";
     public const string ConsentAccept = "Разбирам, продължи";
     public const string ConsentDecline = "Назад";
 
@@ -47,10 +46,20 @@ public static class SafetyLabels
     public const string SafeModeOn = "Безопасен режим е включен";
     public const string SafeModeOff = "Безопасен режим е изключен";
     public const string SafeModeExplanation =
-        "Докато е включен, избраните от теб доверени контакти могат да виждат "
-        + "местоположението ти. Изключваш го по всяко време.";
+        "Ако не покажеш активност за избраното време, доверените ти контакти ще бъдат "
+        + "уведомени и ще получат последното известно ти местоположение. "
+        + "Местоположението не се следи на живо.";
+    public const string SafeModeLocationOnlyWhileOpen =
+        "Местоположението се изпраща само докато приложението е отворено. Ако не го "
+        + "отваряш, няма да се обновява, а контактите ще бъдат уведомени след избраното време. "
+        + "Когато изключиш Безопасен режим, запазеното местоположение се изтрива.";
+    public const string SafeModeThresholdMinimum = "Минимум: {0} минути";
     public const string SafeModeNeedsContact =
         "Добави поне един доверен контакт, за да включиш Безопасен режим.";
+    public const string SafeModeContactsRemoved =
+        "Безопасен режим беше изключен, защото изтри последния си доверен контакт, "
+        + "а няма кого да известим. Запазеното местоположение също е изтрито. "
+        + "Добави контакт и включи режима отново.";
     public const string SafeModePermissionDenied =
         "Безопасен режим се нуждае от достъп до местоположението, за да работи. "
         + "Разреши достъп от настройките на телефона и опитай пак.";

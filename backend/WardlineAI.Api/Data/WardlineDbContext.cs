@@ -467,6 +467,7 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
         {
             entity.ToTable("safe_mode_statuses");
             entity.Property(e => e.IsActive).HasDefaultValue(false);
+            entity.Property(e => e.PendingNotice).HasMaxLength(32);
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
 
             entity.HasOne(e => e.User)
@@ -500,6 +501,8 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
         modelBuilder.Entity<SafeModeLocation>(entity =>
         {
             entity.ToTable("safe_mode_locations");
+            entity.Property(e => e.EncryptedLatitude).HasColumnType("bytea").IsRequired();
+            entity.Property(e => e.EncryptedLongitude).HasColumnType("bytea").IsRequired();
             entity.Property(e => e.RecordedAt).HasDefaultValueSql("now()");
 
             entity.HasOne(e => e.User)

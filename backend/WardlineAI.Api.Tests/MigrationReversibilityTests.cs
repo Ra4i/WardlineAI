@@ -352,6 +352,97 @@ public class MigrationReversibilityTests : IAsyncLifetime
     private static Task<int> CountUsersAsync(WardlineDbContext context) =>
         context.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM users").SingleAsync();
 
+    // The Safe Mode location changes from two plain doubles to encrypted columns.
+    // A plain row from before cannot be encrypted in SQL, so Up drops it (the app
+    // writes a fresh encrypted one on its next ping) -- and, importantly, no
+    // plain coordinate survives in the table.
+    [Fact]
+    public async Task The_location_encryption_migration_drops_plain_rows_and_reverses()
+    {
+        await using var context = CreateContext();
+        var migrator = context.Database.GetService<IMigrator>();
+
+        await migrator.MigrateAsync("20261109144303_EncryptChatContent");
+
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO users (id, mode) VALUES ('77777777-7777-7777-7777-777777777777', 'problem');
+            INSERT INTO safe_mode_locations (id, user_id, latitude, longitude)
+            VALUES ('88888888-8888-8888-8888-888888888888', '77777777-7777-7777-7777-777777777777', 42.6977, 23.3217);
+            """);
+
+        await migrator.MigrateAsync();
+
+        Assert.Equal(0, await CountAsync(context, "safe_mode_locations"));
+        Assert.Equal(
+            ["encrypted_latitude", "encrypted_longitude"],
+            await ColumnsAsync(context, "safe_mode_locations", "encrypted_latitude", "encrypted_longitude", "latitude", "longitude"));
+
+        await migrator.MigrateAsync("20261109144303_EncryptChatContent");
+
+        Assert.Equal(
+            ["latitude", "longitude"],
+            await ColumnsAsync(context, "safe_mode_locations", "encrypted_latitude", "encrypted_longitude", "latitude", "longitude"));
+
+        // And up again, leaving the user untouched throughout.
+        await migrator.MigrateAsync();
+        Assert.Equal(1, await CountAsync(context, "users"));
+    }
+
+    // The notice column is new and nullable: a user already in Safe Mode keeps
+    // their row, with no notice, and Down removes only the column.
+    [Fact]
+    public async Task The_pending_notice_migration_keeps_existing_rows_and_reverses()
+    {
+        await using var context = CreateContext();
+        var migrator = context.Database.GetService<IMigrator>();
+
+        await migrator.MigrateAsync("20261124090000_EncryptSafeModeLocation");
+
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO users (id, mode) VALUES ('99999999-9999-9999-9999-999999999999', 'problem');
+            INSERT INTO safe_mode_statuses (id, user_id, is_active, inactivity_threshold_minutes)
+            VALUES ('aaaaaaaa-1111-1111-1111-111111111111', '99999999-9999-9999-9999-999999999999', true, 30);
+            """);
+
+        await migrator.MigrateAsync();
+
+        Assert.Equal(1, await CountAsync(context, "safe_mode_statuses"));
+        Assert.Equal(
+            ["pending_notice"],
+            await ColumnsAsync(context, "safe_mode_statuses", "pending_notice"));
+        Assert.Equal(
+            0,
+            (await context.Database
+                .SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM safe_mode_statuses WHERE pending_notice IS NOT NULL")
+                .ToListAsync()).Single());
+
+        await migrator.MigrateAsync("20261124090000_EncryptSafeModeLocation");
+
+        Assert.Empty(await ColumnsAsync(context, "safe_mode_statuses", "pending_notice"));
+        Assert.Equal(1, await CountAsync(context, "safe_mode_statuses"));
+    }
+
+#pragma warning disable EF1002
+    private static async Task<int> CountAsync(WardlineDbContext context, string table) =>
+        (await context.Database
+            .SqlQueryRaw<int>($"SELECT count(*)::int AS \"Value\" FROM {table}")
+            .ToListAsync()).Single();
+#pragma warning restore EF1002
+
+    private static async Task<List<string>> ColumnsAsync(
+        WardlineDbContext context, string table, params string[] candidates)
+    {
+        var present = await context.Database
+            .SqlQueryRaw<string>(
+                "SELECT column_name AS \"Value\" FROM information_schema.columns WHERE table_name = {0} ORDER BY column_name",
+                table)
+            .ToListAsync();
+
+        return [.. present.Where(candidates.Contains)];
+    }
+
     private static async Task<List<string>> GetTableNamesAsync(WardlineDbContext context)
     {
         var connection = context.Database.GetDbConnection();
