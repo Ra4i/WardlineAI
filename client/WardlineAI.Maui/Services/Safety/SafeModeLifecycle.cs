@@ -17,6 +17,12 @@ public sealed class SafeModeLifecycle(
     public Task OnResumeAsync(CancellationToken cancellationToken = default) =>
         SyncAsync(reportNow: true, cancellationToken);
 
+    // After something that can change the server answer without this device
+    // asking for it (deleting a trusted contact): bring the banner and timer in
+    // step, without reporting a location.
+    public Task RefreshAsync(CancellationToken cancellationToken = default) =>
+        SyncAsync(reportNow: false, cancellationToken);
+
     private async Task SyncAsync(bool reportNow, CancellationToken cancellationToken)
     {
         SafeModeStatus status;

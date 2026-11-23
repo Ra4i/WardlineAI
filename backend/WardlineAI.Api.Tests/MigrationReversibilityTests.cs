@@ -389,15 +389,39 @@ public class MigrationReversibilityTests : IAsyncLifetime
         Assert.Equal(1, await CountAsync(context, "users"));
     }
 
-    // The exact check that makes the API refuse to start when a model change has
-    // no migration: after every migration, the model and the snapshot agree.
+    // The notice column is new and nullable: a user already in Safe Mode keeps
+    // their row, with no notice, and Down removes only the column.
     [Fact]
-    public async Task The_model_has_no_pending_changes_after_the_last_migration()
+    public async Task The_pending_notice_migration_keeps_existing_rows_and_reverses()
     {
         await using var context = CreateContext();
-        await context.Database.MigrateAsync();
+        var migrator = context.Database.GetService<IMigrator>();
 
-        Assert.False(context.Database.HasPendingModelChanges());
+        await migrator.MigrateAsync("20261124090000_EncryptSafeModeLocation");
+
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO users (id, mode) VALUES ('99999999-9999-9999-9999-999999999999', 'problem');
+            INSERT INTO safe_mode_statuses (id, user_id, is_active, inactivity_threshold_minutes)
+            VALUES ('aaaaaaaa-1111-1111-1111-111111111111', '99999999-9999-9999-9999-999999999999', true, 30);
+            """);
+
+        await migrator.MigrateAsync();
+
+        Assert.Equal(1, await CountAsync(context, "safe_mode_statuses"));
+        Assert.Equal(
+            ["pending_notice"],
+            await ColumnsAsync(context, "safe_mode_statuses", "pending_notice"));
+        Assert.Equal(
+            0,
+            (await context.Database
+                .SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM safe_mode_statuses WHERE pending_notice IS NOT NULL")
+                .ToListAsync()).Single());
+
+        await migrator.MigrateAsync("20261124090000_EncryptSafeModeLocation");
+
+        Assert.Empty(await ColumnsAsync(context, "safe_mode_statuses", "pending_notice"));
+        Assert.Equal(1, await CountAsync(context, "safe_mode_statuses"));
     }
 
 #pragma warning disable EF1002

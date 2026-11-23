@@ -33,6 +33,159 @@ public class SafeModeEndpointTests(PostgresFixture fixture)
             "/safe-mode/activate", new { trustedContactIds = Array.Empty<string>() });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        // A code of its own, so the app can answer in Bulgarian, and a message
+        // that says what to do rather than naming a JSON field.
+        var body = await response.Content.ReadAsStringAsync();
+        using var json = System.Text.Json.JsonDocument.Parse(body);
+        var error = json.RootElement.GetProperty("error");
+        Assert.Equal("safe_mode_needs_contact", error.GetProperty("code").GetString());
+        Assert.Equal("Choose at least one trusted contact to turn Safe Mode on.", error.GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public async Task Activating_without_the_list_at_all_is_the_same_clear_refusal()
+    {
+        using var factory = CreateFactory();
+        var client = await CreateSignedInClientAsync(factory);
+
+        var response = await client.PostAsJsonAsync("/safe-mode/activate", new { });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("safe_mode_needs_contact", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Settings_cannot_empty_the_designated_contacts()
+    {
+        using var factory = CreateFactory();
+        var client = await CreateSignedInClientAsync(factory);
+        var contact = await CreateContactAsync(client);
+        await ActivateAsync(client, contact.Id);
+
+        var response = await client.PatchAsJsonAsync(
+            "/safe-mode/settings", new { trustedContactIds = Array.Empty<string>() });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("safe_mode_needs_contact", await response.Content.ReadAsStringAsync());
+        Assert.True((await client.GetFromJsonAsync<SafeModeStatusResponse>("/safe-mode"))!.IsActive);
+    }
+
+    [Fact]
+    public async Task Deleting_the_last_designated_contact_turns_safe_mode_off_and_deletes_the_location()
+    {
+        using var factory = CreateFactory();
+        var client = await CreateSignedInClientAsync(factory);
+        var only = await CreateContactAsync(client);
+        var userId = await UserIdOfAsync(client);
+
+        await ActivateAsync(client, only.Id);
+        await client.PostAsJsonAsync("/safe-mode/location", new { latitude = 42.7, longitude = 23.3 });
+
+        var deleted = await client.DeleteAsync($"/trusted-contacts/{only.Id}");
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+
+        var status = (await client.GetFromJsonAsync<SafeModeStatusResponse>("/safe-mode"))!;
+        Assert.False(status.IsActive);
+        Assert.Null(status.ActivatedAt);
+        Assert.Null(status.LastActivityAt);
+        Assert.Empty(status.TrustedContactIds);
+        Assert.Equal("contacts_removed", status.Notice);
+
+        await using var context = fixture.CreateContext();
+        Assert.False(await context.SafeModeLocations.AnyAsync(l => l.UserId == userId));
+
+        // A location ping is refused now, as for any inactive Safe Mode.
+        var ping = await client.PostAsJsonAsync("/safe-mode/location", new { latitude = 1.0, longitude = 1.0 });
+        Assert.Equal(HttpStatusCode.BadRequest, ping.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_notice_is_shown_on_every_load_until_dismissed_and_then_gone()
+    {
+        using var factory = CreateFactory();
+        var client = await CreateSignedInClientAsync(factory);
+        var only = await CreateContactAsync(client);
+        await ActivateAsync(client, only.Id);
+        await client.DeleteAsync($"/trusted-contacts/{only.Id}");
+
+        // A status load that shows no screen (the launch sync) must not use it up.
+        Assert.Equal("contacts_removed", (await client.GetFromJsonAsync<SafeModeStatusResponse>("/safe-mode"))!.Notice);
+        Assert.Equal("contacts_removed", (await client.GetFromJsonAsync<SafeModeStatusResponse>("/safe-mode"))!.Notice);
+
+        var dismissed = await client.PostAsync("/safe-mode/notice/dismiss", null);
+        Assert.Equal(HttpStatusCode.NoContent, dismissed.StatusCode);
+
+        Assert.Null((await client.GetFromJsonAsync<SafeModeStatusResponse>("/safe-mode"))!.Notice);
+    }
+
+    [Fact]
+    public async Task Turning_safe_mode_on_again_clears_a_pending_notice()
+    {
+        using var factory = CreateFactory();
+        var client = await CreateSignedInClientAsync(factory);
+        var first = await CreateContactAsync(client);
+        await ActivateAsync(client, first.Id);
+        await client.DeleteAsync($"/trusted-contacts/{first.Id}");
+
+        var second = await CreateContactAsync(client);
+        await ActivateAsync(client, second.Id);
+
+        var status = (await client.GetFromJsonAsync<SafeModeStatusResponse>("/safe-mode"))!;
+        Assert.True(status.IsActive);
+        Assert.Null(status.Notice);
+    }
+
+    [Fact]
+    public async Task Deleting_one_of_several_designated_contacts_leaves_safe_mode_on_with_no_notice()
+    {
+        using var factory = CreateFactory();
+        var client = await CreateSignedInClientAsync(factory);
+        var first = await CreateContactAsync(client);
+        var second = await CreateContactAsync(client);
+        var userId = await UserIdOfAsync(client);
+
+        await client.PostAsJsonAsync(
+            "/safe-mode/activate", new { trustedContactIds = new[] { first.Id, second.Id } });
+        await client.PostAsJsonAsync("/safe-mode/location", new { latitude = 1.0, longitude = 1.0 });
+
+        await client.DeleteAsync($"/trusted-contacts/{first.Id}");
+
+        var status = (await client.GetFromJsonAsync<SafeModeStatusResponse>("/safe-mode"))!;
+        Assert.True(status.IsActive);
+        Assert.Equal([second.Id], status.TrustedContactIds);
+        Assert.Null(status.Notice);
+
+        await using var context = fixture.CreateContext();
+        Assert.True(await context.SafeModeLocations.AnyAsync(l => l.UserId == userId));
+    }
+
+    [Fact]
+    public async Task Deleting_a_contact_that_is_not_designated_leaves_safe_mode_alone()
+    {
+        using var factory = CreateFactory();
+        var client = await CreateSignedInClientAsync(factory);
+        var designated = await CreateContactAsync(client);
+        var other = await CreateContactAsync(client);
+        await ActivateAsync(client, designated.Id);
+
+        await client.DeleteAsync($"/trusted-contacts/{other.Id}");
+
+        var status = (await client.GetFromJsonAsync<SafeModeStatusResponse>("/safe-mode"))!;
+        Assert.True(status.IsActive);
+        Assert.Null(status.Notice);
+    }
+
+    [Fact]
+    public async Task Deleting_a_contact_while_safe_mode_is_off_leaves_no_notice()
+    {
+        using var factory = CreateFactory();
+        var client = await CreateSignedInClientAsync(factory);
+        var contact = await CreateContactAsync(client);
+
+        await client.DeleteAsync($"/trusted-contacts/{contact.Id}");
+
+        Assert.Null((await client.GetFromJsonAsync<SafeModeStatusResponse>("/safe-mode"))!.Notice);
     }
 
     [Fact]

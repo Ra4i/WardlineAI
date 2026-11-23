@@ -467,6 +467,7 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
         {
             entity.ToTable("safe_mode_statuses");
             entity.Property(e => e.IsActive).HasDefaultValue(false);
+            entity.Property(e => e.PendingNotice).HasMaxLength(32);
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
 
             entity.HasOne(e => e.User)

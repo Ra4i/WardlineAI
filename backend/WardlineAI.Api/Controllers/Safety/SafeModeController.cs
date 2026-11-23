@@ -63,6 +63,7 @@ public class SafeModeController(
         // lets the inactivity job alert again.
         status.LastActivityAt = now;
         status.LastAlertSentAt = null;
+        status.PendingNotice = null;
         status.UpdatedAt = now;
 
         ReplaceDesignatedContacts(status, contactIds);
@@ -85,11 +86,8 @@ public class SafeModeController(
             return Ok(Describe(status, _options.DefaultInactivityThresholdMinutes));
         }
 
-        status.IsActive = false;
-        status.ActivatedAt = null;
-        status.LastActivityAt = null;
-        status.LastAlertSentAt = null;
-        status.UpdatedAt = clock.GetUtcNow();
+        status.Deactivate(clock.GetUtcNow());
+        status.PendingNotice = null;
 
         // Turning Safe Mode off also deletes the stored location.
         var location = await database.SafeModeLocations
@@ -103,6 +101,23 @@ public class SafeModeController(
         await database.SaveChangesAsync(cancellationToken);
 
         return Ok(Describe(status));
+    }
+
+    // The app has shown the "contacts removed" notice; stop sending it.
+    [HttpPost("notice/dismiss")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> DismissNotice(CancellationToken cancellationToken)
+    {
+        var userId = currentUser.RequireUserId();
+
+        await database.SafeModeStatuses
+            .Where(status => status.UserId == userId && status.PendingNotice != null)
+            .ExecuteUpdateAsync(
+                update => update.SetProperty(status => status.PendingNotice, (string?)null),
+                cancellationToken);
+
+        return NoContent();
     }
 
     [HttpPatch("settings")]
@@ -193,7 +208,7 @@ public class SafeModeController(
     {
         if (rawIds is null || rawIds.Count == 0)
         {
-            throw new ValidationException("At least one trustedContactId is required.");
+            throw new SafeModeNeedsContactException();
         }
 
         var parsed = new List<Guid>();
@@ -269,5 +284,6 @@ public class SafeModeController(
                 _options.EffectiveThreshold(status.InactivityThresholdMinutes),
                 _options.MinInactivityThresholdMinutes,
                 status.LastActivityAt,
-                [.. status.DesignatedContacts.Select(contact => contact.TrustedContactId.ToString())]);
+                [.. status.DesignatedContacts.Select(contact => contact.TrustedContactId.ToString())],
+                status.PendingNotice);
 }

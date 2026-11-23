@@ -137,6 +137,33 @@ public partial class TrustedContactsController(
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
         var contact = await LoadAsync(id, cancellationToken);
+        var userId = contact.UserId;
+
+        // Safe Mode with nobody to tell is a promise nobody can keep. If this was
+        // the last designated contact, turn Safe Mode off and delete the stored
+        // location, in the same save as the delete, and leave a notice for the
+        // app to show.
+        var safeMode = await database.SafeModeStatuses
+            .Include(status => status.DesignatedContacts)
+            .FirstOrDefaultAsync(status => status.UserId == userId, cancellationToken);
+
+        if (safeMode is { IsActive: true }
+            && safeMode.DesignatedContacts.Any(designated => designated.TrustedContactId == id)
+            && safeMode.DesignatedContacts.All(designated => designated.TrustedContactId == id))
+        {
+            safeMode.Deactivate(clock.GetUtcNow());
+            safeMode.PendingNotice = SafeModeNotices.ContactsRemoved;
+
+            var location = await database.SafeModeLocations
+                .FirstOrDefaultAsync(l => l.UserId == userId, cancellationToken);
+
+            if (location is not null)
+            {
+                database.SafeModeLocations.Remove(location);
+            }
+
+            logger.LogInformation("Safe Mode turned off: the last designated contact was deleted.");
+        }
 
         database.TrustedContacts.Remove(contact);
         await database.SaveChangesAsync(cancellationToken);

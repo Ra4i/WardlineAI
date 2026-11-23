@@ -6,15 +6,18 @@ public sealed class TrustedContactsPage : ContentPage
 {
     private readonly TrustedContactsService _contacts;
     private readonly IConsentStore _consent;
+    private readonly SafeModeLifecycle _safeModeLifecycle;
     private readonly VerticalStackLayout _list = new() { Spacing = 12 };
     private readonly Button _addButton;
 
     private bool _busy;
 
-    public TrustedContactsPage(TrustedContactsService contacts, IConsentStore consent)
+    public TrustedContactsPage(
+        TrustedContactsService contacts, IConsentStore consent, SafeModeLifecycle safeModeLifecycle)
     {
         _contacts = contacts;
         _consent = consent;
+        _safeModeLifecycle = safeModeLifecycle;
 
         Title = SafetyLabels.ContactsTitle;
         Shell.SetNavBarIsVisible(this, true);
@@ -192,6 +195,10 @@ public sealed class TrustedContactsPage : ContentPage
         try
         {
             await _contacts.DeleteAsync(contact.Id);
+
+            // Deleting the last designated contact turns Safe Mode off on the
+            // server; the banner and the location timer must not carry on.
+            await _safeModeLifecycle.RefreshAsync();
             await LoadAsync();
         }
         catch (Exception)

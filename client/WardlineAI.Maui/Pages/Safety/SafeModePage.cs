@@ -175,8 +175,17 @@ public sealed class SafeModePage : ContentPage
         try
         {
             _availableContacts = await _contacts.ListAsync();
-            Bind(await _safeMode.GetStatusAsync());
-            ShowMessage(null);
+
+            var status = await _safeMode.GetStatusAsync();
+            Bind(status);
+
+            var notice = SafeModeMessages.ForNotice(status);
+            ShowMessage(notice);
+
+            if (notice is not null)
+            {
+                await DismissNoticeAsync();
+            }
         }
         catch (Exception)
         {
@@ -262,10 +271,23 @@ public sealed class SafeModePage : ContentPage
             Bind(status);
             ShowMessage(null);
         }
-        catch (Exception)
+        catch (Exception failure)
         {
             RevertToggle(false);
-            ShowMessage(SafetyLabels.SafeModeActionFailed);
+            ShowMessage(SafeModeMessages.ForFailure(failure));
+        }
+    }
+
+    // The notice is on screen; tell the server so it is not shown again. If this
+    // fails the notice simply comes back next time, which is the safe direction.
+    private async Task DismissNoticeAsync()
+    {
+        try
+        {
+            await _safeMode.DismissNoticeAsync();
+        }
+        catch (Exception)
+        {
         }
     }
 
@@ -296,9 +318,9 @@ public sealed class SafeModePage : ContentPage
         {
             Bind(await _safeMode.UpdateSettingsAsync(trustedContactIds: null, minutes));
         }
-        catch (Exception)
+        catch (Exception failure)
         {
-            ShowMessage(SafetyLabels.SafeModeActionFailed);
+            ShowMessage(SafeModeMessages.ForFailure(failure));
         }
     }
 

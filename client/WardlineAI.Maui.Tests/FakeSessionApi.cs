@@ -78,9 +78,12 @@ public sealed class FakeSessionApi : HttpMessageHandler
         public bool IsActive;
         public int ThresholdMinutes = 60;
         public List<string> ContactIds = [];
+        public string? PendingNotice;
     }
 
     public List<string> ObservedLocationUpdates { get; } = [];
+
+    public int NoticeDismissals { get; private set; }
 
     public List<CrisisResource> CrisisResources { get; set; } =
     [
@@ -241,7 +244,13 @@ public sealed class FakeSessionApi : HttpMessageHandler
 
             case "/safe-mode/deactivate" when request.Method == HttpMethod.Post:
                 _safeMode[userId].IsActive = false;
+                _safeMode[userId].PendingNotice = null;
                 return Json(HttpStatusCode.OK, Describe(_safeMode[userId]));
+
+            case "/safe-mode/notice/dismiss" when request.Method == HttpMethod.Post:
+                NoticeDismissals++;
+                _safeMode[userId].PendingNotice = null;
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
 
             case "/safe-mode/settings" when request.Method == HttpMethod.Patch:
                 return await UpdateSafeModeSettingsAsync(userId, request, cancellationToken);
@@ -656,7 +665,17 @@ public sealed class FakeSessionApi : HttpMessageHandler
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         }
 
-        _safeMode[userId].ContactIds.Remove(contactId);
+        // Mirrors the server: deleting the last designated contact turns Safe Mode
+        // off and leaves a notice for the next status load.
+        var state = _safeMode[userId];
+
+        if (state.IsActive && state.ContactIds.Contains(contactId) && state.ContactIds.Count == 1)
+        {
+            state.IsActive = false;
+            state.PendingNotice = "contacts_removed";
+        }
+
+        state.ContactIds.Remove(contactId);
 
         return new HttpResponseMessage(HttpStatusCode.NoContent);
     }
@@ -671,11 +690,20 @@ public sealed class FakeSessionApi : HttpMessageHandler
 
         if (contactIds.Count == 0)
         {
-            return new HttpResponseMessage(HttpStatusCode.BadRequest);
+            // The same shape and code the real API answers with.
+            return Json(HttpStatusCode.BadRequest, new
+            {
+                error = new
+                {
+                    code = "safe_mode_needs_contact",
+                    message = "Choose at least one trusted contact to turn Safe Mode on.",
+                },
+            });
         }
 
         var state = _safeMode[userId];
         state.IsActive = true;
+        state.PendingNotice = null;
         state.ContactIds = contactIds;
 
         if (body.TryGetProperty("inactivityThresholdMinutes", out var threshold)
@@ -741,6 +769,7 @@ public sealed class FakeSessionApi : HttpMessageHandler
         minInactivityThresholdMinutes = 15,
         lastActivityAt = state.IsActive ? DateTimeOffset.UtcNow : (DateTimeOffset?)null,
         trustedContactIds = state.ContactIds,
+        notice = state.PendingNotice,
     };
 
     private SessionResponse Issue(string userId)

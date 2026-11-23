@@ -1502,6 +1502,11 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_alert_sent_at");
 
+                    b.Property<string>("PendingNotice")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("pending_notice");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")

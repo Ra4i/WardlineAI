@@ -56,6 +56,10 @@ public static class SafetyLabels
     public const string SafeModeThresholdMinimum = "Минимум: {0} минути";
     public const string SafeModeNeedsContact =
         "Добави поне един доверен контакт, за да включиш Безопасен режим.";
+    public const string SafeModeContactsRemoved =
+        "Безопасен режим беше изключен, защото изтри последния си доверен контакт, "
+        + "а няма кого да известим. Запазеното местоположение също е изтрито. "
+        + "Добави контакт и включи режима отново.";
     public const string SafeModePermissionDenied =
         "Безопасен режим се нуждае от достъп до местоположението, за да работи. "
         + "Разреши достъп от настройките на телефона и опитай пак.";

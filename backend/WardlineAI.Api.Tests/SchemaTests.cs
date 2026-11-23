@@ -92,7 +92,7 @@ public class SchemaTests(PostgresFixture fixture)
             "safe_mode_statuses",
             [
                 "id", "user_id", "is_active", "activated_at", "inactivity_threshold_minutes",
-                "last_activity_at", "last_alert_sent_at", "updated_at",
+                "last_activity_at", "last_alert_sent_at", "pending_notice", "updated_at",
             ]
         },
         { "safe_mode_contacts", ["id", "safe_mode_status_id", "trusted_contact_id", "created_at"] },
