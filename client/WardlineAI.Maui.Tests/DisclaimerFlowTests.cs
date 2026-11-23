@@ -16,7 +16,7 @@ public class DisclaimerFlowTests
     }
 
     [Fact]
-    public async Task Accepting_the_disclaimer_resolves_straight_to_mode_selection()
+    public async Task Accepting_the_disclaimer_resolves_to_the_first_screen()
     {
         var harness = UnacceptedHarness();
         var services = harness.Launch();
@@ -26,7 +26,7 @@ public class DisclaimerFlowTests
         harness.Disclaimer.MarkAccepted();
         var route = await services.Router.ResolveAfterDisclaimerAsync();
 
-        Assert.Equal($"//{AppRoutes.ModeSelection}", route);
+        Assert.Equal($"//{AppRoutes.Welcome}", route);
     }
 
     [Fact]
@@ -44,13 +44,13 @@ public class DisclaimerFlowTests
     }
 
     [Fact]
-    public async Task An_already_accepted_device_skips_straight_to_mode_selection()
+    public async Task An_already_accepted_device_skips_straight_to_the_first_screen()
     {
         var harness = ClientHarness.Create();
 
         var route = await harness.Launch().Router.ResolveStartRouteAsync();
 
-        Assert.Equal($"//{AppRoutes.ModeSelection}", route);
+        Assert.Equal($"//{AppRoutes.Welcome}", route);
     }
 
     [Fact]

@@ -49,9 +49,17 @@ Write-Ok 'Docker is responding.'
 Write-Step "Starting the stack (project: $ProjectName)"
 
 if ($Rebuild) {
-    Write-Warn 'Rebuilding images. This needs the network; if pip fails on TLS, turn off HTTPS scanning for the build.'
-    Invoke-Compose -ComposeArguments $compose -Command @('up', '--build', '-d') `
-        -FailureMessage 'The stack did not build. If pip failed verifying a certificate, HTTPS scanning is intercepting PyPI.'
+    Write-Warn 'Rebuilding images. This needs the network (NuGet and PyPI).'
+
+    # Built as its own step rather than with `up --build`, so a build that
+    # fails is reported as a build failure, with the builder's own output,
+    # instead of as a stack that would not start.
+    Invoke-ComposeBuild -ComposeArguments $compose
+
+    Write-Ok 'Images built.'
+
+    Invoke-Compose -ComposeArguments $compose -Command @('up', '-d') `
+        -FailureMessage 'The images built, but the stack did not start. Look at what the containers said:  docker compose logs'
 }
 else {
     # No --build on purpose: compose reuses the images already here, so this

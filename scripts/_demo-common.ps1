@@ -60,6 +60,39 @@ function Get-NativeOutput {
     return $output
 }
 
+# Same relaxation again, but prints every line as it arrives and hands the
+# lines back as well. For a long command whose output is worth watching and
+# worth keeping: silence for minutes looks like a hang, and the lines are the
+# only explanation when it fails. stderr is merged in because that is where a
+# builder writes its progress.
+function Invoke-NativeTee {
+    param([Parameter(Mandatory)][scriptblock]$ScriptBlock)
+
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $lines = New-Object System.Collections.Generic.List[string]
+
+    try {
+        & $ScriptBlock 2>&1 | ForEach-Object {
+            # With stderr merged, each of those lines arrives as an
+            # ErrorRecord; its text is what the command printed.
+            $line = if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.Exception.Message } else { "$_" }
+
+            $lines.Add($line)
+            Write-Host "    $line" -ForegroundColor DarkGray
+        }
+
+        $script:LastNativeExitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $previous
+    }
+
+    # The comma keeps this a list: returning a collection otherwise unrolls
+    # it, and a one-line result would come back as a bare string.
+    return , $lines
+}
+
 function Write-Step {
     param([Parameter(Mandatory)][string]$Message)
 
@@ -196,6 +229,99 @@ function Invoke-Compose {
     }
 
     Invoke-Native -ScriptBlock { & docker @ComposeArguments @Command } -FailureMessage $FailureMessage | Out-Null
+}
+
+# Declared here so reading it before the first probe is not an error under
+# Set-StrictMode, which a caller may have turned on.
+$script:ComposeHasProgressFlag = $null
+
+# True when this docker compose takes the top-level --progress flag. It is
+# top-level only: `docker compose --progress plain build`, never
+# `docker compose build --progress plain`. Probed once and remembered.
+function Test-ComposeProgressFlag {
+    if ($null -eq $script:ComposeHasProgressFlag) {
+        $help = Get-NativeOutput -ScriptBlock { docker compose --help }
+
+        $script:ComposeHasProgressFlag =
+            $script:LastNativeExitCode -eq 0 -and
+            [bool]($help | Select-String -SimpleMatch '--progress')
+    }
+
+    return $script:ComposeHasProgressFlag
+}
+
+# Builds images and shows what the builder is doing.
+#
+# BuildKit's default progress UI (--progress auto) redraws itself with ANSI
+# control codes and wants a console handle. Everything here runs through a
+# PowerShell pipeline, which is not one, so on Windows the build dies before
+# it starts with "failed to get console: The handle is invalid". Plain
+# progress is one line at a time and needs no console. BUILDKIT_PROGRESS is
+# set as well, for a compose too old to have the flag and for the builder it
+# shells out to.
+#
+# A failed build prints what Docker actually said. The cause is usually in
+# those lines — a missing base image, a full disk, a compile error — and
+# guessing at one cause sends people looking in the wrong place.
+function Invoke-ComposeBuild {
+    param(
+        [Parameter(Mandatory)][string[]]$ComposeArguments,
+        [string[]]$Services = @()
+    )
+
+    $arguments = @($ComposeArguments)
+
+    if (Test-ComposeProgressFlag) {
+        $arguments += @('--progress', 'plain')
+    }
+
+    $arguments += 'build'
+    $arguments += $Services
+
+    $previousProgress = $env:BUILDKIT_PROGRESS
+    $env:BUILDKIT_PROGRESS = 'plain'
+
+    try {
+        $output = Invoke-NativeTee -ScriptBlock { & docker @arguments }
+    }
+    finally {
+        # Assigning $null would leave it set to an empty string, so a
+        # variable that was not there before is removed rather than emptied.
+        if ($null -eq $previousProgress) {
+            Remove-Item Env:BUILDKIT_PROGRESS -ErrorAction SilentlyContinue
+        }
+        else {
+            $env:BUILDKIT_PROGRESS = $previousProgress
+        }
+    }
+
+    if ($script:LastNativeExitCode -eq 0) {
+        return
+    }
+
+    Write-Host ''
+    Write-Host '  docker said:' -ForegroundColor Yellow
+
+    foreach ($line in @($output | Select-Object -Last 25)) {
+        Write-Host "    $line"
+    }
+
+    # Only named when the output shows it, because this one is invisible
+    # otherwise: an antivirus intercepting HTTPS breaks package downloads
+    # inside the build with a certificate error and nothing else.
+    $certificate = $output | Select-String -Pattern 'CERTIFICATE_VERIFY_FAILED|self[- ]signed certificate|certificate verify failed|unable to get local issuer' -Quiet
+
+    $hint = if ($certificate) {
+        'A package download could not verify a certificate. Something is intercepting HTTPS (Avast and other antivirus do this). Turn HTTPS scanning off for the build, and never disable certificate verification instead.'
+    }
+    else {
+        'The lines above are the build''s own error.'
+    }
+
+    Stop-WithMessage @"
+Building the images failed (docker compose build exited $script:LastNativeExitCode).
+$hint
+"@
 }
 
 function Assert-DockerRunning {

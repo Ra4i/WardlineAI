@@ -485,78 +485,6 @@ namespace WardlineAI.Api.Migrations
                         {
                             t.HasCheckConstraint("ck_educational_content_content_type", "content_type IN ('video', 'story', 'simulation', 'quiz', 'testimonial', 'substance')");
                         });
-
-                    b.HasData(
-                        new
-                        {
-                            Id = new Guid("6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d01"),
-                            Body = "{\"url\":\"https://example.org/videos/triggers.mp4\",\"durationSeconds\":180}",
-                            Category = "Основи",
-                            ContentType = "video",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 0,
-                            IsPublished = true,
-                            Slug = "kakvo-e-triger",
-                            TargetModes = "[\"problem\"]",
-                            Title = "Какво е тригер?",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d02"),
-                            Body = "{\"paragraphs\":[\"Денят започна спокойно.\",\"После нещо го провокира.\",\"Той спря и потърси помощ, вместо да продължи по стария начин.\"]}",
-                            Category = "Възстановяване",
-                            ContentType = "story",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 0,
-                            IsPublished = true,
-                            Slug = "edin-truden-den",
-                            TargetModes = "[\"problem\"]",
-                            Title = "Един труден ден",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d03"),
-                            Body = "{\"steps\":[{\"prompt\":\"Забелязваш признаци на криза. Какво правиш първо?\",\"choices\":[\"Питаш спокойно как е\",\"Веднага звъниш на всички\"]},{\"prompt\":\"Той не иска да говори. Какво следва?\",\"choices\":[\"Оставяш пространство и оставаш наблизо\",\"Настояваш веднага\"]}]}",
-                            Category = "Практика",
-                            ContentType = "simulation",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 0,
-                            IsPublished = true,
-                            Slug = "kak-da-reagirash-v-kriza",
-                            TargetModes = "[\"problem\",\"parent\"]",
-                            Title = "Как да реагираш в криза",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d04"),
-                            Body = "{\"questions\":[{\"prompt\":\"Кое е първата стъпка при криза?\",\"options\":[\"Изслушване\",\"Игнориране\"],\"correctIndex\":0}]}",
-                            Category = "Основи",
-                            ContentType = "quiz",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 0,
-                            IsPublished = true,
-                            Slug = "proveri-znaniyata-si",
-                            TargetModes = "[]",
-                            Title = "Провери знанията си",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d05"),
-                            Body = "{\"quote\":\"Пътят не беше лесен, но не бях сам(а) в него.\",\"author\":\"Анонимен родител\"}",
-                            Category = "Истории",
-                            ContentType = "testimonial",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 0,
-                            IsPublished = true,
-                            Slug = "ne-sym-sam-v-tova",
-                            TargetModes = "[\"parent\",\"friend\"]",
-                            Title = "Не съм сам(а) в това",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        });
                 });
 
             modelBuilder.Entity("WardlineAI.Api.Entities.Gamification.Badge", b =>
@@ -1212,7 +1140,7 @@ namespace WardlineAI.Api.Migrations
                             IsActive = true,
                             Kind = "scale",
                             Options = "[{\"value\":0,\"label\":\"\\u041D\\u0438\\u043A\\u043E\\u0433\\u0430\"},{\"value\":1,\"label\":\"\\u0420\\u044F\\u0434\\u043A\\u043E\"},{\"value\":2,\"label\":\"\\u041F\\u043E\\u043D\\u044F\\u043A\\u043E\\u0433\\u0430\"},{\"value\":3,\"label\":\"\\u0427\\u0435\\u0441\\u0442\\u043E\"}]",
-                            Prompt = "Колко често отсъстваш от училище без основателна причина?",
+                            Prompt = "Колко често отсъстваш от училище/работа без основателна причина?",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
@@ -1223,8 +1151,8 @@ namespace WardlineAI.Api.Migrations
                             DisplayOrder = 80,
                             IsActive = true,
                             Kind = "choice",
-                            Options = "[{\"value\":0,\"label\":\"\\u0421\\u043F\\u0440\\u0430\\u0432\\u044F\\u043C \\u0441\\u0435 \\u0434\\u043E\\u0431\\u0440\\u0435\"},{\"value\":1,\"label\":\"\\u0418\\u043C\\u0430\\u043C \\u043F\\u0440\\u043E\\u0431\\u043B\\u0435\\u043C\\u0438 \\u0441 \\u043E\\u0446\\u0435\\u043D\\u043A\\u0438\\u0442\\u0435\"},{\"value\":2,\"label\":\"\\u0418\\u043C\\u0430\\u043C \\u043F\\u0440\\u043E\\u0431\\u043B\\u0435\\u043C\\u0438 \\u0441 \\u043F\\u043E\\u0432\\u0435\\u0434\\u0435\\u043D\\u0438\\u0435\\u0442\\u043E\"},{\"value\":3,\"label\":\"\\u041D\\u0435 \\u0445\\u043E\\u0434\\u044F \\u0440\\u0435\\u0434\\u043E\\u0432\\u043D\\u043E\"}]",
-                            Prompt = "Кое описва най-добре положението ти в училище сега?",
+                            Options = "[{\"value\":0,\"label\":\"\\u0421\\u043F\\u0440\\u0430\\u0432\\u044F\\u043C \\u0441\\u0435 \\u0434\\u043E\\u0431\\u0440\\u0435\"},{\"value\":1,\"label\":\"\\u0418\\u043C\\u0430\\u043C \\u043F\\u0440\\u043E\\u0431\\u043B\\u0435\\u043C\\u0438 \\u0441 \\u043A\\u043E\\u043B\\u0435\\u0433\\u0438\\u0442\\u0435/\\u0441\\u044A\\u0443\\u0447\\u0435\\u043D\\u0438\\u0446\\u0438\\u0442\\u0435\"},{\"value\":2,\"label\":\"\\u0418\\u043C\\u0430\\u043C \\u043F\\u0440\\u043E\\u0431\\u043B\\u0435\\u043C\\u0438 \\u0441 \\u043E\\u0442\\u0441\\u044A\\u0441\\u0442\\u0432\\u0438\\u044F\\u0442\\u0430 \\u0438/\\u0438\\u043B\\u0438 \\u0434\\u0438\\u0441\\u0446\\u0438\\u043F\\u043B\\u0438\\u043D\\u0430\\u0442\\u0430\"},{\"value\":3,\"label\":\"\\u041D\\u0435 \\u0445\\u043E\\u0434\\u044F \\u0440\\u0435\\u0434\\u043E\\u0432\\u043D\\u043E\"}]",
+                            Prompt = "Кое описва най-добре положението ти в училище/работа сега?",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
@@ -1734,6 +1662,15 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("mode");
 
+                    b.Property<string>("NormalizedUsername")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("normalized_username");
+
+                    b.Property<string>("PasswordHash")
+                        .HasColumnType("text")
+                        .HasColumnName("password_hash");
+
                     b.Property<string>("Preferences")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -1741,11 +1678,24 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnName("preferences")
                         .HasDefaultValueSql("'{\"notificationsEnabled\":true,\"safeModeDefault\":false,\"appLockEnabled\":false,\"language\":\"bg\"}'::jsonb");
 
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("user")
+                        .HasColumnName("role");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at")
                         .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Username")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("username");
 
                     b.HasKey("Id")
                         .HasName("pk_users");
@@ -1753,9 +1703,18 @@ namespace WardlineAI.Api.Migrations
                     b.HasIndex("DeletedAt")
                         .HasDatabaseName("ix_users_deleted_at");
 
+                    b.HasIndex("NormalizedUsername")
+                        .IsUnique()
+                        .HasDatabaseName("ix_users_normalized_username")
+                        .HasFilter("normalized_username IS NOT NULL");
+
                     b.ToTable("users", null, t =>
                         {
+                            t.HasCheckConstraint("ck_users_credentials_all_or_none", "(username IS NULL AND normalized_username IS NULL AND password_hash IS NULL) OR (username IS NOT NULL AND normalized_username IS NOT NULL AND password_hash IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_users_mode", "mode IS NULL OR mode IN ('problem', 'parent', 'friend')");
+
+                            t.HasCheckConstraint("ck_users_role", "role IN ('user', 'admin')");
                         });
                 });
 

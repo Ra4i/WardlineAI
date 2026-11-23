@@ -73,16 +73,24 @@ class OllamaClient:
         num_predict: int,
         temperature: float,
     ) -> dict[str, object]:
+        options: dict[str, object] = {
+            "num_ctx": self._settings.llm_num_ctx,
+            "temperature": temperature,
+            "num_predict": num_predict,
+        }
+
+        # Only when it is set: an absent num_thread leaves Ollama's own choice
+        # alone, and sending one would also change the options of every request
+        # a GPU host makes, where the thread count is beside the point.
+        if self._settings.llm_num_thread > 0:
+            options["num_thread"] = self._settings.llm_num_thread
+
         return {
             "model": model,
             "messages": messages,
             "stream": stream,
             "keep_alive": self._settings.llm_keep_alive,
-            "options": {
-                "num_ctx": self._settings.llm_num_ctx,
-                "temperature": temperature,
-                "num_predict": num_predict,
-            },
+            "options": options,
         }
 
     async def open_chat_stream(self, model: str, messages: list[dict[str, str]]) -> httpx.Response:

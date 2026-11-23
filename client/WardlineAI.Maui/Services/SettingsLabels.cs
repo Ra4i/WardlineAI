@@ -18,6 +18,9 @@ public static class SettingsLabels
     public const string SaveFailed = "Промяната не можа да се запази.";
     public const string ModeChangeFailed = "Режимът не можа да се промени.";
 
+    public const string SignOutButScreenFailed =
+        "Излезе от акаунта, но първият екран не можа да се отвори. Затвори приложението и го отвори пак.";
+
     public const string ModeSavedButScreenFailed =
         "Режимът е запазен, но екранът не можа да се отвори.";
 

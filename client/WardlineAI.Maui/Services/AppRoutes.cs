@@ -4,11 +4,28 @@ public static class AppRoutes
 {
     public const string Startup = "startup";
     public const string Disclaimer = "disclaimer";
+
+    // The first screen after the disclaimer: create an account, log into one,
+    // or carry on anonymously. Shown only to somebody who has no mode yet.
+    public const string Welcome = "welcome";
+
     public const string ModeSelection = "mode-selection";
 
     public const string Sos = "sos";
 
     public const string Settings = "settings";
+
+    // The optional account flow. Neither is on the anonymous path.
+    public const string Login = "login";
+    public const string SaveAccount = "save-account";
+
+    // Tells the claim form it was opened on the way into the app rather than
+    // later from Settings, so that it offers the way on afterwards instead of
+    // stopping at a confirmation.
+    public const string OnTheWayIn = "on-the-way-in";
+
+    public static string SaveAccountOnTheWayIn => $"{SaveAccount}?{OnTheWayIn}=1";
+
     public const string Privacy = "privacy";
     public const string RiskAssessment = "risk-assessment";
     public const string ActionPlan = "action-plan";
@@ -49,6 +66,8 @@ public static class AppRoutes
     [
         Sos,
         Settings,
+        Login,
+        SaveAccount,
         Privacy,
         RiskAssessment,
         ActionPlan,
@@ -66,6 +85,7 @@ public static class AppRoutes
     [
         Startup,
         Disclaimer,
+        Welcome,
         ModeSelection,
         .. AppModes.All.SelectMany(mode => TabsFor(mode).Select(screen => Tab(mode, screen))),
     ];

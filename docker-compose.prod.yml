@@ -1,0 +1,147 @@
+# The public deployment: one Linux VPS, no GPU, Caddy terminating HTTPS for a
+# real domain and nothing else reachable from outside.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# An overlay on docker-compose.yml rather than a standalone file, on purpose.
+# The two would otherwise hold a second copy of every image tag, health check,
+# volume and connection string, and the copy on the server is exactly the one
+# nobody tests before the tournament. What genuinely differs in production is
+# what is written below: Caddy, the backend's host port going away, the
+# environment that must not be left to a .env typo, and the CPU profile for the
+# model. Everything else is inherited, so a fix to a health check or an image
+# tag reaches production by being made once.
+#
+# The server's .env sets COMPOSE_FILE to exactly these two files (see
+# .env.production.example), so a bare `docker compose up -d` in that directory
+# cannot silently pick up docker-compose.override.yml — the development file
+# that publishes Postgres and the AI service on every interface. Spelling the
+# two files out by hand, as above, has the same effect.
+#
+# Not layered on docker-compose.gpu.yml: this host has no GPU.
+services:
+  # The only service with published ports in the whole stack. 80 exists to be
+  # redirected to 443 and to answer Let's Encrypt's HTTP-01 challenge; 443/udp
+  # is HTTP/3, which Caddy offers and clients may use.
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      # Consumed by deploy/Caddyfile. Both must be set; the comments in
+      # .env.production.example say what the values are.
+      WARDLINE_DOMAIN: ${WARDLINE_DOMAIN}
+      CADDY_TLS: ${CADDY_TLS}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # The issued certificates and the account key. Losing this volume means
+      # re-issuing certificates, and Let's Encrypt rate-limits that, so it is
+      # a named volume rather than anything that gets recreated.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - wardlineai-internal
+    # Calls the Caddyfile's unpublished :2020 site, so it proves this Caddy is
+    # serving without depending on the public name or a real certificate.
+    # Alpine's busybox wget is in the image; curl is not.
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--output-document=/dev/null", "http://127.0.0.1:2020/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  backend:
+    # Removes the port docker-compose.yml publishes instead of adding to it:
+    # Compose merges `ports` by appending, so a plain override cannot take a
+    # published port away, and !reset is what does. After this the API is
+    # reachable only as `backend:8080` on the internal network — which is to
+    # say only through Caddy.
+    ports: !reset null
+    environment:
+      # Fixed here, not read from .env: with Development the API serves
+      # /openapi/v1.json and /scalar/v1 (Program.cs maps them only in
+      # Development), and a typo in .env is not a good enough reason for the
+      # API surface of a public server to change.
+      ASPNETCORE_ENVIRONMENT: Production
+      # The seeding command refuses to run unless this is true
+      # (Extensions/SeedDemoCommand.cs). It is false here so that no demo data
+      # can be created on the public server by accident; to seed the jury's
+      # accounts deliberately, pass it on that one command line instead:
+      #   docker compose run --rm -e Demo__SeedEnabled=true backend \
+      #     dotnet WardlineAI.Api.dll --seed-demo
+      Demo__SeedEnabled: "false"
+      # Caddy is the only way in, so the forwarded headers it writes can be
+      # trusted; without this the per-IP limit on POST /session would see
+      # Caddy's address for every caller and share one bucket between them.
+      ForwardedHeaders__Enabled: "true"
+      # Derived from the domain so there is one place to spell it. localhost
+      # stays in the list because the container's own health check calls it.
+      AllowedHosts: ${WARDLINE_DOMAIN};localhost
+      # --- CPU profile, backend half (see .env.production.example) -----------
+      # Shorter history and a longer first-token deadline, because a CPU reads
+      # a prompt perhaps thirty times slower than the demo GPU does.
+      Chat__HistoryWindow: ${CHAT_HISTORY_WINDOW:-8}
+      Chat__SummarizeThreshold: ${CHAT_SUMMARIZE_THRESHOLD:-12}
+      Chat__MaxPromptMessages: ${CHAT_MAX_PROMPT_MESSAGES:-20}
+      Chat__FirstTokenTimeoutSeconds: ${CHAT_FIRST_TOKEN_TIMEOUT_SECONDS:-75}
+      Chat__StreamIdleTimeoutSeconds: ${CHAT_STREAM_IDLE_TIMEOUT_SECONDS:-45}
+      Chat__SummarizeTimeoutSeconds: ${CHAT_SUMMARIZE_TIMEOUT_SECONDS:-600}
+      # Per client IP, per 300 s, shared by /auth/login and /account/claim. The
+      # code default of 10 would block several jurors sharing one address.
+      RateLimiting__LoginPermitLimit: ${LOGIN_PERMIT_LIMIT:-60}
+    # The model is loaded and warmed before ai-service reports healthy, and the
+    # backend waits for that, so the first start is slower than on a GPU.
+    healthcheck:
+      start_period: 90s
+
+  ai-service:
+    environment:
+      WARDLINE_ENV: production
+      # --- CPU profile, model half (see .env.production.example) -------------
+      LLM_NUM_CTX: ${LLM_NUM_CTX:-4096}
+      LLM_NUM_PREDICT: ${LLM_NUM_PREDICT:-220}
+      LLM_NUM_THREAD: ${LLM_NUM_THREAD:-6}
+      LLM_SUMMARY_NUM_PREDICT: ${LLM_SUMMARY_NUM_PREDICT:-256}
+      LLM_SUMMARY_MAX_WORDS: ${LLM_SUMMARY_MAX_WORDS:-100}
+      # Never unloaded: a reload costs seconds of disk and CPU that would land
+      # on whoever sent the next message. A negative duration is how Ollama is
+      # told to keep a model for good, and the unit is not optional -- a bare
+      # "-1" is refused with a 400 on every request (the AI service now checks
+      # this at startup rather than letting the chat fall silently back to the
+      # reply bank).
+      LLM_KEEP_ALIVE: ${LLM_KEEP_ALIVE:--1s}
+      # Must stay above every deadline the backend enforces, so that the
+      # backend's first-token timeout is what decides a slow turn and the AI
+      # service never cuts a reply short on its own.
+      LLM_READ_TIMEOUT_SECONDS: ${LLM_READ_TIMEOUT_SECONDS:-660}
+      # The startup warm-up evaluates a prompt on the CPU before the service
+      # reports healthy; five attempts three seconds apart is not enough room.
+      LLM_STARTUP_ATTEMPTS: ${LLM_STARTUP_ATTEMPTS:-30}
+      LLM_STARTUP_RETRY_SECONDS: ${LLM_STARTUP_RETRY_SECONDS:-6}
+    healthcheck:
+      start_period: 180s
+
+  ollama:
+    environment:
+      # One request at a time, one model in memory. The alternative is several
+      # requests dividing the same cores and all of them missing the
+      # first-token deadline instead of one of them queueing.
+      OLLAMA_NUM_PARALLEL: ${OLLAMA_NUM_PARALLEL:-1}
+      OLLAMA_MAX_LOADED_MODELS: ${OLLAMA_MAX_LOADED_MODELS:-1}
+      # Chat and summaries are the same model, so one load serves both.
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:--1}
+      # Queued requests beyond this are refused outright, which the backend
+      # turns into a reply-bank answer. Better than a queue that grows until
+      # every caller has timed out.
+      OLLAMA_MAX_QUEUE: ${OLLAMA_MAX_QUEUE:-16}
+
+volumes:
+  caddy-data:
+  caddy-config:

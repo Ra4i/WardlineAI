@@ -30,6 +30,20 @@
   </ItemGroup>
 
   <!--
+    The client's copy of the username and password rules, linked in as source so
+    AccountPolicyDriftTests can hold it against the server's own
+    UsernamePolicy/PasswordPolicy. The client checks a form before sending it,
+    and a rule that drifts would reject a name the API would have taken (or the
+    other way round).
+  -->
+  <ItemGroup>
+    <Compile Include="..\..\client\WardlineAI.Maui\Services\Account\AccountPolicy.cs"
+             Link="ClientFallback\AccountPolicy.cs" />
+    <Compile Include="..\..\client\WardlineAI.Maui\Services\Account\AccountLabels.cs"
+             Link="ClientFallback\AccountLabels.cs" />
+  </ItemGroup>
+
+  <!--
     The client's diary tag presets, so DiaryTagPresetsDriftTests can check the
     chat context's copy (only presets ever reach the model) against them.
   -->

@@ -25,11 +25,20 @@ public sealed class ClientHarness(FakeSessionApi api, FakeSessionStore store, Fa
 
         var api = new WardlineApiClient(authenticated);
         var profile = new ProfileService(api);
+
+        // No session handler, as in the app: logging in must not depend on
+        // already holding a token.
+        var accounts = new AccountService(api, new AccountClient(Client()), session);
         var diary = new DiaryService(api);
         var insights = new DiaryInsightsService(api);
+        var router = new StartupRouter(session, profile, Disclaimer);
 
         return new Services(
             session,
+            accounts,
+            new AccountPanel(accounts, session),
+            new WelcomeFlow(router),
+            new LoginFlow(accounts, router),
             profile,
             new PreferencesService(api),
             new RiskAssessmentService(api),
@@ -38,7 +47,7 @@ public sealed class ClientHarness(FakeSessionApi api, FakeSessionStore store, Fa
             insights,
 
             new DiaryDraftSync(diary, Drafts),
-            new StartupRouter(session, profile, Disclaimer),
+            router,
             new TrustedContactsService(api),
             new SafeModeService(api),
             new CrisisResourcesService(api),
@@ -53,6 +62,10 @@ public sealed class ClientHarness(FakeSessionApi api, FakeSessionStore store, Fa
 
     public sealed record Services(
         SessionService Session,
+        AccountService Accounts,
+        AccountPanel AccountCard,
+        WelcomeFlow Welcome,
+        LoginFlow Login,
         ProfileService Profile,
         PreferencesService Preferences,
         RiskAssessmentService Assessments,

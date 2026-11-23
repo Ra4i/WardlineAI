@@ -5,6 +5,7 @@ public partial class SettingsPage : ContentPage
 {
     private readonly PreferencesService _preferences;
     private readonly ProfileService _profile;
+    private readonly AccountPanel _account;
 
     private bool _bindingPreferences;
     private bool _bindingMode;
@@ -16,12 +17,13 @@ public partial class SettingsPage : ContentPage
 
     private Func<Task>? _retry;
 
-    public SettingsPage(PreferencesService preferences, ProfileService profile)
+    public SettingsPage(PreferencesService preferences, ProfileService profile, AccountPanel account)
     {
         InitializeComponent();
 
         _preferences = preferences;
         _profile = profile;
+        _account = account;
 
         ModePicker.ItemsSource = AppModes.Selectable.Select(ModeLabels.For).ToList();
         LanguagePicker.ItemsSource = Languages.All.Select(Languages.DisplayNameOf).ToList();
@@ -32,6 +34,8 @@ public partial class SettingsPage : ContentPage
         base.OnAppearing();
 
         await LoadAsync();
+
+        await ShowAccountStateAsync();
     }
 
     protected override void OnDisappearing()
@@ -185,6 +189,50 @@ public partial class SettingsPage : ContentPage
 
     private async void OnPrivacyClicked(object? sender, EventArgs e) =>
         await AppNavigator.GoAsync(AppRoutes.Privacy);
+
+    private async void OnSaveAccountClicked(object? sender, EventArgs e) =>
+        await AppNavigator.GoAsync(AppRoutes.SaveAccount);
+
+    // Whether this device is anonymous or signed into a saved account, and
+    // which of the card's two buttons that means. A failure to find out falls
+    // back to the anonymous wording rather than reporting an error: this is a
+    // caption, not a setting -- and it must not guess somebody into "Изход".
+    private async Task ShowAccountStateAsync()
+    {
+        var state = await _account.ReadAsync();
+
+        AccountStateLabel.Text = state.Caption;
+        SaveAccountButton.IsVisible = state.CanSave;
+        SignOutButton.IsVisible = state.CanSignOut;
+    }
+
+    // Shown only for an account, and confirmed first: the token on this device
+    // is thrown away, and the username and password are the only way back in.
+    private async void OnSignOutClicked(object? sender, EventArgs e)
+    {
+        var confirmed = await DisplayAlertAsync(
+            AccountLabels.SignOutTitle,
+            AccountLabels.SignOutExplanation,
+            AccountLabels.SignOut,
+            AccountLabels.SignOutCancel);
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        SignOutButton.IsEnabled = false;
+
+        // Nothing is loaded back into this screen afterwards: the app is on its
+        // way to the first one.
+        _navigated = true;
+
+        if (!await AppNavigator.GoAsync(await _account.SignOutAsync()))
+        {
+            SignOutButton.IsEnabled = true;
+            ShowStatus(SettingsLabels.SignOutButScreenFailed);
+        }
+    }
 
     private void OnRetryClicked(object? sender, EventArgs e)
     {

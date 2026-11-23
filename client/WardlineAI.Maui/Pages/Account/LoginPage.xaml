@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:account="clr-namespace:WardlineAI.Maui.Services.Account"
+             xmlns:controls="clr-namespace:WardlineAI.Maui.Controls"
+             x:Class="WardlineAI.Maui.Pages.Account.LoginPage"
+             Shell.NavBarIsVisible="True"
+             Title="{x:Static account:AccountLabels.LoginTitle}">
+
+    <!-- Bottom padding keeps the content clear of the floating SOS button. -->
+    <ScrollView>
+        <VerticalStackLayout Padding="16,16,16,112" Spacing="16">
+
+            <VerticalStackLayout Spacing="8">
+                <Label Text="{x:Static account:AccountLabels.LoginHeading}"
+                       Style="{StaticResource TitleLabel}"
+                       SemanticProperties.HeadingLevel="Level1" />
+                <Label Text="{x:Static account:AccountLabels.LoginExplanation}"
+                       TextColor="{StaticResource TextMuted}" />
+            </VerticalStackLayout>
+
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="16">
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="{x:Static account:AccountLabels.Username}"
+                               Style="{StaticResource CaptionLabel}"
+                               FontAttributes="Bold" />
+                        <Border Style="{StaticResource InputFrame}">
+                            <controls:BorderlessEntry x:Name="UsernameEntry"
+                                    AutomationId="login:username"
+                                    TextColor="{StaticResource Text}" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="{x:Static account:AccountLabels.Password}"
+                               Style="{StaticResource CaptionLabel}"
+                               FontAttributes="Bold" />
+                        <Border Style="{StaticResource InputFrame}">
+                            <controls:BorderlessEntry x:Name="PasswordEntry"
+                                    AutomationId="login:password"
+                                    IsPassword="True"
+                                    TextColor="{StaticResource Text}" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                </VerticalStackLayout>
+            </Border>
+
+            <Button x:Name="LoginButton"
+                    Text="{x:Static account:AccountLabels.Login}"
+                    Clicked="OnLoginClicked" />
+
+            <!-- The anonymous flow is never blocked: this leaves the screen
+                 with the session the app already had, untouched. -->
+            <Button x:Name="ContinueButton"
+                    Style="{StaticResource SecondaryButton}"
+                    Text="{x:Static account:AccountLabels.ContinueAnonymously}"
+                    Clicked="OnContinueClicked" />
+
+            <!-- Said here too, so nobody looks for a "forgot password" link. -->
+            <Label Text="{x:Static account:AccountLabels.NoPasswordReset}"
+                   Style="{StaticResource CaptionLabel}" />
+
+            <ActivityIndicator x:Name="Spinner" IsRunning="False" IsVisible="False"
+                               HorizontalOptions="Center" />
+
+            <Label x:Name="StatusLabel"
+                   IsVisible="False"
+                   HorizontalTextAlignment="Center"
+                   TextColor="{StaticResource TextMuted}" />
+
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>

@@ -182,74 +182,6 @@ public static class SeedData
                 UpdatedAt = SeededAt,
             });
 
-        modelBuilder.Entity<EducationalContent>().HasData(
-            new EducationalContent
-            {
-                Id = Guid.Parse("6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d01"),
-                Title = "Какво е тригер?",
-                Slug = "kakvo-e-triger",
-                ContentType = EducationalContentType.Video,
-                Body = """{"url":"https://example.org/videos/triggers.mp4","durationSeconds":180}""",
-                TargetModes = ["problem"],
-                Category = "Основи",
-                IsPublished = true,
-                CreatedAt = SeededAt,
-                UpdatedAt = SeededAt,
-            },
-            new EducationalContent
-            {
-                Id = Guid.Parse("6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d02"),
-                Title = "Един труден ден",
-                Slug = "edin-truden-den",
-                ContentType = EducationalContentType.Story,
-                Body = """{"paragraphs":["Денят започна спокойно.","После нещо го провокира.","Той спря и потърси помощ, вместо да продължи по стария начин."]}""",
-                TargetModes = ["problem"],
-                Category = "Възстановяване",
-                IsPublished = true,
-                CreatedAt = SeededAt,
-                UpdatedAt = SeededAt,
-            },
-            new EducationalContent
-            {
-                Id = Guid.Parse("6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d03"),
-                Title = "Как да реагираш в криза",
-                Slug = "kak-da-reagirash-v-kriza",
-                ContentType = EducationalContentType.Simulation,
-                Body = """{"steps":[{"prompt":"Забелязваш признаци на криза. Какво правиш първо?","choices":["Питаш спокойно как е","Веднага звъниш на всички"]},{"prompt":"Той не иска да говори. Какво следва?","choices":["Оставяш пространство и оставаш наблизо","Настояваш веднага"]}]}""",
-                TargetModes = ["problem", "parent"],
-                Category = "Практика",
-                IsPublished = true,
-                CreatedAt = SeededAt,
-                UpdatedAt = SeededAt,
-            },
-            new EducationalContent
-            {
-                Id = Guid.Parse("6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d04"),
-                Title = "Провери знанията си",
-                Slug = "proveri-znaniyata-si",
-                ContentType = EducationalContentType.Quiz,
-                Body = """{"questions":[{"prompt":"Кое е първата стъпка при криза?","options":["Изслушване","Игнориране"],"correctIndex":0}]}""",
-
-                TargetModes = [],
-                Category = "Основи",
-                IsPublished = true,
-                CreatedAt = SeededAt,
-                UpdatedAt = SeededAt,
-            },
-            new EducationalContent
-            {
-                Id = Guid.Parse("6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d05"),
-                Title = "Не съм сам(а) в това",
-                Slug = "ne-sym-sam-v-tova",
-                ContentType = EducationalContentType.Testimonial,
-                Body = """{"quote":"Пътят не беше лесен, но не бях сам(а) в него.","author":"Анонимен родител"}""",
-                TargetModes = ["parent", "friend"],
-                Category = "Истории",
-                IsPublished = true,
-                CreatedAt = SeededAt,
-                UpdatedAt = SeededAt,
-            });
-
         modelBuilder.Entity<RiskAssessmentQuestion>().HasData(
             new RiskAssessmentQuestion
             {
@@ -363,7 +295,7 @@ public static class SeedData
             {
                 Id = Guid.Parse("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0007"),
                 Dimension = RiskDimension.SchoolProblems,
-                Prompt = "Колко често отсъстваш от училище без основателна причина?",
+                Prompt = "Колко често отсъстваш от училище/работа без основателна причина?",
                 Kind = QuestionKinds.Scale,
                 Options =
                 [
@@ -381,13 +313,13 @@ public static class SeedData
             {
                 Id = Guid.Parse("3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0008"),
                 Dimension = RiskDimension.SchoolProblems,
-                Prompt = "Кое описва най-добре положението ти в училище сега?",
+                Prompt = "Кое описва най-добре положението ти в училище/работа сега?",
                 Kind = QuestionKinds.Choice,
                 Options =
                 [
                     new QuestionOption(0, "Справям се добре"),
-                    new QuestionOption(1, "Имам проблеми с оценките"),
-                    new QuestionOption(2, "Имам проблеми с поведението"),
+                    new QuestionOption(1, "Имам проблеми с колегите/съучениците"),
+                    new QuestionOption(2, "Имам проблеми с отсъствията и/или дисциплината"),
                     new QuestionOption(3, "Не ходя редовно"),
                 ],
                 DisplayOrder = 80,

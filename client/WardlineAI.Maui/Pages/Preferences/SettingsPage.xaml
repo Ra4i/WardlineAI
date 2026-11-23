@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:services="clr-namespace:WardlineAI.Maui.Services"
              xmlns:disclaimer="clr-namespace:WardlineAI.Maui.Services.Disclaimer"
+             xmlns:account="clr-namespace:WardlineAI.Maui.Services.Account"
              xmlns:controls="clr-namespace:WardlineAI.Maui.Controls"
              x:Class="WardlineAI.Maui.Pages.Preferences.SettingsPage"
              Shell.NavBarIsVisible="True"
@@ -75,6 +76,34 @@
                     Style="{StaticResource SecondaryButton}"
                     Text="{x:Static services:SettingsLabels.Privacy}"
                     Clicked="OnPrivacyClicked" />
+
+            <!-- Optional, and after everything that is not: a user who never
+                 opens this stays anonymous and nothing on this screen changes
+                 for them. The caption says which of the two they are. -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{x:Static account:AccountLabels.SettingsEntry}"
+                           Style="{StaticResource HeadingLabel}" />
+                    <Label x:Name="AccountStateLabel"
+                           Text="{x:Static account:AccountLabels.SettingsEntryAnonymous}"
+                           Style="{StaticResource CaptionLabel}" />
+                    <Button x:Name="SaveAccountButton"
+                            Style="{StaticResource SecondaryButton}"
+                            Text="{x:Static account:AccountLabels.Save}"
+                            Clicked="OnSaveAccountClicked" />
+
+                    <!-- Hidden unless this device is signed into a saved
+                         account. An anonymous user must never be offered it:
+                         their token is the only key to their data, so signing
+                         out would lose it rather than free them. -->
+                    <Button x:Name="SignOutButton"
+                            AutomationId="account:sign-out"
+                            IsVisible="False"
+                            Style="{StaticResource SecondaryButton}"
+                            Text="{x:Static account:AccountLabels.SignOut}"
+                            Clicked="OnSignOutClicked" />
+                </VerticalStackLayout>
+            </Border>
 
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="8">

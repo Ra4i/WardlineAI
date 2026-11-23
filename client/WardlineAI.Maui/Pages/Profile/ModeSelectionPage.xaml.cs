@@ -20,6 +20,9 @@ public partial class ModeSelectionPage : ContentPage
 
     private void OnFriendSelected(object? sender, EventArgs e) => _ = SelectAsync(AppMode.Friend);
 
+    private async void OnLoginClicked(object? sender, EventArgs e) =>
+        await AppNavigator.GoAsync(AppRoutes.Login);
+
     private async Task SelectAsync(AppMode mode)
     {
         SetBusy(true);
@@ -48,6 +51,7 @@ public partial class ModeSelectionPage : ContentPage
         ProblemButton.IsEnabled = !busy;
         ParentButton.IsEnabled = !busy;
         FriendButton.IsEnabled = !busy;
+        LoginButton.IsEnabled = !busy;
 
         if (busy)
         {

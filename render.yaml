@@ -1,5 +1,5 @@
 # Render Blueprint for WardlineAI. It describes the deployment; applying it is
-# a manual step in the Render dashboard (see docs/DEPLOY.md). No secret value
+# a manual step in the Render dashboard (see deploy/DEPLOY.md). No secret value
 # appears in this file: every `sync: false` entry is asked for in the dashboard
 # when the Blueprint is first created.
 #

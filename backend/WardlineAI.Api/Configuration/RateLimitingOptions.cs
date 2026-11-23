@@ -32,6 +32,17 @@ public class RateLimitingOptions
     [Range(1, 3600)]
     public int SessionWindowSeconds { get; set; } = 60;
 
+    // /auth/login and /account/claim take a password, so each attempt costs a
+    // PBKDF2 verification (Accounts:PasswordIterationCount) whether or not the
+    // username exists. Keyed by client IP, like the session limit; the
+    // per-username half lives in AccountOptions, because the username is only
+    // known once the body has been read.
+    [Range(1, 1_000_000)]
+    public int LoginPermitLimit { get; set; } = 10;
+
+    [Range(1, 3600)]
+    public int LoginWindowSeconds { get; set; } = 300;
+
     [Range(0, 1000)]
     public int QueueLimit { get; set; } = 5;
 }

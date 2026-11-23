@@ -1,79 +1,108 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
 
 namespace WardlineAI.Api.Tests;
 
 [Collection(nameof(PostgresCollection))]
 public class EducationalContentEndpointTests(PostgresFixture fixture)
 {
-    private const string VideoSlug = "kakvo-e-triger";
-    private const string StorySlug = "edin-truden-den";
-    private const string SimulationSlug = "kak-da-reagirash-v-kriza";
-    private const string QuizSlug = "proveri-znaniyata-si";
-    private const string TestimonialSlug = "ne-sym-sam-v-tova";
+    private static readonly string[] OldSeededSlugs =
+    [
+        "kakvo-e-triger", "edin-truden-den", "kak-da-reagirash-v-kriza",
+        "proveri-znaniyata-si", "ne-sym-sam-v-tova",
+    ];
 
     private WardlineApiFactory CreateFactory() => new(connectionString: fixture.ConnectionString);
 
     [Fact]
-    public async Task Problem_mode_sees_its_own_content_and_the_unrestricted_quiz()
+    public async Task The_migrated_database_no_longer_holds_the_old_seeded_items()
+    {
+        await using var context = fixture.CreateContext();
+
+        Assert.False(await context.EducationalContent.AnyAsync(row => OldSeededSlugs.Contains(row.Slug!)));
+    }
+
+    [Theory]
+    [InlineData("problem")]
+    [InlineData("parent")]
+    [InlineData("friend")]
+    public async Task No_mode_is_served_any_of_the_old_seeded_items(string mode)
     {
         using var factory = CreateFactory();
-        var client = await SignedInAsync(factory);
+        var client = await SignedInAsync(factory, mode);
 
-        var content = await ForModeAsync(client, "problem");
-        var slugs = content.Select(item => item.Slug).ToHashSet();
+        var content = await ForModeAsync(client, mode);
 
-        Assert.Contains(VideoSlug, slugs);
-        Assert.Contains(StorySlug, slugs);
-        Assert.Contains(SimulationSlug, slugs);
-        Assert.Contains(QuizSlug, slugs);
-        Assert.DoesNotContain(TestimonialSlug, slugs);
+        Assert.DoesNotContain(content, item => OldSeededSlugs.Contains(item.Slug!));
     }
 
     [Fact]
-    public async Task Parent_mode_sees_the_simulation_testimonial_and_quiz_but_not_the_problem_only_items()
+    public async Task Problem_mode_sees_problem_items_and_unrestricted_items_but_not_parent_only_ones()
     {
+        var problem = await AddAsync(["problem"]);
+        var parent = await AddAsync(["parent"]);
+        var everyone = await AddAsync([]);
+
         using var factory = CreateFactory();
         var client = await SignedInAsync(factory);
 
-        var content = await ForModeAsync(client, "parent");
-        var slugs = content.Select(item => item.Slug).ToHashSet();
+        var slugs = (await ForModeAsync(client, "problem")).Select(item => item.Slug).ToHashSet();
 
-        Assert.Contains(SimulationSlug, slugs);
-        Assert.Contains(TestimonialSlug, slugs);
-        Assert.Contains(QuizSlug, slugs);
-        Assert.DoesNotContain(VideoSlug, slugs);
-        Assert.DoesNotContain(StorySlug, slugs);
+        Assert.Contains(problem, slugs);
+        Assert.Contains(everyone, slugs);
+        Assert.DoesNotContain(parent, slugs);
     }
 
     [Fact]
-    public async Task Friend_mode_sees_only_the_testimonial_and_the_unrestricted_quiz()
+    public async Task Parent_mode_sees_parent_items_and_unrestricted_items_but_not_problem_only_ones()
     {
+        var problem = await AddAsync(["problem"]);
+        var parent = await AddAsync(["parent"]);
+        var everyone = await AddAsync([]);
+
         using var factory = CreateFactory();
         var client = await SignedInAsync(factory);
 
-        var content = await ForModeAsync(client, "friend");
-        var slugs = content.Select(item => item.Slug).ToHashSet();
+        var slugs = (await ForModeAsync(client, "parent")).Select(item => item.Slug).ToHashSet();
 
-        Assert.Contains(TestimonialSlug, slugs);
-        Assert.Contains(QuizSlug, slugs);
-        Assert.DoesNotContain(VideoSlug, slugs);
-        Assert.DoesNotContain(StorySlug, slugs);
-        Assert.DoesNotContain(SimulationSlug, slugs);
+        Assert.Contains(parent, slugs);
+        Assert.Contains(everyone, slugs);
+        Assert.DoesNotContain(problem, slugs);
+    }
+
+    [Fact]
+    public async Task Friend_mode_sees_only_friend_items_and_unrestricted_items()
+    {
+        var problem = await AddAsync(["problem"]);
+        var parentAndFriend = await AddAsync(["parent", "friend"]);
+        var everyone = await AddAsync([]);
+
+        using var factory = CreateFactory();
+        var client = await SignedInAsync(factory);
+
+        var slugs = (await ForModeAsync(client, "friend")).Select(item => item.Slug).ToHashSet();
+
+        Assert.Contains(parentAndFriend, slugs);
+        Assert.Contains(everyone, slugs);
+        Assert.DoesNotContain(problem, slugs);
     }
 
     [Fact]
     public async Task Omitting_mode_falls_back_to_the_callers_own_profile_mode()
     {
+        var problem = await AddAsync(["problem"]);
+        var parent = await AddAsync(["parent"]);
+
         using var factory = CreateFactory();
         var client = await SignedInAsync(factory, mode: "parent");
 
         var content = await client.GetFromJsonAsync<List<EducationalContentResponse>>("/education");
         var slugs = content!.Select(item => item.Slug).ToHashSet();
 
-        Assert.Contains(TestimonialSlug, slugs);
-        Assert.DoesNotContain(VideoSlug, slugs);
+        Assert.Contains(parent, slugs);
+        Assert.DoesNotContain(problem, slugs);
     }
 
     [Fact]
@@ -127,13 +156,15 @@ public class EducationalContentEndpointTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task The_body_comes_back_as_structured_json_matching_the_seeded_shape()
+    public async Task The_body_comes_back_as_structured_json()
     {
+        var slug = await AddAsync(["problem"]);
+
         using var factory = CreateFactory();
         var client = await SignedInAsync(factory);
 
         var content = await ForModeAsync(client, "problem");
-        var video = content.Single(item => item.Slug == VideoSlug);
+        var video = content.Single(item => item.Slug == slug);
 
         Assert.Equal("video", video.ContentType);
         Assert.Equal(
@@ -149,6 +180,29 @@ public class EducationalContentEndpointTests(PostgresFixture fixture)
         var response = await factory.CreateClient().GetAsync("/education?mode=problem");
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    // A published video aimed at the given modes, under a slug no other test uses.
+    private async Task<string> AddAsync(string[] modes)
+    {
+        var slug = "endpoint-test-" + Guid.NewGuid();
+
+        await using var context = fixture.CreateContext();
+        context.EducationalContent.Add(new EducationalContent
+        {
+            Title = slug,
+            Slug = slug,
+            ContentType = EducationalContentType.Video,
+            Body = """{"url":"https://example.org/videos/triggers.mp4","durationSeconds":180}""",
+            TargetModes = modes,
+            IsPublished = true,
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow,
+        });
+
+        await context.SaveChangesAsync();
+
+        return slug;
     }
 
     private static async Task<List<EducationalContentResponse>> ForModeAsync(HttpClient client, string mode) =>

@@ -175,6 +175,168 @@ What it creates for the user (mode set to Problem): one moderate risk assessment
 
 It refuses unless `Demo__SeedEnabled` is exactly `true`, so it cannot run by accident. Unset it afterwards (`unset Demo__SeedEnabled`, or `Remove-Item Env:Demo__SeedEnabled`). If it prints `Seeding failed (...)`, check that the database is reachable and migrated (start the app once) and that the key matches.
 
+## Accounts: anonymous by default, optionally named
+
+**Anonymous is the default and nothing about it has changed.** `POST /session`
+creates a user whose only identity is a GUID and returns a token carrying that
+GUID and nothing else. No name, no phone, no email. A user who never asks for an
+account keeps all three credential columns null for good, and no endpoint
+behaves differently for them.
+
+On top of that there is an **optional** username and password, for the one thing
+anonymity cannot give you: the same data on a second device.
+
+| Endpoint | What it does |
+| --- | --- |
+| `POST /account/claim` | Needs the existing anonymous token. Attaches a username and password to **the caller's current user**, so every conversation, diary entry and plan stays under the same GUID. `409 username_taken` if the name is taken, `409 credentials_already_set` if that user already has credentials. |
+| `POST /auth/login` | Username and password in, a token for that account's GUID out — the same claims `POST /session` issues, so nothing downstream can tell the two apart. |
+| `GET /account` | The caller's user id, and their username if they have one. |
+
+In the app: **„Запази акаунта“** in Settings claims a name, and **„Вход“** on the
+first screen (below the three modes, never instead of them) logs in. Neither is
+on the path a new user takes, and the login screen offers **„Продължи без
+акаунт“** so it can always be left without one.
+
+### There is no password reset, by design
+
+The app collects no email address and no phone number, so there is nothing that
+could prove an account belongs to anyone. Adding a reset would mean collecting
+one, which is the opposite of the point.
+
+**A forgotten password means losing access to that account.** The data is not
+deleted — it is still under that GUID — but nobody can reach it again, including
+us. The claim screen says so, in those words, *before* it asks for a password,
+and the login screen repeats it so nobody hunts for a "forgot password" link
+that does not exist. For the jury's accounts, the way back is to run the seed
+command again with a new password (below).
+
+### How the credentials are stored and checked
+
+- **Passwords** go through ASP.NET Core Identity's `PasswordHasher<User>`, which
+  is in the ASP.NET Core shared framework — no new dependency and no hand-rolled
+  crypto. Its `IdentityV3` format is PBKDF2-HMAC-SHA512 with a cryptographically
+  random 16-byte salt per password, and it records the PRF, iteration count and
+  salt length in the payload, so raising the count never strands an existing
+  account: an old hash still verifies and is re-hashed on the next successful
+  login. `Accounts:PasswordIterationCount` is **210,000** (OWASP's current figure
+  for this PRF; the framework's own default is 100,000). Verified rather than
+  assumed — `AccountHashingTests` reads the format back byte by byte.
+- **Usernames** are stored twice: `users.username` keeps what was typed, for
+  display, and `users.normalized_username` is what is matched and carries a
+  unique index, filtered to the rows that have one so the anonymous majority is
+  not in it. Normalization is trim → NFC → invariant lower-case → NFC, so case
+  and padding never make a second account. 3–32 characters of Latin or Cyrillic
+  letters, digits and `. _ -`; anything else is refused.
+- **Password policy** is length only: 8 to 128 characters, no composition rules,
+  and nothing is trimmed.
+- **A check constraint** makes the three columns all-or-none, so "a username
+  nobody can log into" is a state the database refuses.
+
+### Brute force
+
+Every failed login gets **one** status code and **one** message, whether the
+username is unknown, the password is wrong, or the account is locked out. For an
+unknown username the API still verifies the given password against a decoy hash,
+so the response costs the same and the timing says nothing either. A username
+that could never exist (wrong characters, wrong length) fails identically to one
+that merely does not — otherwise the shape of the namespace would leak.
+
+Two limits, because one is not enough:
+
+| Keyed on | Setting | Default |
+| --- | --- | --- |
+| Client IP | `RateLimiting:LoginPermitLimit` / `LoginWindowSeconds` | 10 per 5 min |
+| Normalized username | `Accounts:LoginAttemptsPerUsername` / `LoginUsernameWindowSeconds` | 10 per 5 min |
+| Username being claimed | `Accounts:ClaimAttemptsPerUsername` / `ClaimUsernameWindowSeconds` | 5 per 5 min |
+
+The per-IP half is an ASP.NET Core rate-limiting policy and is defeated by
+anyone with more than one address; the per-username half is keyed on the one
+thing an attacker cannot change without giving up on the account they are
+after, and it counts attempts **whether or not that account exists**. On top of
+it, consecutive failures on a username bring an escalating lockout
+(`Accounts:LockoutAfterFailures`, 5 → one minute, then ×4 each further block, up
+to an hour), also keyed on the name whether or not it is real. Behind Caddy,
+`ForwardedHeaders__Enabled` is what makes the per-IP half see the real client
+rather than Caddy.
+
+The claim endpoint's `409` is an existence oracle by construction, and anyone
+can mint a token at `POST /session`; the per-username claim limit is what makes
+walking the namespace slow rather than impossible.
+
+Passwords, hashes and tokens are never logged. The request log holds method,
+path and status only, and the credential request type overrides `ToString()` to
+say nothing rather than print its own fields.
+
+### The jury's three test accounts
+
+The competition asks for a test account per main role, so `seed-jury` creates
+exactly three — one per mode, with that mode already selected:
+
+```bash
+dotnet run --project backend/WardlineAI.Api -- seed-jury
+```
+
+All six values come from environment variables and nowhere else: the command
+refuses unless every one is set, refuses a password that fails the policy or a
+username that fails it, and never prints a password. It is idempotent — a second
+run with a new password is how a password is changed, and the account keeps its
+id and everything demonstrated with it. The variable names and the exact
+`docker compose run` line for the production overlay are in
+[.env.production.example](.env.production.example); no compose change is needed.
+
+Through Compose, the command is `backend seed-jury` — **not** `backend dotnet
+WardlineAI.Api.dll seed-jury`. The image's `ENTRYPOINT` is already `dotnet
+WardlineAI.Api.dll`, so whatever follows the service name is appended to it as
+arguments; writing the command out again makes `dotnet` the first argument, the
+app decides this is not a one-off command, and it starts the web host instead
+of seeding anything.
+
+Like `seed-demo`, it runs before the web host and so does **not** apply
+migrations. Start the backend once first; if the schema is behind, the command
+says so instead of half-running.
+
+### The administrator
+
+Education content is data, so adding an article or fixing a typo in the
+Education tab should not need a new build. Out of the box the tab shows only the
+drug A–Z (see below); anything else appears once an admin publishes it here. `seed-admin` creates the one account
+that can do it from a browser:
+
+```bash
+dotnet run --project backend/WardlineAI.Api -- seed-admin
+```
+
+Both values come from `WARDLINE_ADMIN_USERNAME` and `WARDLINE_ADMIN_PASSWORD`
+and nowhere else, with the same rules as `seed-jury`: it refuses unless both are
+set, refuses a username or password that fails the policy, never prints a
+password, and is idempotent — a second run with a new password is how the
+password is changed, and pointing it at an existing ordinary account is how that
+account becomes the admin, keeping its id and its data. There is no sign-up and
+no "promote" endpoint; this command is the only thing in the codebase that ever
+writes the admin role, and `POST /account/claim` has no role field to send.
+
+The page is at `/admin`, served by the API itself as three static files with no
+framework and no third-party script. Log in there with the admin's username and
+password; the token is held in memory only, so closing the tab ends the session.
+Anyone may load the page, but only an admin token gets anything out of the
+`/admin/education` API behind it — a normal account's token gets a 403.
+
+Admin tokens last **60 minutes**, not the 90 days an app session gets
+(`Jwt:AdminTokenLifetimeMinutes`). They are the only tokens that can change what
+every user reads and the only ones that sit in a browser, and an admin has a
+password to log back in with. When one expires the page says so and keeps the
+form open, so nothing being written is lost.
+
+The drug A–Z ("Азбука на наркотиците") is listed there but read-only: those rows
+are rewritten from the bundled `substances.json` on every startup, so an edit
+would be reverted on the next restart. Edit that file and redeploy instead.
+
+> **Note:** Friend mode is switched off in the client
+> (`AppModes.FriendModeEnabled`), so the friend account logs in and lands on
+> mode selection rather than a friend dashboard. The backend account is correct;
+> the screens behind it are the unfinished ones listed under
+> [Limitations](#limitations).
+
 ## The chat
 
 A turn runs through these layers, in order (`ChatTurnOrchestrator`):
@@ -400,7 +562,9 @@ CONTRIBUTING.md
 - **The emotion classifier** is trained on a small, hand-curated Bulgarian dataset.
 - **The risk model is trained on synthetic data.** Its labels come from a hand-written heuristic, not from real outcomes, so its output is a rough indication and must not be read as an assessment of any real person. Details: [ai-service/README.md](ai-service/README.md).
 - **If the AI service or Ollama is down or too slow,** the app keeps working: after the one retry the backend keeps the last stored risk forecast and the chat falls back to its reply bank. The 10-second default timeout is short for a host that cold-starts the AI service; raise `AiService__TimeoutSeconds` there.
-- **Some screens are switched off in code:** Friend mode (`AppModes.FriendModeEnabled`) and the Gamification tab (`AppFeatures.GamificationEnabled`).
+- **Some screens are switched off in code:** Friend mode (`AppModes.FriendModeEnabled`) and the Gamification tab (`AppFeatures.GamificationEnabled`). The jury's friend account therefore logs in to mode selection rather than a friend dashboard.
+- **There is no password reset,** and there will not be one while the app collects no email address: a forgotten password means losing access to that account. Optional accounts exist only so the same data can be reached from a second device; anonymous use needs no password at all and cannot be locked out of anything. See [Accounts](#accounts-anonymous-by-default-optionally-named).
+- **Account lockouts live in memory,** like the chat rate limiter, because there is one API process behind Caddy. A restart or a deploy forgets every lockout and every failed-attempt count. The per-IP and per-username rate limits are unaffected within their windows, but a determined attacker gains a clean slate from any restart.
 - **Android is the tested target.** CI builds Android only; iOS builds locally on a Mac but is not guarded by CI.
 - **Local development uses cleartext HTTP** between the app and the API; a deployed setup would need HTTPS and a matching change in `AndroidManifest.xml`.
 
@@ -409,6 +573,7 @@ CONTRIBUTING.md
 - **The backend container keeps restarting.** Run `docker compose logs backend`. Configuration is validated at startup, and an `OptionsValidationException` names the setting. For example, a `JWT_SIGNING_KEY` shorter than 32 characters ("must be a string or array type with a minimum length of '32'"), or an empty `JWT_SIGNING_KEY`, `ENCRYPTION_KEY` or `AI_SERVICE_API_KEY` ("field is required"). The AI service container also exits at start with `AI_SERVICE_API_KEY is missing or shorter than 16 characters`; see `docker compose logs ai-service`. Fix `.env` and run `docker compose up` again. A `ENCRYPTION_KEY` that is still `CHANGE_ME`, is not base64, or does not decode to 16, 24 or 32 bytes is refused the same way, and the message includes the command to generate a valid one.
 - **`The database is not accepting connections yet (attempt n of 10)`** in the backend log is the startup retry; it stops once PostgreSQL is ready.
 - **Changing `POSTGRES_PASSWORD` has no effect, and the backend cannot log in.** PostgreSQL reads `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` only when the data volume (`postgres-data`) is first created. Either put the original password back in `.env`, or run `docker compose down -v` and start again. **`down -v` deletes the volume, so it destroys the local database.**
+- **`failed to get console: The handle is invalid` from a build.** BuildKit's default progress display redraws itself with control codes and wants a console; it does not get one when the output is captured, which is what the demo scripts do. They now build with `docker compose --progress plain` (a top-level flag, before the subcommand) and set `BUILDKIT_PROGRESS=plain`. Add the same flag if you hit this running compose from a script or a CI job of your own.
 - **A port is already in use.** Change `API_PORT`, `POSTGRES_PORT` or `AI_SERVICE_PORT` in `.env`.
 - **`/scalar/v1` or `/openapi/v1.json` returns 404.** The API docs are served only when `ASPNETCORE_ENVIRONMENT=Development`. Set it in `.env` and restart the backend.
 - **The app cannot reach the API.** The address is compiled in: check `WardlineApiBaseUrl` and `API_PORT` agree, rebuild and redeploy the app after changing either, and make sure the emulator or device can reach that address.

@@ -15,7 +15,8 @@ public class WardlineApiFactory(
     ISmsSender? smsSender = null,
     IEmailSender? emailSender = null,
     HttpMessageHandler? emailHandler = null,
-    IReadOnlyDictionary<string, string?>? configurationOverrides = null)
+    IReadOnlyDictionary<string, string?>? configurationOverrides = null,
+    TimeProvider? timeProvider = null)
     : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -85,6 +86,14 @@ public class WardlineApiFactory(
             if (emailSender is not null)
             {
                 services.AddSingleton(emailSender);
+            }
+
+            // Registered after the app's own TryAddSingleton(TimeProvider.System),
+            // so this is the instance everything resolves. Lets a test drive a
+            // window (an account lockout, say) instead of waiting one out.
+            if (timeProvider is not null)
+            {
+                services.AddSingleton(timeProvider);
             }
         });
     }

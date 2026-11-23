@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql;
 using Testcontainers.PostgreSql;
 using WardlineAI.Api.Data;
 
@@ -27,6 +28,188 @@ public class MigrationReversibilityTests : IAsyncLifetime
 
         var remaining = await GetTableNamesAsync(context);
         Assert.Equal(["__EFMigrationsHistory"], remaining);
+    }
+
+    // The brief's requirement, proved against a real upgrade rather than
+    // asserted: rows that existed before the role column get 'user', so the
+    // migration hands nobody a privilege.
+    [Fact]
+    public async Task The_role_migration_gives_every_existing_row_the_user_role()
+    {
+        await using var context = CreateContext();
+        var migrator = context.Database.GetService<IMigrator>();
+
+        // The migration immediately before AdminRole.
+        await migrator.MigrateAsync("20261110192205_OptionalCredentials");
+
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO users (id, mode) VALUES
+                ('33333333-3333-3333-3333-333333333333', 'problem'),
+                ('44444444-4444-4444-4444-444444444444', NULL);
+            """);
+
+        await migrator.MigrateAsync("20261111204432_AdminRole");
+
+        var roles = await context.Database
+            .SqlQueryRaw<string>("SELECT role AS \"Value\" FROM users ORDER BY id")
+            .ToListAsync();
+
+        Assert.Equal(["user", "user"], roles);
+    }
+
+    private const string SeededIds =
+        "'6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d01','6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d02','6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d03','6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d04','6b7c8d9e-3f4a-4b5c-9d8e-2f3a4b5c6d05'";
+
+    // A database from before this change holds the five seeded items next to
+    // whatever an admin published and the drug A-Z. The upgrade takes out the
+    // seeded five and nothing else.
+    [Fact]
+    public async Task The_cleanup_migration_removes_only_the_seeded_items()
+    {
+        await using var context = CreateContext();
+        var migrator = context.Database.GetService<IMigrator>();
+
+        await migrator.MigrateAsync("20261111204432_AdminRole");
+
+        Assert.Equal(5, await CountEducationAsync(context, $"id IN ({SeededIds})"));
+
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO educational_content (id, title, slug, content_type, body, target_modes, category, is_published)
+            VALUES
+                ('aaaaaaaa-0000-0000-0000-000000000001', 'Admin item', 'admin-item', 'video',
+                 '{{"url":"https://example.org/a.mp4","durationSeconds":60}}', '["problem"]', 'Основи', true),
+                ('aaaaaaaa-0000-0000-0000-000000000002', 'Admin draft', 'admin-draft', 'story',
+                 '{{"paragraphs":["x"]}}', '[]', NULL, false),
+                ('aaaaaaaa-0000-0000-0000-000000000003', 'Cannabis', 'kanabis', 'substance',
+                 '{{"slug":"kanabis"}}', '[]', 'Азбука', true);
+            """);
+
+        await migrator.MigrateAsync();
+
+        Assert.Equal(0, await CountEducationAsync(context, $"id IN ({SeededIds})"));
+        Assert.Equal(0, await CountEducationAsync(context, "slug IN ('kakvo-e-triger','edin-truden-den','kak-da-reagirash-v-kriza','proveri-znaniyata-si','ne-sym-sam-v-tova')"));
+
+        var survivors = await context.Database
+            .SqlQueryRaw<string>("SELECT slug AS \"Value\" FROM educational_content ORDER BY slug")
+            .ToListAsync();
+
+        Assert.Equal(["admin-draft", "admin-item", "kanabis"], survivors);
+    }
+
+    // A database made from scratch ends with no item of its own: what the
+    // Education tab shows is the drug A-Z (added at startup) plus what an admin publishes.
+    [Fact]
+    public async Task A_fresh_database_has_no_seeded_education_content()
+    {
+        await using var context = CreateContext();
+        await context.Database.MigrateAsync();
+
+        Assert.Equal(0, await CountEducationAsync(context, "true"));
+    }
+
+    // Down puts the five back, and migrating up again takes them out again.
+    [Fact]
+    public async Task The_cleanup_migration_reverses_and_reapplies()
+    {
+        await using var context = CreateContext();
+        var migrator = context.Database.GetService<IMigrator>();
+
+        await migrator.MigrateAsync();
+        await migrator.MigrateAsync("20261111204432_AdminRole");
+
+        Assert.Equal(5, await CountEducationAsync(context, $"id IN ({SeededIds})"));
+
+        await migrator.MigrateAsync();
+
+        Assert.Equal(0, await CountEducationAsync(context, "true"));
+    }
+
+    private const string PreviousMigration = "20261122090000_RemoveSeededEducationContent";
+
+    // Up rewrites the wording of exactly the two school questions (7 and 8:
+    // both prompts, the options of 8) and nothing else; Down restores them.
+    [Fact]
+    public async Task The_wording_migration_changes_only_the_two_school_questions_and_reverses()
+    {
+        await using var context = CreateContext();
+        var migrator = context.Database.GetService<IMigrator>();
+
+        await migrator.MigrateAsync(PreviousMigration);
+
+        var before = await context.Database
+            .SqlQueryRaw<string>("SELECT (id::text || '|' || prompt || '|' || options::text || '|' || display_order || '|' || is_active) AS \"Value\" FROM risk_assessment_questions ORDER BY id")
+            .ToListAsync();
+        Assert.Equal(12, before.Count);
+
+        await migrator.MigrateAsync();
+
+        var after = await context.Database
+            .SqlQueryRaw<string>("SELECT (id::text || '|' || prompt || '|' || options::text || '|' || display_order || '|' || is_active) AS \"Value\" FROM risk_assessment_questions ORDER BY id")
+            .ToListAsync();
+
+        var changed = before.Zip(after).Where(pair => pair.First != pair.Second).ToList();
+        Assert.Equal(2, changed.Count);
+        Assert.All(changed, pair => Assert.Contains("-7e6f5a4b000", pair.First));
+        Assert.Equal(
+            ["3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0007", "3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0008"],
+            changed.Select(pair => pair.Second.Split('|')[0]).ToList());
+
+        Assert.Equal(
+            "Колко често отсъстваш от училище/работа без основателна причина?",
+            (await context.Database.SqlQueryRaw<string>("SELECT prompt AS \"Value\" FROM risk_assessment_questions WHERE id = '3d2c1b0a-4e5f-4a6b-9c8d-7e6f5a4b0007'").ToListAsync()).Single());
+
+        var q8 = changed[1].Second.Split('|');
+        Assert.Equal("Кое описва най-добре положението ти в училище/работа сега?", q8[1]);
+        Assert.Contains("Имам проблеми с колегите/съучениците", q8[2]);
+        Assert.Contains("Имам проблеми с отсъствията и/или дисциплината", q8[2]);
+
+        // The option values (the scored part) are unchanged.
+        Assert.Equal(
+            [0, 1, 2, 3],
+            System.Text.Json.JsonDocument.Parse(q8[2]).RootElement.EnumerateArray()
+                .Select(o => o.GetProperty("value").GetInt32()).ToList());
+
+        await migrator.MigrateAsync(PreviousMigration);
+
+        var restored = await context.Database
+            .SqlQueryRaw<string>("SELECT (id::text || '|' || prompt || '|' || options::text || '|' || display_order || '|' || is_active) AS \"Value\" FROM risk_assessment_questions ORDER BY id")
+            .ToListAsync();
+        Assert.Equal(before, restored);
+    }
+
+    // The model has no pending changes after all migrations: the exact check
+    // that crashed the API at startup when the seed changed without a migration.
+    [Fact]
+    public async Task The_model_has_no_pending_changes_after_the_last_migration()
+    {
+        await using var context = CreateContext();
+        await context.Database.MigrateAsync();
+
+        Assert.False(context.Database.HasPendingModelChanges());
+    }
+
+    // `where` is always a literal from this file, never input.
+#pragma warning disable EF1002
+    private static async Task<int> CountEducationAsync(WardlineDbContext context, string where) =>
+        (await context.Database
+            .SqlQueryRaw<int>($"SELECT count(*)::int AS \"Value\" FROM educational_content WHERE {where}")
+            .ToListAsync()).Single();
+#pragma warning restore EF1002
+
+    // And the column really is constrained, so no UPDATE can invent a role.
+    [Fact]
+    public async Task The_role_column_refuses_a_value_the_api_does_not_know()
+    {
+        await using var context = CreateContext();
+        await context.Database.MigrateAsync();
+
+        await context.Database.ExecuteSqlRawAsync(
+            "INSERT INTO users (id) VALUES ('55555555-5555-5555-5555-555555555555');");
+
+        await Assert.ThrowsAnyAsync<Exception>(() => context.Database.ExecuteSqlRawAsync(
+            "UPDATE users SET role = 'superuser' WHERE id = '55555555-5555-5555-5555-555555555555';"));
     }
 
     // Conversations from before per-persona chats take their user's current
@@ -56,6 +239,118 @@ public class MigrationReversibilityTests : IAsyncLifetime
 
         Assert.Equal(["parent", null], modes);
     }
+
+    // The credentials columns are added to a table that already has rows, and
+    // every one of those rows is an anonymous user who must be left alone -- by
+    // the migration up, by the unique index, and by the migration back down.
+    [Fact]
+    public async Task The_credentials_migration_leaves_existing_anonymous_users_untouched_both_ways()
+    {
+        await using var context = CreateContext();
+        var migrator = context.Database.GetService<IMigrator>();
+
+        await migrator.MigrateAsync("20261109144303_EncryptChatContent");
+
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO users (id, mode) VALUES
+                ('11111111-1111-1111-1111-111111111111', 'problem'),
+                ('22222222-2222-2222-2222-222222222222', NULL),
+                ('33333333-3333-3333-3333-333333333333', 'parent');
+            """);
+
+        await migrator.MigrateAsync("20261110192205_OptionalCredentials");
+
+        // Still there, still anonymous, mode intact.
+        var after = await context.Database
+            .SqlQueryRaw<string>(
+                """
+                SELECT (mode || ':' || coalesce(username, '-')
+                        || ':' || coalesce(normalized_username, '-')
+                        || ':' || coalesce(password_hash, '-')) AS "Value"
+                FROM users WHERE mode IS NOT NULL ORDER BY id
+                """)
+            .ToListAsync();
+
+        Assert.Equal(["problem:-:-:-", "parent:-:-:-"], after);
+        Assert.Equal(3, await CountUsersAsync(context));
+
+        await migrator.MigrateAsync("20261109144303_EncryptChatContent");
+
+        // And back down: the rows survive, the columns are gone.
+        Assert.Equal(3, await CountUsersAsync(context));
+
+        Assert.Empty(
+            await context.Database
+                .SqlQueryRaw<string>(
+                    """
+                    SELECT column_name AS "Value" FROM information_schema.columns
+                    WHERE table_name = 'users' AND column_name IN
+                        ('username', 'normalized_username', 'password_hash')
+                    """)
+                .ToListAsync());
+    }
+
+    // The index is filtered, so the anonymous majority -- every row with a null
+    // username -- is outside it and cannot collide.
+    [Fact]
+    public async Task The_unique_index_refuses_a_repeated_username_and_allows_any_number_of_nulls()
+    {
+        await using var context = CreateContext();
+        await context.Database.MigrateAsync();
+
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO users (id) VALUES
+                ('aaaaaaaa-0000-0000-0000-000000000001'),
+                ('aaaaaaaa-0000-0000-0000-000000000002'),
+                ('aaaaaaaa-0000-0000-0000-000000000003');
+            """);
+
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO users (id, username, normalized_username, password_hash)
+            VALUES ('bbbbbbbb-0000-0000-0000-000000000001', 'Ivan', 'ivan', 'not-a-real-hash');
+            """);
+
+        var duplicate = await Assert.ThrowsAsync<PostgresException>(() =>
+            context.Database.ExecuteSqlRawAsync(
+                """
+                INSERT INTO users (id, username, normalized_username, password_hash)
+                VALUES ('bbbbbbbb-0000-0000-0000-000000000002', 'IVAN', 'ivan', 'not-a-real-hash');
+                """));
+
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, duplicate.SqlState);
+    }
+
+    // A username with no hash, or a hash with no username, is not a state the
+    // app can produce; the check constraint makes it one the database refuses.
+    [Theory]
+    // A username with no hash.
+    [InlineData(
+        "INSERT INTO users (id, username, normalized_username, password_hash) "
+        + "VALUES ('cccccccc-0000-0000-0000-000000000001', 'Ivan', 'ivan', NULL);")]
+    // A hash with no username.
+    [InlineData(
+        "INSERT INTO users (id, username, normalized_username, password_hash) "
+        + "VALUES ('cccccccc-0000-0000-0000-000000000002', NULL, NULL, 'not-a-real-hash');")]
+    // A display name with neither of the other two.
+    [InlineData(
+        "INSERT INTO users (id, username, normalized_username, password_hash) "
+        + "VALUES ('cccccccc-0000-0000-0000-000000000003', 'Ivan', NULL, NULL);")]
+    public async Task Half_a_set_of_credentials_is_refused(string insert)
+    {
+        await using var context = CreateContext();
+        await context.Database.MigrateAsync();
+
+        var refused = await Assert.ThrowsAsync<PostgresException>(
+            () => context.Database.ExecuteSqlRawAsync(insert));
+
+        Assert.Equal(PostgresErrorCodes.CheckViolation, refused.SqlState);
+    }
+
+    private static Task<int> CountUsersAsync(WardlineDbContext context) =>
+        context.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM users").SingleAsync();
 
     private static async Task<List<string>> GetTableNamesAsync(WardlineDbContext context)
     {

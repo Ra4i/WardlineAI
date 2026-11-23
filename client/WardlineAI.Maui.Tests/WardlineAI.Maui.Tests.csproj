@@ -19,6 +19,14 @@
     is why it is here and they are not.
   -->
   <ItemGroup>
+    <Compile Include="..\WardlineAI.Maui\Services\Account\AccountClient.cs" Link="Services\Account\AccountClient.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Account\AccountLabels.cs" Link="Services\Account\AccountLabels.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Account\AccountPanel.cs" Link="Services\Account\AccountPanel.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Account\AccountPolicy.cs" Link="Services\Account\AccountPolicy.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Account\AccountResponse.cs" Link="Services\Account\AccountResponse.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Account\AccountService.cs" Link="Services\Account\AccountService.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Account\LoginFlow.cs" Link="Services\Account\LoginFlow.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Account\WelcomeFlow.cs" Link="Services\Account\WelcomeFlow.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\ActionPlan\ActionPlan.cs" Link="Services\ActionPlan\ActionPlan.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\ActionPlan\ActionPlanService.cs" Link="Services\ActionPlan\ActionPlanService.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\AppFeatures.cs" Link="Services\AppFeatures.cs" />
@@ -71,6 +79,7 @@
     <Compile Include="..\WardlineAI.Maui\Services\PickerGuard.cs" Link="Services\PickerGuard.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Preferences\PreferencesService.cs" Link="Services\Preferences\PreferencesService.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Preferences\PreferencesUpdate.cs" Link="Services\Preferences\PreferencesUpdate.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Privacy\PrivacyLabels.cs" Link="Services\Privacy\PrivacyLabels.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Profile\ProfileResponse.cs" Link="Services\Profile\ProfileResponse.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Profile\ProfileService.cs" Link="Services\Profile\ProfileService.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Progress\ProgressCalculations.cs" Link="Services\Progress\ProgressCalculations.cs" />
@@ -121,6 +130,38 @@
   <ItemGroup>
     <None Include="..\WardlineAI.Maui\Pages\Preferences\SettingsPage.xaml"
           Link="SettingsPage.xaml"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!--
+    The optional account screens, copied for the same reason: what they must
+    say before someone chooses a password (that there is no reset) and the fact
+    that neither blocks the anonymous flow live in the markup.
+  -->
+  <ItemGroup>
+    <None Include="..\WardlineAI.Maui\Pages\Account\SaveAccountPage.xaml"
+          Link="SaveAccountPage.xaml"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\WardlineAI.Maui\Pages\Account\LoginPage.xaml"
+          Link="LoginPage.xaml"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\WardlineAI.Maui\Pages\Profile\ModeSelectionPage.xaml"
+          Link="ModeSelectionPage.xaml"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\WardlineAI.Maui\Pages\Session\WelcomePage.xaml"
+          Link="WelcomePage.xaml"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!--
+    The Shell markup, copied for one reason: RouteRegistrar.EnsureShellDeclares
+    throws at launch if a declared route has no ShellContent, and that is the
+    one failure a build cannot catch and a test without a device otherwise
+    cannot either.
+  -->
+  <ItemGroup>
+    <None Include="..\WardlineAI.Maui\AppShell.xaml"
+          Link="AppShell.xaml"
           CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

@@ -1,3 +1,4 @@
+global using WardlineAI.Api.Contracts.Account;
 global using WardlineAI.Api.Contracts.ActionPlan;
 global using WardlineAI.Api.Contracts.Diary;
 global using WardlineAI.Api.Contracts.Gamification;
@@ -20,6 +21,7 @@ global using WardlineAI.Api.Entities.RiskPrediction;
 global using WardlineAI.Api.Entities.Safety;
 global using WardlineAI.Api.Entities;
 global using WardlineAI.Api.Services;
+global using WardlineAI.Api.Services.Accounts;
 global using WardlineAI.Api.Services.ActionPlan;
 global using WardlineAI.Api.Services.Education;
 global using WardlineAI.Api.Services.Encryption;
