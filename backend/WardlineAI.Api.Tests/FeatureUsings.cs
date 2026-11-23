@@ -28,6 +28,4 @@ global using WardlineAI.Api.Services.Diary;
 global using WardlineAI.Api.Services.Education;
 global using WardlineAI.Api.Services.Encryption;
 global using WardlineAI.Api.Services.Gamification;
-global using WardlineAI.Api.Services.Notifications;
 global using WardlineAI.Api.Services.Progress;
-global using WardlineAI.Api.Services.Safety;

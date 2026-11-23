@@ -73,47 +73,7 @@ public class RateLimitingTests(PostgresFixture fixture)
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
 
-    [Fact]
-    public async Task A_few_sos_triggers_in_quick_succession_are_never_blocked()
-    {
-        using var factory = CreateFactory(sosPermitLimit: 5);
-        var client = await SignedInClientAsync(factory);
-
-        for (var i = 0; i < 5; i++)
-        {
-            var response = await client.PostAsync("/sos-events", null);
-
-            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        }
-    }
-
-    [Fact]
-    public async Task A_scripted_flood_of_sos_triggers_is_throttled_with_a_calm_message()
-    {
-        using var factory = CreateFactory(sosPermitLimit: 3);
-        var client = await SignedInClientAsync(factory);
-
-        for (var i = 0; i < 3; i++)
-        {
-            var response = await client.PostAsync("/sos-events", null);
-
-            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        }
-
-        var throttled = await client.PostAsync("/sos-events", null);
-
-        Assert.Equal(HttpStatusCode.TooManyRequests, throttled.StatusCode);
-
-        var payload = await throttled.Content.ReadFromJsonAsync<JsonElement>();
-        var error = payload.GetProperty("error");
-        var message = error.GetProperty("message").GetString()!;
-
-        Assert.Equal("rate_limited", error.GetProperty("code").GetString());
-
-        Assert.Contains("помощ", message, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private WardlineApiFactory CreateFactory(int? permitLimit = null, int? sosPermitLimit = null)
+    private WardlineApiFactory CreateFactory(int? permitLimit = null)
     {
         var overrides = new Dictionary<string, string?>();
 
@@ -121,12 +81,6 @@ public class RateLimitingTests(PostgresFixture fixture)
         {
             overrides["RateLimiting:DefaultPermitLimit"] = general.ToString();
             overrides["RateLimiting:DefaultWindowSeconds"] = "60";
-        }
-
-        if (sosPermitLimit is { } sos)
-        {
-            overrides["RateLimiting:SosPermitLimit"] = sos.ToString();
-            overrides["RateLimiting:SosWindowSeconds"] = "60";
         }
 
         overrides["RateLimiting:QueueLimit"] = "0";

@@ -13,12 +13,6 @@ public class RateLimitingOptions
     public int DefaultWindowSeconds { get; set; } = 60;
 
     [Range(1, 1_000_000)]
-    public int SosPermitLimit { get; set; } = 20;
-
-    [Range(1, 3600)]
-    public int SosWindowSeconds { get; set; } = 300;
-
-    [Range(1, 1_000_000)]
     public int ChatPermitLimit { get; set; } = 30;
 
     [Range(1, 3600)]

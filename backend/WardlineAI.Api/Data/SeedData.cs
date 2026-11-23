@@ -101,16 +101,6 @@ public static class SeedData
             },
             new Badge
             {
-                Id = Guid.Parse("8c4d5e6f-1a2b-4c3d-8e9f-0a1b2c3d4e04"),
-                Code = "reached_out",
-                Name = "Потърси помощ",
-                Description = "Използва SOS функцията, за да потърсиш помощ, когато имаше нужда.",
-                Conditions = """{"sos_events_count":1}""",
-                CreatedAt = SeededAt,
-                UpdatedAt = SeededAt,
-            },
-            new Badge
-            {
                 Id = Guid.Parse("8c4d5e6f-1a2b-4c3d-8e9f-0a1b2c3d4e05"),
                 Code = "trusted_circle",
                 Name = "Кръг на доверието",

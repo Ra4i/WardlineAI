@@ -49,9 +49,7 @@ public sealed class ClientHarness(FakeSessionApi api, FakeSessionStore store, Fa
             new DiaryDraftSync(diary, Drafts),
             router,
             new TrustedContactsService(api),
-            new SafeModeService(api),
             new CrisisResourcesService(api),
-            new SosEventsService(api),
             new GamificationService(api));
     }
 
@@ -75,8 +73,6 @@ public sealed class ClientHarness(FakeSessionApi api, FakeSessionStore store, Fa
         DiaryDraftSync Drafts,
         StartupRouter Router,
         TrustedContactsService TrustedContacts,
-        SafeModeService SafeMode,
         CrisisResourcesService CrisisResources,
-        SosEventsService SosEvents,
         GamificationService Gamification);
 }

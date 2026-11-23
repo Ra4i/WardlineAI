@@ -22,11 +22,7 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
     public DbSet<UserPoints> UserPoints => Set<UserPoints>();
     public DbSet<ChallengeTemplate> ChallengeTemplates => Set<ChallengeTemplate>();
     public DbSet<DailyChallengeAssignment> DailyChallengeAssignments => Set<DailyChallengeAssignment>();
-    public DbSet<SosEvent> SosEvents => Set<SosEvent>();
     public DbSet<TrustedContact> TrustedContacts => Set<TrustedContact>();
-    public DbSet<SafeModeStatus> SafeModeStatuses => Set<SafeModeStatus>();
-    public DbSet<SafeModeContact> SafeModeContacts => Set<SafeModeContact>();
-    public DbSet<SafeModeLocation> SafeModeLocations => Set<SafeModeLocation>();
     public DbSet<CrisisResource> CrisisResources => Set<CrisisResource>();
     public DbSet<EducationalContent> EducationalContent => Set<EducationalContent>();
 
@@ -432,26 +428,11 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
             entity.HasIndex(e => new { e.UserId, e.AssignedDate });
         });
 
-        modelBuilder.Entity<SosEvent>(entity =>
-        {
-            entity.ToTable("sos_events");
-            entity.Property(e => e.Status).HasMaxLength(20).IsRequired();
-            entity.Property(e => e.TriggeredAt).HasDefaultValueSql("now()");
-            entity.Property(e => e.NotificationStatus).HasMaxLength(20);
-            entity.Property(e => e.NotificationAttempts).HasDefaultValue(0);
-
-            entity.HasOne(e => e.User)
-                .WithMany(u => u.SosEvents)
-                .HasForeignKey(e => e.UserId)
-                .OnDelete(DeleteBehavior.Restrict);
-        });
-
         modelBuilder.Entity<TrustedContact>(entity =>
         {
             entity.ToTable("trusted_contacts");
             entity.Property(e => e.EncryptedName).HasColumnType("bytea").IsRequired();
             entity.Property(e => e.EncryptedPhoneNumber).HasColumnType("bytea").IsRequired();
-            entity.Property(e => e.EncryptedEmail).HasColumnType("bytea");
             entity.Property(e => e.Relationship).HasMaxLength(100);
             entity.Property(e => e.Priority).HasDefaultValue(0);
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
@@ -461,56 +442,6 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
                 .WithMany(u => u.TrustedContacts)
                 .HasForeignKey(e => e.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
-        });
-
-        modelBuilder.Entity<SafeModeStatus>(entity =>
-        {
-            entity.ToTable("safe_mode_statuses");
-            entity.Property(e => e.IsActive).HasDefaultValue(false);
-            entity.Property(e => e.PendingNotice).HasMaxLength(32);
-            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()");
-
-            entity.HasOne(e => e.User)
-                .WithOne(u => u.SafeModeStatus)
-                .HasForeignKey<SafeModeStatus>(e => e.UserId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            entity.HasIndex(e => e.UserId).IsUnique();
-
-            entity.HasIndex(e => new { e.IsActive, e.LastActivityAt });
-        });
-
-        modelBuilder.Entity<SafeModeContact>(entity =>
-        {
-            entity.ToTable("safe_mode_contacts");
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
-
-            entity.HasOne(e => e.SafeModeStatus)
-                .WithMany(s => s.DesignatedContacts)
-                .HasForeignKey(e => e.SafeModeStatusId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            entity.HasOne(e => e.TrustedContact)
-                .WithMany()
-                .HasForeignKey(e => e.TrustedContactId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            entity.HasIndex(e => new { e.SafeModeStatusId, e.TrustedContactId }).IsUnique();
-        });
-
-        modelBuilder.Entity<SafeModeLocation>(entity =>
-        {
-            entity.ToTable("safe_mode_locations");
-            entity.Property(e => e.EncryptedLatitude).HasColumnType("bytea").IsRequired();
-            entity.Property(e => e.EncryptedLongitude).HasColumnType("bytea").IsRequired();
-            entity.Property(e => e.RecordedAt).HasDefaultValueSql("now()");
-
-            entity.HasOne(e => e.User)
-                .WithOne(u => u.SafeModeLocation)
-                .HasForeignKey<SafeModeLocation>(e => e.UserId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            entity.HasIndex(e => e.UserId).IsUnique();
         });
 
         modelBuilder.Entity<CrisisResource>(entity =>

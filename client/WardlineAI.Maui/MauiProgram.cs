@@ -64,24 +64,18 @@ public static class MauiProgram
         builder.Services.AddSingleton<ProgressService>();
         builder.Services.AddSingleton<RiskPredictionService>();
         builder.Services.AddSingleton<TrustedContactsService>();
-        builder.Services.AddSingleton<SafeModeService>();
         builder.Services.AddSingleton<IConsentStore, DevicePreferencesConsentStore>();
         builder.Services.AddSingleton<IDisclaimerConsentStore, DevicePreferencesDisclaimerConsentStore>();
         builder.Services.AddSingleton<IGeolocationProvider, DeviceGeolocationProvider>();
+        builder.Services.AddSingleton<IHelpActions, DeviceHelpActions>();
+        builder.Services.AddSingleton<HelpNowService>();
         builder.Services.AddSingleton<CrisisResourcesService>();
-        builder.Services.AddSingleton<SosEventsService>();
         builder.Services.AddSingleton<GamificationService>();
         builder.Services.AddSingleton<ISeenBadgesStore, DevicePreferencesSeenBadgesStore>();
         builder.Services.AddSingleton<EducationService>();
 
         builder.Services.AddSingleton<EducationSelection>();
         builder.Services.AddSingleton<SubstanceDirectory>();
-
-        builder.Services.AddSingleton<SafeModeLocationTimer>();
-        builder.Services.AddSingleton(provider => new SafeModeLifecycle(
-            provider.GetRequiredService<SafeModeService>(),
-            provider.GetRequiredService<SafeModeLocationTimer>(),
-            SafeModeIndicator.Instance));
 
         builder.Services.AddSingleton<IChatConnectionFactory, SignalRChatConnectionFactory>();
         builder.Services.AddSingleton<ChatService>();

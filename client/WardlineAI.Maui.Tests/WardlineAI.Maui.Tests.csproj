@@ -97,19 +97,13 @@
     <Compile Include="..\WardlineAI.Maui\Services\Safety\TrustedContactsService.cs" Link="Services\Safety\TrustedContactsService.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Safety\CrisisResource.cs" Link="Services\Safety\CrisisResource.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Safety\CrisisResourcesService.cs" Link="Services\Safety\CrisisResourcesService.cs" />
-    <Compile Include="..\WardlineAI.Maui\Services\Safety\SosEventsService.cs" Link="Services\Safety\SosEventsService.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Safety\TrustedContactsFlow.cs" Link="Services\Safety\TrustedContactsFlow.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Safety\IConsentStore.cs" Link="Services\Safety\IConsentStore.cs" />
-    <Compile Include="..\WardlineAI.Maui\Services\Safety\SafeModeStatus.cs" Link="Services\Safety\SafeModeStatus.cs" />
-    <Compile Include="..\WardlineAI.Maui\Services\Safety\SafeModeService.cs" Link="Services\Safety\SafeModeService.cs" />
-    <Compile Include="..\WardlineAI.Maui\Services\Safety\SafeModeNeedsContactException.cs" Link="Services\Safety\SafeModeNeedsContactException.cs" />
-    <Compile Include="..\WardlineAI.Maui\Services\Safety\SafeModeMessages.cs" Link="Services\Safety\SafeModeMessages.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Safety\IGeolocationProvider.cs" Link="Services\Safety\IGeolocationProvider.cs" />
-    <Compile Include="..\WardlineAI.Maui\Services\Safety\SafeModeLocationTimer.cs" Link="Services\Safety\SafeModeLocationTimer.cs" />
-    <Compile Include="..\WardlineAI.Maui\Services\Safety\SafeModeIndicator.cs" Link="Services\Safety\SafeModeIndicator.cs" />
-    <Compile Include="..\WardlineAI.Maui\Services\Safety\SafeModeLifecycle.cs" Link="Services\Safety\SafeModeLifecycle.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Safety\IHelpActions.cs" Link="Services\Safety\IHelpActions.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Safety\HelpNowMessage.cs" Link="Services\Safety\HelpNowMessage.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\Safety\HelpNowService.cs" Link="Services\Safety\HelpNowService.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Safety\SafetyLabels.cs" Link="Services\Safety\SafetyLabels.cs" />
-    <Compile Include="..\WardlineAI.Maui\Services\Safety\SosAlertStatus.cs" Link="Services\Safety\SosAlertStatus.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Safety\TrustedContactValidation.cs" Link="Services\Safety\TrustedContactValidation.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Screen.cs" Link="Services\Screen.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\ScreenLabels.cs" Link="Services\ScreenLabels.cs" />

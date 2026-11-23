@@ -1,6 +1,6 @@
 # WardlineAI
 
-WardlineAI is a Bulgarian-language mobile companion app for people with a substance-use problem and for their parents. It combines a recovery diary, a personal action plan, a risk questionnaire, a chat companion (a local Bulgarian language model, with a hand-written reply bank as fallback) and an always-available SOS screen. Users are anonymous: there are no accounts, and a user is identified only by a random GUID.
+WardlineAI is a Bulgarian-language mobile companion app for people with a substance-use problem and for their parents. It combines a recovery diary, a personal action plan, a risk questionnaire, a chat companion (a local Bulgarian language model, with a hand-written reply bank as fallback) and an always-available "Help now" screen behind the SOS button. Users are anonymous: there are no accounts, and a user is identified only by a random GUID.
 
 It is a school project, not a medical device. The app asks the user to accept a disclaimer on first launch, and it does not replace professional help.
 
@@ -19,7 +19,7 @@ Five components, one repository:
 - The client talks only to the backend, over HTTP (REST) and a SignalR hub at `/hubs/chat` for the chat. The address is compiled into the app (see [Point the client at the API](#5-point-the-client-at-the-api)).
 - The backend talks to PostgreSQL through EF Core, and to the AI service over HTTP (`AiService__BaseUrl`). It sends a shared secret as an `X-Api-Key` header, and the AI service rejects every request without it (401) except `GET /health`. Calls time out after 10 seconds (`AiService__TimeoutSeconds`) and are retried once on a timeout, a connection failure or a 5xx; a 4xx is never retried.
 - The AI service answers the backend's `POST /classify-emotion` (tags a chat message with an emotion), `POST /predict-risk-ml` (scores a user's recent history), and the chat's `POST /chat` (streams a reply from the local model) and `POST /summarize` (folds older messages into a conversation's rolling summary). It builds every prompt from the request alone; the backend sends the conversation window, the summary and the user's app context with each turn (see [The chat](#the-chat)).
-- The backend also runs scheduled background jobs (daily task adaptation, diary insights, progress roll-ups, risk prediction, daily challenges, safe-mode inactivity checks).
+- The backend also runs scheduled background jobs (daily task adaptation, diary insights, progress roll-ups, risk prediction, daily challenges).
 
 In Docker, only the backend publishes a port in `docker-compose.yml`. `docker-compose.override.yml` (loaded automatically by `docker compose up`) additionally publishes the Postgres and AI-service ports for local development.
 

@@ -11,10 +11,6 @@ public class WardlineApiFactory(
     string environmentName = "Test",
     string? connectionString = null,
     HttpMessageHandler? aiHandler = null,
-    IAlertService? alertService = null,
-    ISmsSender? smsSender = null,
-    IEmailSender? emailSender = null,
-    HttpMessageHandler? emailHandler = null,
     IReadOnlyDictionary<string, string?>? configurationOverrides = null,
     TimeProvider? timeProvider = null)
     : WebApplicationFactory<Program>
@@ -38,16 +34,6 @@ public class WardlineApiFactory(
                 }));
         }
 
-        if (emailHandler is not null)
-        {
-            // A key makes the real HttpEmailSender the registered IEmailSender.
-            builder.ConfigureAppConfiguration((_, configuration) =>
-                configuration.AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["Email:ApiKey"] = "test-only-email-api-key",
-                }));
-        }
-
         if (configurationOverrides is not null)
         {
             builder.ConfigureAppConfiguration((_, configuration) =>
@@ -65,27 +51,6 @@ public class WardlineApiFactory(
 
                 services.AddHttpClient<AiChatClient>()
                     .ConfigurePrimaryHttpMessageHandler(() => aiHandler);
-            }
-
-            if (emailHandler is not null)
-            {
-                services.AddHttpClient<HttpEmailSender>()
-                    .ConfigurePrimaryHttpMessageHandler(() => emailHandler);
-            }
-
-            if (alertService is not null)
-            {
-                services.AddSingleton(alertService);
-            }
-
-            if (smsSender is not null)
-            {
-                services.AddSingleton(smsSender);
-            }
-
-            if (emailSender is not null)
-            {
-                services.AddSingleton(emailSender);
             }
 
             // Registered after the app's own TryAddSingleton(TimeProvider.System),

@@ -117,7 +117,7 @@ public class DashboardTests
     })]
     [InlineData(AppMode.Parent, new[]
     {
-        "Режим", "Доверен контакт", "Безопасен режим", "Асистент за родители",
+        "Режим", "Доверен контакт", "Помощ сега", "Асистент за родители",
     })]
     [InlineData(AppMode.Friend, new[]
     {
@@ -512,7 +512,7 @@ public class DashboardTests
     {
         var presenter = new DashboardPresenter(AppMode.Problem);
 
-        presenter.ShowLatestBadge([new BadgeAward("reached_out", "Reached Out", null, null, DateTimeOffset.UtcNow)]);
+        presenter.ShowLatestBadge([new BadgeAward("trusted_circle", "Trusted Circle", null, null, DateTimeOffset.UtcNow)]);
         Assert.Equal(CardState.Loaded, BadgeCard(presenter).State);
 
         presenter.Failed();
@@ -529,7 +529,7 @@ public class DashboardTests
 
         Assert.Null(presenter.LatestBadge);
 
-        presenter.ShowLatestBadge([new BadgeAward("reached_out", "Reached Out", null, null, DateTimeOffset.UtcNow)]);
+        presenter.ShowLatestBadge([new BadgeAward("trusted_circle", "Trusted Circle", null, null, DateTimeOffset.UtcNow)]);
 
         Assert.DoesNotContain(presenter.Cards, card => card.Title == "Последна значка");
     }

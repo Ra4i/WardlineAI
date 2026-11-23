@@ -4,15 +4,13 @@ public sealed class UpdateTrustedContactRequest : IEquatable<UpdateTrustedContac
 {
     public string? Name { get; init; }
     public string? PhoneNumber { get; init; }
-    public string? Email { get; init; }
     public string? Relationship { get; init; }
     public int? Priority { get; init; }
 
-    public UpdateTrustedContactRequest(string? name, string? phoneNumber, string? email, string? relationship, int? priority)
+    public UpdateTrustedContactRequest(string? name, string? phoneNumber, string? relationship, int? priority)
     {
         Name = name;
         PhoneNumber = phoneNumber;
-        Email = email;
         Relationship = relationship;
         Priority = priority;
     }
@@ -21,16 +19,15 @@ public sealed class UpdateTrustedContactRequest : IEquatable<UpdateTrustedContac
         other is not null
         && EqualityComparer<string?>.Default.Equals(Name, other.Name)
         && EqualityComparer<string?>.Default.Equals(PhoneNumber, other.PhoneNumber)
-        && EqualityComparer<string?>.Default.Equals(Email, other.Email)
         && EqualityComparer<string?>.Default.Equals(Relationship, other.Relationship)
         && EqualityComparer<int?>.Default.Equals(Priority, other.Priority);
 
     public override bool Equals(object? obj) => Equals(obj as UpdateTrustedContactRequest);
 
-    public override int GetHashCode() => HashCode.Combine(Name, PhoneNumber, Email, Relationship, Priority);
+    public override int GetHashCode() => HashCode.Combine(Name, PhoneNumber, Relationship, Priority);
 
     public override string ToString() =>
-        $"UpdateTrustedContactRequest {{ Name = {Name}, PhoneNumber = {PhoneNumber}, Email = {Email}, "
+        $"UpdateTrustedContactRequest {{ Name = {Name}, PhoneNumber = {PhoneNumber}, "
         + $"Relationship = {Relationship}, Priority = {Priority} }}";
 
     public static bool operator ==(UpdateTrustedContactRequest? left, UpdateTrustedContactRequest? right) =>

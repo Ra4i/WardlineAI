@@ -12,8 +12,6 @@ public static class ScreenLabels
 
     public const string Sos = "SOS";
 
-    public const string SafeModeActive = "Безопасен режим е включен";
-
     public const string Growth = "Напредък";
 
     public static string For(Screen screen) => screen switch

@@ -96,9 +96,6 @@ services:
       # Per client IP, per 300 s, shared by /auth/login and /account/claim. The
       # code default of 10 would block several jurors sharing one address.
       RateLimiting__LoginPermitLimit: ${LOGIN_PERMIT_LIMIT:-60}
-      # Keep the :-15 equal to SafeModeOptions.MinInactivityThresholdMinutes. An
-      # empty value must not reach the API: it cannot be read as a number.
-      SafeMode__MinInactivityThresholdMinutes: ${SAFE_MODE_MIN_THRESHOLD_MINUTES:-15}
     # The model is loaded and warmed before ai-service reports healthy, and the
     # backend waits for that, so the first start is slower than on a GPU.
     healthcheck:

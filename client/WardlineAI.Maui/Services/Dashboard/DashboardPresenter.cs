@@ -179,7 +179,7 @@ public sealed class DashboardPresenter
             ScreenLabels.Chat, ScreenLabels.Diary, ScreenLabels.Education,
             "Оценка на риска", "Режим", ScreenLabels.Sos,
         ],
-        AppMode.Parent => [ChatLabels.ParentTitle, "Безопасен режим", "Доверен контакт", "Режим"],
+        AppMode.Parent => [ChatLabels.ParentTitle, "Помощ сега", "Доверен контакт", "Режим"],
         _ => [],
     };
 
@@ -219,7 +219,7 @@ public sealed class DashboardPresenter
 
             new DashboardCard("Доверен контакт", "Управлявай", AppRoutes.TrustedContacts)
                 .Empty(),
-            new DashboardCard("Безопасен режим", "Настрой", AppRoutes.SafeMode)
+            new DashboardCard("Помощ сега", Open, AppRoutes.Sos)
                 .Empty(),
 
             DashboardCard.Link(ChatLabels.ParentTitle, Open, AppRoutes.Tab(AppMode.Parent, Screen.Chat)),

@@ -75,28 +75,12 @@ public class SchemaTests(PostgresFixture fixture)
         { "user_badges", ["id", "user_id", "badge_id", "awarded_at"] },
         { "user_points", ["id", "user_id", "total_points", "level", "created_at", "updated_at"] },
         {
-            "sos_events",
-            [
-                "id", "user_id", "status", "details", "triggered_at", "resolved_at",
-                "notification_status", "notification_attempts",
-            ]
-        },
-        {
             "trusted_contacts",
             [
-                "id", "user_id", "encrypted_name", "encrypted_phone_number", "encrypted_email",
+                "id", "user_id", "encrypted_name", "encrypted_phone_number",
                 "relationship", "priority", "created_at", "updated_at",
             ]
         },
-        {
-            "safe_mode_statuses",
-            [
-                "id", "user_id", "is_active", "activated_at", "inactivity_threshold_minutes",
-                "last_activity_at", "last_alert_sent_at", "pending_notice", "updated_at",
-            ]
-        },
-        { "safe_mode_contacts", ["id", "safe_mode_status_id", "trusted_contact_id", "created_at"] },
-        { "safe_mode_locations", ["id", "user_id", "encrypted_latitude", "encrypted_longitude", "recorded_at"] },
         {
             "crisis_resources",
             ["id", "name", "description", "phone_number", "url", "region", "is_active", "created_at", "updated_at"]
@@ -206,7 +190,6 @@ public class SchemaTests(PostgresFixture fixture)
     [InlineData("educational_content", "target_modes", "jsonb")]
     [InlineData("trusted_contacts", "encrypted_name", "bytea")]
     [InlineData("trusted_contacts", "encrypted_phone_number", "bytea")]
-    [InlineData("trusted_contacts", "encrypted_email", "bytea")]
     public async Task Column_has_expected_type(string table, string column, string expectedType)
     {
         var actual = await QueryStringsAsync(
@@ -232,12 +215,7 @@ public class SchemaTests(PostgresFixture fixture)
     [InlineData("user_badges", "user_id", "users", "RESTRICT")]
     [InlineData("user_badges", "badge_id", "badges", "CASCADE")]
     [InlineData("user_points", "user_id", "users", "RESTRICT")]
-    [InlineData("sos_events", "user_id", "users", "RESTRICT")]
     [InlineData("trusted_contacts", "user_id", "users", "RESTRICT")]
-    [InlineData("safe_mode_statuses", "user_id", "users", "RESTRICT")]
-    [InlineData("safe_mode_locations", "user_id", "users", "RESTRICT")]
-    [InlineData("safe_mode_contacts", "safe_mode_status_id", "safe_mode_statuses", "CASCADE")]
-    [InlineData("safe_mode_contacts", "trusted_contact_id", "trusted_contacts", "CASCADE")]
     public async Task Foreign_key_targets_expected_table_with_expected_delete_rule(
         string table, string column, string referencedTable, string deleteRule)
     {

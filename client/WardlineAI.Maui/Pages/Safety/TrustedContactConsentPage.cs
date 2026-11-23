@@ -23,7 +23,8 @@ public sealed class TrustedContactConsentPage : ContentPage
                         Text = SafetyLabels.ConsentTitle,
                         Style = AppResources.StyleOf("TitleLabel"),
                     },
-                    Item(SafetyLabels.ConsentSosHeading, SafetyLabels.ConsentSosItem),
+                    Item(SafetyLabels.ConsentSendsNothingHeading, SafetyLabels.ConsentSendsNothingItem),
+                    Item(SafetyLabels.ConsentYouChooseHeading, SafetyLabels.ConsentYouChooseItem),
                     Item(SafetyLabels.ConsentLocationHeading, SafetyLabels.ConsentLocationItem),
                     new Button
                     {

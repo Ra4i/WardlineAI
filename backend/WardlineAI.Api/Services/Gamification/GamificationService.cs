@@ -96,9 +96,6 @@ public sealed class GamificationService(WardlineDbContext database, TimeProvider
                 .Where(plan => plan.UserId == userId)
                 .CountAsync(plan => plan.Tasks.Any() && plan.Tasks.All(task => task.IsCompleted), cancellationToken),
 
-            "sos_events_count" => await database.SosEvents
-                .CountAsync(sosEvent => sosEvent.UserId == userId, cancellationToken),
-
             "trusted_contacts_count" => await database.TrustedContacts
                 .CountAsync(contact => contact.UserId == userId, cancellationToken),
 

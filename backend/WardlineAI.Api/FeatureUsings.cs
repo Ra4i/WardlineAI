@@ -26,6 +26,4 @@ global using WardlineAI.Api.Services.ActionPlan;
 global using WardlineAI.Api.Services.Education;
 global using WardlineAI.Api.Services.Encryption;
 global using WardlineAI.Api.Services.Gamification;
-global using WardlineAI.Api.Services.Notifications;
 global using WardlineAI.Api.Services.RiskAssessment;
-global using WardlineAI.Api.Services.Safety;

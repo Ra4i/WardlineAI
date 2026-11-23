@@ -16,7 +16,7 @@ public class TrustedContactsServiceTests
         var services = await SignedInAsync();
 
         var created = await services.TrustedContacts.CreateAsync(
-            new TrustedContactInput("Jordan", "555-0100", "jordan@example.com", "Sibling", null));
+            new TrustedContactInput("Jordan", "555-0100", "Sibling", null));
 
         Assert.Equal("Jordan", created.Name);
         Assert.Equal("555-0100", created.PhoneNumber);
@@ -32,10 +32,10 @@ public class TrustedContactsServiceTests
         var services = await SignedInAsync();
 
         var created = await services.TrustedContacts.CreateAsync(
-            new TrustedContactInput("Original", "555-0100", null, "Friend", null));
+            new TrustedContactInput("Original", "555-0100", "Friend", null));
 
         var updated = await services.TrustedContacts.UpdateAsync(
-            created.Id, new TrustedContactInput(null, null, null, null, 2));
+            created.Id, new TrustedContactInput(null, null, null, 2));
 
         Assert.Equal("Original", updated.Name);
         Assert.Equal("555-0100", updated.PhoneNumber);
@@ -49,7 +49,7 @@ public class TrustedContactsServiceTests
         var services = await SignedInAsync();
 
         var created = await services.TrustedContacts.CreateAsync(
-            new TrustedContactInput("Gone Soon", "555-0100", null, null, null));
+            new TrustedContactInput("Gone Soon", "555-0100", null, null));
 
         await services.TrustedContacts.DeleteAsync(created.Id);
 

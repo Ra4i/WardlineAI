@@ -22,13 +22,6 @@ public partial class App : Application
     protected override Window CreateWindow(IActivationState? activationState)
     {
         var window = new Window(_services.GetRequiredService<AppShell>());
-        var safeMode = _services.GetRequiredService<SafeModeLifecycle>();
-
-        // Safe Mode lives on the server; the banner and the location timer are
-        // rebuilt from it at launch and nudged on every return to the app.
-        window.Created += (_, _) => _ = safeMode.OnLaunchAsync();
-        window.Resumed += (_, _) => _ = safeMode.OnResumeAsync();
-
         return window;
     }
 

@@ -48,10 +48,7 @@ public class User
 
     public ICollection<ProgressSnapshot> ProgressSnapshots { get; set; } = [];
     public ICollection<UserBadge> UserBadges { get; set; } = [];
-    public ICollection<SosEvent> SosEvents { get; set; } = [];
     public ICollection<TrustedContact> TrustedContacts { get; set; } = [];
     public UserPoints? UserPoints { get; set; }
 
-    public SafeModeStatus? SafeModeStatus { get; set; }
-    public SafeModeLocation? SafeModeLocation { get; set; }
 }

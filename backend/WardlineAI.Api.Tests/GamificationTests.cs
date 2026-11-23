@@ -136,19 +136,6 @@ public class GamificationTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task Triggering_sos_earns_reached_out()
-    {
-        using var factory = new WardlineApiFactory(connectionString: fixture.ConnectionString);
-        var client = await SignedInAsync(factory);
-
-        var response = await client.PostAsync("/sos-events", null);
-        response.EnsureSuccessStatusCode();
-
-        var badges = await client.GetFromJsonAsync<List<BadgeResponse>>("/gamification/badges");
-        Assert.Contains(badges!, badge => badge.Code == "reached_out");
-    }
-
-    [Fact]
     public async Task Completing_every_task_in_a_plan_earns_first_action_plan_completed()
     {
         var ai = Chain();
