@@ -1442,13 +1442,15 @@ namespace WardlineAI.Api.Migrations
                         .HasColumnName("id")
                         .HasDefaultValueSql("gen_random_uuid()");
 
-                    b.Property<double>("Latitude")
-                        .HasColumnType("double precision")
-                        .HasColumnName("latitude");
+                    b.Property<byte[]>("EncryptedLatitude")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("encrypted_latitude");
 
-                    b.Property<double>("Longitude")
-                        .HasColumnType("double precision")
-                        .HasColumnName("longitude");
+                    b.Property<byte[]>("EncryptedLongitude")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("encrypted_longitude");
 
                     b.Property<DateTimeOffset>("RecordedAt")
                         .ValueGeneratedOnAdd()

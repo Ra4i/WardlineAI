@@ -96,7 +96,7 @@ public class SchemaTests(PostgresFixture fixture)
             ]
         },
         { "safe_mode_contacts", ["id", "safe_mode_status_id", "trusted_contact_id", "created_at"] },
-        { "safe_mode_locations", ["id", "user_id", "latitude", "longitude", "recorded_at"] },
+        { "safe_mode_locations", ["id", "user_id", "encrypted_latitude", "encrypted_longitude", "recorded_at"] },
         {
             "crisis_resources",
             ["id", "name", "description", "phone_number", "url", "region", "is_active", "created_at", "updated_at"]

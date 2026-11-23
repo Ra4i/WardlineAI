@@ -144,9 +144,6 @@ public partial class SettingsPage : ContentPage
     private void OnNotificationsToggled(object? sender, ToggledEventArgs e) =>
         _ = ApplyAsync(new PreferencesUpdate { NotificationsEnabled = e.Value });
 
-    private void OnSafeModeToggled(object? sender, ToggledEventArgs e) =>
-        _ = ApplyAsync(new PreferencesUpdate { SafeModeDefault = e.Value });
-
     private void OnAppLockToggled(object? sender, ToggledEventArgs e) =>
         _ = ApplyAsync(new PreferencesUpdate { AppLockEnabled = e.Value });
 
@@ -258,7 +255,6 @@ public partial class SettingsPage : ContentPage
         try
         {
             NotificationsSwitch.IsToggled = preferences.NotificationsEnabled;
-            SafeModeSwitch.IsToggled = preferences.SafeModeDefault;
             AppLockSwitch.IsToggled = preferences.AppLockEnabled;
 
             var index = Languages.IndexOf(preferences.Language);

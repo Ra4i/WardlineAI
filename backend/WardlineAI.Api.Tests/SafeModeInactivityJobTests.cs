@@ -18,8 +18,8 @@ public class SafeModeInactivityJobTests(PostgresFixture fixture)
         var contact = await CreateContactAsync(client);
         var userId = await UserIdOfAsync(client);
 
-        await ActivateAsync(client, contact.Id, thresholdMinutes: 5);
-        await BackdateLastActivityAsync(userId, TimeSpan.FromMinutes(10));
+        await ActivateAsync(client, contact.Id, thresholdMinutes: 15);
+        await BackdateLastActivityAsync(userId, TimeSpan.FromMinutes(30));
 
         var alerted = await SweepAsync(factory);
 
@@ -59,7 +59,7 @@ public class SafeModeInactivityJobTests(PostgresFixture fixture)
         var contact = await CreateContactAsync(client);
         var userId = await UserIdOfAsync(client);
 
-        await ActivateAsync(client, contact.Id, thresholdMinutes: 5);
+        await ActivateAsync(client, contact.Id, thresholdMinutes: 15);
         await BackdateLastActivityAsync(userId, TimeSpan.FromDays(1));
         await client.PostAsync("/safe-mode/deactivate", null);
 
@@ -79,15 +79,15 @@ public class SafeModeInactivityJobTests(PostgresFixture fixture)
         var contact = await CreateContactAsync(client);
         var userId = await UserIdOfAsync(client);
 
-        await ActivateAsync(client, contact.Id, thresholdMinutes: 5);
-        await BackdateLastActivityAsync(userId, TimeSpan.FromMinutes(10));
+        await ActivateAsync(client, contact.Id, thresholdMinutes: 15);
+        await BackdateLastActivityAsync(userId, TimeSpan.FromMinutes(30));
         await SweepAsync(factory);
 
         Assert.Single(alerts.InactivityAlerts);
 
         await client.PostAsJsonAsync("/safe-mode/location", new { latitude = 1.0, longitude = 1.0 });
 
-        await BackdateLastActivityAsync(userId, TimeSpan.FromMinutes(10));
+        await BackdateLastActivityAsync(userId, TimeSpan.FromMinutes(30));
         var secondAlerted = await SweepAsync(factory);
 
         Assert.Equal(1, secondAlerted);
@@ -106,12 +106,13 @@ public class SafeModeInactivityJobTests(PostgresFixture fixture)
         var contact = await CreateContactAsync(client);
         var userId = await UserIdOfAsync(client);
 
-        await ActivateAsync(client, contact.Id, thresholdMinutes: 5);
-        await BackdateLastActivityAsync(userId, TimeSpan.FromMinutes(10));
+        await ActivateAsync(client, contact.Id, thresholdMinutes: 15);
+        await BackdateLastActivityAsync(userId, TimeSpan.FromMinutes(30));
 
         var alerted = await SweepAsync(factory);
         Assert.Equal(1, alerted);
 
+        await DeliverAsync(factory, userId);
         var sosEvent = await SosEventForBreachAsync(userId);
 
         Assert.Equal(SosEventSources.SafeModeInactivity, sosEvent.Details);
@@ -129,11 +130,15 @@ public class SafeModeInactivityJobTests(PostgresFixture fixture)
         var contact = await CreateContactAsync(client);
         var userId = await UserIdOfAsync(client);
 
-        await ActivateAsync(client, contact.Id, thresholdMinutes: 5);
-        await BackdateLastActivityAsync(userId, TimeSpan.FromMinutes(10));
+        await ActivateAsync(client, contact.Id, thresholdMinutes: 15);
+        await BackdateLastActivityAsync(userId, TimeSpan.FromMinutes(30));
 
         await SweepAsync(factory);
 
+        // The sweep only queues the alert; the SOS worker delivers it.
+        Assert.Equal(0, sms.Attempts);
+
+        await DeliverAsync(factory, userId);
         var sosEvent = await SosEventForBreachAsync(userId);
 
         Assert.Equal(SosNotificationStatuses.Sent, sosEvent.NotificationStatus);
@@ -158,6 +163,23 @@ public class SafeModeInactivityJobTests(PostgresFixture fixture)
 
         Assert.Equal(SosNotificationStatuses.NotApplicable, sosEvent.NotificationStatus);
         Assert.Equal(0, sosEvent.NotificationAttempts);
+    }
+
+    private static async Task DeliverAsync(WardlineApiFactory factory, Guid userId)
+    {
+        Guid eventId;
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<WardlineAI.Api.Data.WardlineDbContext>();
+            eventId = await database.SosEvents
+                .Where(row => row.UserId == userId && row.Details == SosEventSources.SafeModeInactivity)
+                .Select(row => row.Id)
+                .SingleAsync();
+        }
+
+        using var notifyScope = factory.Services.CreateScope();
+        await notifyScope.ServiceProvider.GetRequiredService<SosNotificationService>().NotifyAsync(eventId);
     }
 
     private async Task<SosEvent> SosEventForBreachAsync(Guid userId)

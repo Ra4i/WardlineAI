@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +16,7 @@ namespace WardlineAI.Api.Controllers.Safety;
 public class SafeModeController(
     WardlineDbContext database,
     ICurrentUser currentUser,
+    IEncryptionService encryption,
     IOptions<SafeModeOptions> options,
     TimeProvider clock) : ControllerBase
 {
@@ -168,8 +170,8 @@ public class SafeModeController(
             database.SafeModeLocations.Add(location);
         }
 
-        location.Latitude = latitude;
-        location.Longitude = longitude;
+        location.EncryptedLatitude = encryption.Encrypt(latitude.ToString("R", CultureInfo.InvariantCulture));
+        location.EncryptedLongitude = encryption.Encrypt(longitude.ToString("R", CultureInfo.InvariantCulture));
         location.RecordedAt = now;
 
         // A location ping counts as proof of life.
@@ -253,15 +255,19 @@ public class SafeModeController(
     private int ClampThreshold(int minutes) =>
         Math.Clamp(minutes, _options.MinInactivityThresholdMinutes, _options.MaxInactivityThresholdMinutes);
 
-    private static SafeModeStatusResponse Describe(SafeModeStatus status) => Describe(status, 0);
+    private SafeModeStatusResponse Describe(SafeModeStatus status) => Describe(status, 0);
 
-    private static SafeModeStatusResponse Describe(SafeModeStatus? status, int defaultThresholdMinutes) =>
+    // A threshold stored under an older, lower minimum is shown as what the
+    // inactivity check really uses (see SafeModeOptions.EffectiveThreshold).
+    private SafeModeStatusResponse Describe(SafeModeStatus? status, int defaultThresholdMinutes) =>
         status is null
-            ? new SafeModeStatusResponse(false, null, defaultThresholdMinutes, null, [])
+            ? new SafeModeStatusResponse(
+                false, null, _options.EffectiveThreshold(defaultThresholdMinutes), _options.MinInactivityThresholdMinutes, null, [])
             : new SafeModeStatusResponse(
                 status.IsActive,
                 status.ActivatedAt,
-                status.InactivityThresholdMinutes,
+                _options.EffectiveThreshold(status.InactivityThresholdMinutes),
+                _options.MinInactivityThresholdMinutes,
                 status.LastActivityAt,
                 [.. status.DesignatedContacts.Select(contact => contact.TrustedContactId.ToString())]);
 }

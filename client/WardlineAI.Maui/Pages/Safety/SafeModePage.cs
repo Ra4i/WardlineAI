@@ -4,8 +4,6 @@ namespace WardlineAI.Maui.Pages.Safety;
 
 public sealed class SafeModePage : ContentPage
 {
-    private static readonly TimeSpan LocationInterval = TimeSpan.FromMinutes(5);
-
     private readonly SafeModeService _safeMode;
     private readonly TrustedContactsService _contacts;
     private readonly IGeolocationProvider _geolocation;
@@ -23,6 +21,15 @@ public sealed class SafeModePage : ContentPage
     };
 
     private readonly Border _messageCard = new() { IsVisible = false };
+
+    // The shortest time the server accepts; shown under the threshold field so
+    // a smaller number is not silently turned into a larger one.
+    private readonly Label _minimumLabel = new()
+    {
+        AutomationId = "safe-mode:minimum",
+        FontSize = 13,
+        IsVisible = false,
+    };
 
     // A filled dot beside the status text, so "on" differs from "off" by more than colour.
     private readonly Border _statusDot = new()
@@ -96,7 +103,11 @@ public sealed class SafeModePage : ContentPage
         {
             Style = AppResources.StyleOf("Card"),
             Padding = new Thickness(20, 16),
-            Content = ToggleRow(SafetyLabels.SafeModeThreshold, thresholdFrame),
+            Content = new VerticalStackLayout
+            {
+                Spacing = 8,
+                Children = { ToggleRow(SafetyLabels.SafeModeThreshold, thresholdFrame), _minimumLabel },
+            },
         };
 
         Content = new ScrollView
@@ -108,6 +119,7 @@ public sealed class SafeModePage : ContentPage
                 Children =
                 {
                     new Label { Text = SafetyLabels.SafeModeExplanation, TextColor = AppResources.ColorOf("TextMuted") },
+                    new Label { Text = SafetyLabels.SafeModeLocationOnlyWhileOpen, TextColor = AppResources.ColorOf("TextMuted") },
                     toggleCard,
                     thresholdCard,
                     _messageCard,
@@ -184,6 +196,10 @@ public sealed class SafeModePage : ContentPage
         {
             _toggle.IsToggled = status.IsActive;
             _thresholdEntry.Text = status.InactivityThresholdMinutes.ToString();
+
+            _minimumLabel.Text = string.Format(SafetyLabels.SafeModeThresholdMinimum, status.MinInactivityThresholdMinutes);
+            _minimumLabel.IsVisible = status.MinInactivityThresholdMinutes > 0;
+            _minimumLabel.TextColor = AppResources.ColorOf("TextMuted");
             _statusLabel.Text = status.IsActive ? SafetyLabels.SafeModeOn : SafetyLabels.SafeModeOff;
             ShowStatusLook(status.IsActive);
 
@@ -191,7 +207,7 @@ public sealed class SafeModePage : ContentPage
 
             if (status.IsActive)
             {
-                _locationTimer.Start(LocationInterval);
+                _locationTimer.Start(SafeModeLocationTimer.DefaultInterval);
             }
             else
             {

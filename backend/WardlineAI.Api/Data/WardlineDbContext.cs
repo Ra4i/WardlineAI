@@ -500,6 +500,8 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
         modelBuilder.Entity<SafeModeLocation>(entity =>
         {
             entity.ToTable("safe_mode_locations");
+            entity.Property(e => e.EncryptedLatitude).HasColumnType("bytea").IsRequired();
+            entity.Property(e => e.EncryptedLongitude).HasColumnType("bytea").IsRequired();
             entity.Property(e => e.RecordedAt).HasDefaultValueSql("now()");
 
             entity.HasOne(e => e.User)

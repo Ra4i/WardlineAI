@@ -16,7 +16,10 @@ public sealed class SosNotificationQueue
         _channel = Channel.CreateBounded<Guid>(
             new BoundedChannelOptions(options.Value.QueueCapacity)
             {
-                FullMode = BoundedChannelFullMode.DropWrite,
+                // Wait, not DropWrite: DropWrite makes TryWrite report success
+                // while discarding the item, so a full queue was never noticed.
+                // With Wait, TryWrite returns false and Enqueue can say so.
+                FullMode = BoundedChannelFullMode.Wait,
                 SingleReader = true,
                 SingleWriter = false,
             });

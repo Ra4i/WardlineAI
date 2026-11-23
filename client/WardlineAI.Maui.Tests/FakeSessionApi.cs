@@ -738,6 +738,7 @@ public sealed class FakeSessionApi : HttpMessageHandler
         isActive = state.IsActive,
         activatedAt = state.IsActive ? DateTimeOffset.UtcNow : (DateTimeOffset?)null,
         inactivityThresholdMinutes = state.ThresholdMinutes,
+        minInactivityThresholdMinutes = 15,
         lastActivityAt = state.IsActive ? DateTimeOffset.UtcNow : (DateTimeOffset?)null,
         trustedContactIds = state.ContactIds,
     };

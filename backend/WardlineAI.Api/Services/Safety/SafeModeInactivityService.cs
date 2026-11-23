@@ -1,10 +1,15 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using WardlineAI.Api.Configuration;
 using WardlineAI.Api.Data;
 
 namespace WardlineAI.Api.Services.Safety;
 
 public sealed class SafeModeInactivityService(
-    WardlineDbContext database, IAlertService alerts, TimeProvider clock)
+    WardlineDbContext database,
+    IAlertService alerts,
+    IOptions<SafeModeOptions> options,
+    TimeProvider clock)
 {
     public async Task<int> CheckOnceAsync(CancellationToken cancellationToken = default)
     {
@@ -17,7 +22,7 @@ public sealed class SafeModeInactivityService(
             .ToListAsync(cancellationToken);
 
         var breached = candidates
-            .Where(status => status.LastActivityAt!.Value.AddMinutes(status.InactivityThresholdMinutes) <= now)
+            .Where(status => status.LastActivityAt!.Value.AddMinutes(options.Value.EffectiveThreshold(status.InactivityThresholdMinutes)) <= now)
             .ToList();
 
         foreach (var status in breached)

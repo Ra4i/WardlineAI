@@ -7,7 +7,6 @@ public static class SettingsLabels
     public const string Mode = "Режим";
     public const string Language = "Език";
     public const string Notifications = "Известия";
-    public const string SafeMode = "Стартирай в безопасен режим";
     public const string AppLock = "Заключване на приложението";
 
     public const string Privacy = "Поверителност и данни";

@@ -102,8 +102,8 @@ public class SafeModeEndpointTests(PostgresFixture fixture)
 
         await using var context = fixture.CreateContext();
         var location = await context.SafeModeLocations.SingleAsync(l => l.UserId == userId);
-        Assert.Equal(42.7, location.Latitude);
-        Assert.Equal(23.3, location.Longitude);
+        Assert.Equal("42.7", TestEncryption.Service.Decrypt(location.EncryptedLatitude));
+        Assert.Equal("23.3", TestEncryption.Service.Decrypt(location.EncryptedLongitude));
     }
 
     [Fact]
@@ -123,8 +123,8 @@ public class SafeModeEndpointTests(PostgresFixture fixture)
         var rows = await context.SafeModeLocations.Where(l => l.UserId == userId).ToListAsync();
 
         var only = Assert.Single(rows);
-        Assert.Equal(2.0, only.Latitude);
-        Assert.Equal(2.0, only.Longitude);
+        Assert.Equal("2", TestEncryption.Service.Decrypt(only.EncryptedLatitude));
+        Assert.Equal("2", TestEncryption.Service.Decrypt(only.EncryptedLongitude));
     }
 
     [Fact]
