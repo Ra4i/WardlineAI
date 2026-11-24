@@ -9,7 +9,7 @@
 
     <!-- Bottom padding keeps the content clear of the floating SOS button. -->
     <ScrollView>
-        <VerticalStackLayout Padding="16,16,16,112" Spacing="16">
+        <VerticalStackLayout Padding="16,16,16,120" Spacing="16">
 
             <VerticalStackLayout Spacing="8">
                 <Label Text="{x:Static account:AccountLabels.LoginHeading}"

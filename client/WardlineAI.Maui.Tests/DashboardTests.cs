@@ -117,7 +117,7 @@ public class DashboardTests
     })]
     [InlineData(AppMode.Parent, new[]
     {
-        "Режим", "Доверен контакт", "Помощ сега", "Асистент за родители",
+        "Режим", "Чат за взаимопомощ", "Помощ сега", "Асистент за родители",
     })]
     [InlineData(AppMode.Friend, new[]
     {

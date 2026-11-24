@@ -4,6 +4,7 @@ public static class SafetyLabels
 {
     public const string ContactsTitle = "Доверени контакти";
     public const string AddContact = "Добави контакт";
+    public const string ManageContacts = "Управлявай контактите";
     public const string EditContact = "Редактирай";
     public const string DeleteContact = "Изтрий";
     public const string NoContacts = "Все още нямаш добавени доверени контакти.";

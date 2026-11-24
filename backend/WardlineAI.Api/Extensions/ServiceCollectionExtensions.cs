@@ -18,6 +18,8 @@ using WardlineAI.Api.Errors;
 using WardlineAI.Api.Services.Chat;
 using WardlineAI.Api.Services.Demo;
 using WardlineAI.Api.Services.Diary;
+using WardlineAI.Api.Services.PeerChat;
+using WardlineAI.Api.Controllers.PeerChat;
 using WardlineAI.Api.Services.Progress;
 using WardlineAI.Api.Services.RiskPrediction;
 
@@ -91,6 +93,11 @@ public static class ServiceCollectionExtensions
             .Validate(
                 chat => chat.MaxPromptMessages >= chat.HistoryWindow,
                 "Chat:MaxPromptMessages must be at least Chat:HistoryWindow.")
+            .ValidateOnStart();
+
+        services.AddOptions<PeerChatOptions>()
+            .Bind(configuration.GetSection(PeerChatOptions.SectionName))
+            .ValidateDataAnnotations()
             .ValidateOnStart();
 
         services.AddOptions<AppOptions>()
@@ -328,6 +335,19 @@ public static class ServiceCollectionExtensions
             client.Timeout = Timeout.InfiniteTimeSpan;
             client.DefaultRequestHeaders.Add(AiServiceClient.ApiKeyHeader, aiService.ApiKey);
         });
+
+        return services;
+    }
+
+    public static IServiceCollection AddWardlinePeerChat(this IServiceCollection services)
+    {
+        services.AddScoped<PeerChatService>();
+        services.AddScoped<PeerChatEnabledFilter>();
+        services.AddSingleton<PeerChatRateLimiter>();
+        services.AddSingleton<PeerPseudonyms>();
+
+        services.AddSingleton<PeerChatRetentionJob>();
+        services.AddHostedService(provider => provider.GetRequiredService<PeerChatRetentionJob>());
 
         return services;
     }

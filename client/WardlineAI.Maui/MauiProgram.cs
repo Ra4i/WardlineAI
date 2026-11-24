@@ -65,6 +65,9 @@ public static class MauiProgram
         builder.Services.AddSingleton<RiskPredictionService>();
         builder.Services.AddSingleton<TrustedContactsService>();
         builder.Services.AddSingleton<IConsentStore, DevicePreferencesConsentStore>();
+        builder.Services.AddSingleton<IPeerChatNoticeStore, DevicePreferencesPeerChatNoticeStore>();
+        builder.Services.AddSingleton<PeerChatService>();
+        builder.Services.AddTransient<PeerChatPanel>();
         builder.Services.AddSingleton<IDisclaimerConsentStore, DevicePreferencesDisclaimerConsentStore>();
         builder.Services.AddSingleton<IGeolocationProvider, DeviceGeolocationProvider>();
         builder.Services.AddSingleton<IHelpActions, DeviceHelpActions>();

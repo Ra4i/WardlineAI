@@ -96,6 +96,14 @@ services:
       # Per client IP, per 300 s, shared by /auth/login and /account/claim. The
       # code default of 10 would block several jurors sharing one address.
       RateLimiting__LoginPermitLimit: ${LOGIN_PERMIT_LIMIT:-60}
+      # The parents' chat. Defaults shown: on, and messages kept 14 days.
+      # PEER_CHAT_ENABLED=false answers 404 on every /peer-chat endpoint and the
+      # app hides the card; the retention job deletes messages (and their
+      # reports) older than PEER_CHAT_RETENTION_DAYS. Also set in
+      # docker-compose.yml, which this file extends; repeated so the values
+      # that matter on a public server are visible here.
+      PeerChat__Enabled: ${PEER_CHAT_ENABLED:-true}
+      PeerChat__RetentionDays: ${PEER_CHAT_RETENTION_DAYS:-14}
     # The model is loaded and warmed before ai-service reports healthy, and the
     # backend waits for that, so the first start is slower than on a GPU.
     healthcheck:

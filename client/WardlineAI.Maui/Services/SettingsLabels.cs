@@ -11,6 +11,8 @@ public static class SettingsLabels
 
     public const string Privacy = "Поверителност и данни";
 
+    public const string TrustedContacts = "Доверени контакти";
+
     public const string About = "За приложението";
 
     public const string LoadFailed = "Настройките не можаха да се заредят.";

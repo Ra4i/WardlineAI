@@ -20,7 +20,7 @@ public sealed class PrivacyPage : ContentPage
         {
             Content = new VerticalStackLayout
             {
-                Padding = new Thickness(16, 16, 16, 112),
+                Padding = new Thickness(16, 16, 16, ScreenInsets.SosBottom),
                 Spacing = 24,
                 Children =
                 {
@@ -30,7 +30,8 @@ public sealed class PrivacyPage : ContentPage
                         PrivacyLabels.OptionalAccountExplanation,
                         PrivacyLabels.NoPasswordResetExplanation,
                         PrivacyLabels.ContentExplanation,
-                        PrivacyLabels.TrustedContactExplanation),
+                        PrivacyLabels.TrustedContactExplanation,
+                        PrivacyLabels.PeerChatExplanation),
                     Section(
                         PrivacyLabels.NotCollectedHeading,
                         PrivacyLabels.NoDeviceTracking,

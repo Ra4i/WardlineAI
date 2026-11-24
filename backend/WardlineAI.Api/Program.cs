@@ -63,6 +63,7 @@ builder.Services.AddWardlineRiskPrediction();
 builder.Services.AddWardlineProgress();
 builder.Services.AddWardlineChat();
 builder.Services.AddWardlineEncryption();
+builder.Services.AddWardlinePeerChat();
 builder.Services.AddWardlineGamification();
 builder.Services.AddWardlineChallenges();
 builder.Services.AddWardlineRateLimiting();

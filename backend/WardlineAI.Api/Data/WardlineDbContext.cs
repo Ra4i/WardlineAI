@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using WardlineAI.Api.Entities.PeerChat;
 using WardlineAI.Api.Services.Accounts;
 
 namespace WardlineAI.Api.Data;
@@ -24,6 +25,8 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
     public DbSet<DailyChallengeAssignment> DailyChallengeAssignments => Set<DailyChallengeAssignment>();
     public DbSet<TrustedContact> TrustedContacts => Set<TrustedContact>();
     public DbSet<CrisisResource> CrisisResources => Set<CrisisResource>();
+    public DbSet<PeerMessage> PeerMessages => Set<PeerMessage>();
+    public DbSet<PeerMessageReport> PeerMessageReports => Set<PeerMessageReport>();
     public DbSet<EducationalContent> EducationalContent => Set<EducationalContent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -442,6 +445,44 @@ public class WardlineDbContext(DbContextOptions<WardlineDbContext> options) : Db
                 .WithMany(u => u.TrustedContacts)
                 .HasForeignKey(e => e.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PeerMessage>(entity =>
+        {
+            entity.ToTable("peer_messages");
+            entity.Property(e => e.Pseudonym).HasMaxLength(32).IsRequired();
+            entity.Property(e => e.EncryptedBody).HasColumnType("bytea").IsRequired();
+            entity.Property(e => e.Hidden).HasDefaultValue(false);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // What the retention job filters on.
+            entity.HasIndex(e => e.CreatedAt);
+        });
+
+        modelBuilder.Entity<PeerMessageReport>(entity =>
+        {
+            entity.ToTable("peer_message_reports");
+
+            // One report per person per message, enforced by the key itself.
+            entity.HasKey(e => new { e.MessageId, e.ReporterId });
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
+
+            entity.HasOne(e => e.Message)
+                .WithMany(m => m.Reports)
+                .HasForeignKey(e => e.MessageId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Reporter)
+                .WithMany()
+                .HasForeignKey(e => e.ReporterId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(e => e.ReporterId);
         });
 
         modelBuilder.Entity<CrisisResource>(entity =>

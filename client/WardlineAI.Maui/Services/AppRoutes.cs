@@ -33,6 +33,7 @@ public static class AppRoutes
     public const string Substance = "substance";
     public const string TrustedContacts = "trusted-contacts";
     public const string TrustedContactConsent = "trusted-contact-consent";
+    public const string PeerChat = "peer-chat";
 
     private static readonly Dictionary<AppMode, IReadOnlyList<Screen>> ModeTabs = new()
     {
@@ -74,6 +75,7 @@ public static class AppRoutes
         Substance,
         TrustedContacts,
         TrustedContactConsent,
+        PeerChat,
     ];
 
     // The detail page of one A–Z entry; the slug is URL-escaped.
