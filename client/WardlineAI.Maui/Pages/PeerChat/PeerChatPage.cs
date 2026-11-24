@@ -15,7 +15,19 @@ public sealed class PeerChatPage : ContentPage
 
     private readonly VerticalStackLayout _messages = new() { Spacing = 12 };
     private readonly ScrollView _scroll;
-    private readonly VerticalStackLayout _stateArea = new() { Spacing = 12, IsVisible = false };
+    private readonly VerticalStackLayout _stateArea = new() { Spacing = 12 };
+    private readonly ScrollView _stateScroll;
+    private readonly View _note;
+
+    // The notice's button. Never inside _stateScroll: it sits in its own Auto
+    // row under the scrolling text, so it is on screen however long the text is.
+    private readonly Button _accept = new()
+    {
+        Text = PeerChatLabels.NoticeAccept,
+        AutomationId = "peerchat:notice-accept",
+        IsVisible = false,
+        MinimumHeightRequest = 48,
+    };
     private readonly Label _status = new() { IsVisible = false, AutomationId = "peerchat:status" };
 
     private readonly Editor _input = new BorderlessEditor
@@ -48,6 +60,9 @@ public sealed class PeerChatPage : ContentPage
         Shell.SetNavBarIsVisible(this, true);
 
         _scroll = new ScrollView { Content = _messages };
+        _stateScroll = new ScrollView { Content = _stateArea, IsVisible = false };
+
+        _accept.Clicked += (_, _) => _panel.Acknowledge();
 
         _send.Clicked += (_, _) => _ = SendAsync();
         _input.Completed += (_, _) => _ = SendAsync();
@@ -67,12 +82,17 @@ public sealed class PeerChatPage : ContentPage
         inputRow.Add(_send, 1);
         _inputRow = inputRow;
 
-        var note = PersistentNote();
+        _note = PersistentNote();
 
-        // Under the floating SOS button: the input bar must stay clear of it.
+        // A bounded grid: the star row is the only part that grows, and what
+        // does not fit in it scrolls (messages in _scroll, the notice and the
+        // other states in _stateScroll). The pinned row 3 -- the input bar, or
+        // the notice's button -- is outside both. The bottom padding keeps that
+        // row above the floating SOS button (56 tall, 24 from the bottom), so
+        // the button never covers the input, the Send button or "Разбирам".
         Content = new Grid
         {
-            Padding = new Thickness(16, 12, 16, ScreenInsets.SosButtonFootprint + 16),
+            Padding = new Thickness(16, 12, 16, ScreenInsets.SosButtonFootprint + 8),
             RowSpacing = 12,
             RowDefinitions =
             {
@@ -81,14 +101,15 @@ public sealed class PeerChatPage : ContentPage
                 new RowDefinition(GridLength.Auto),
                 new RowDefinition(GridLength.Auto),
             },
-            Children = { note, _scroll, _stateArea, _status, _inputRow },
+            Children = { _note, _scroll, _stateScroll, _status, _inputRow, _accept },
         };
 
-        Grid.SetRow(note, 0);
+        Grid.SetRow(_note, 0);
         Grid.SetRow(_scroll, 1);
-        Grid.SetRow(_stateArea, 1);
+        Grid.SetRow(_stateScroll, 1);
         Grid.SetRow(_status, 2);
         Grid.SetRow(_inputRow, 3);
+        Grid.SetRow(_accept, 3);
 
         _panel.Changed += OnPanelChanged;
 
@@ -128,7 +149,12 @@ public sealed class PeerChatPage : ContentPage
 
         _scroll.IsVisible = ready;
         _inputRow.IsVisible = ready;
-        _stateArea.IsVisible = !ready;
+        _stateScroll.IsVisible = !ready;
+        _accept.IsVisible = state == PeerChatState.Notice;
+
+        // The notice says the same things, so the short note would only take
+        // room from it.
+        _note.IsVisible = state != PeerChatState.Notice;
 
         _status.IsVisible = !string.IsNullOrEmpty(_panel.Status) && state != PeerChatState.Failed;
         _status.Text = _panel.Status;
@@ -268,6 +294,7 @@ public sealed class PeerChatPage : ContentPage
                 Text = PeerChatLabels.Report,
                 AutomationId = $"peerchat:report:{message.Id}",
                 Style = AppResources.StyleOf("TextButton"),
+                MinimumHeightRequest = 44,
                 HorizontalOptions = LayoutOptions.Start,
                 Command = new Command(async () => await ConfirmReportAsync(message)),
             });
@@ -369,13 +396,6 @@ public sealed class PeerChatPage : ContentPage
         {
             lines.Add(new Label { Text = line, TextColor = AppResources.ColorOf("Text") });
         }
-
-        lines.Add(new Button
-        {
-            Text = PeerChatLabels.NoticeAccept,
-            AutomationId = "peerchat:notice-accept",
-            Command = new Command(_panel.Acknowledge),
-        });
 
         return new Border
         {

@@ -284,8 +284,9 @@ public class PeerChatTests
 
         var text = string.Join(" ", panel.NoticeLines);
 
-        Assert.Contains("всички родители", text);
-        Assert.Contains("не е личен", text);
+        Assert.Contains("другите родители", text);
+        Assert.Contains("не са лични", text);
+        Assert.Contains("лични данни", text);
         Assert.Contains("псевдоним", text);
         Assert.Contains("Не проверяваме", text);
         Assert.Contains("след 7 дни", text);
@@ -308,6 +309,152 @@ public class PeerChatTests
         Assert.Contains("112", all);
         Assert.DoesNotContain("следим", all);
         Assert.DoesNotContain("модерира", all);
+    }
+
+    [Fact]
+    public async Task The_notice_is_short_enough_to_read_at_a_glance()
+    {
+        var api = new FakePeerChatApi();
+        var (panel, _, _) = Panel(api, acknowledged: false);
+
+        await panel.OpenAsync();
+
+        Assert.True(panel.NoticeLines.Count <= 5);
+        Assert.True(string.Join(" ", panel.NoticeLines).Length < 520);
+    }
+
+    // --- the layout of the page --------------------------------------------------
+    //
+    // The bug on the phone: the notice's button was inside a stack that was not
+    // in any ScrollView, so a notice taller than the screen could not scroll and
+    // its button ended up under the tab bar. A page cannot be drawn without a
+    // device, so these tests read the page's own structure -- which view is in
+    // which row, what is inside the ScrollView -- and fail if the button goes
+    // back into the scrolling content or the rows stop being bounded.
+
+    private static string Page() => PageSource("PeerChat", "PeerChatPage.cs");
+
+    private static string Block(string source, string startMarker)
+    {
+        var start = source.IndexOf(startMarker, StringComparison.Ordinal);
+
+        Assert.True(start >= 0, $"{startMarker} not found");
+
+        var open = source.IndexOf('{', start);
+        var depth = 0;
+
+        for (var index = open; index < source.Length; index++)
+        {
+            depth += source[index] switch { '{' => 1, '}' => -1, _ => 0 };
+
+            if (depth == 0)
+            {
+                return source[open..(index + 1)];
+            }
+        }
+
+        throw new InvalidOperationException("Unbalanced braces after " + startMarker);
+    }
+
+    private static List<string> RowKinds(string grid) =>
+        [.. Regex.Matches(grid, @"new RowDefinition\(GridLength\.(\w+)\)").Select(match => match.Groups[1].Value)];
+
+    [Fact]
+    public void The_pages_grid_has_exactly_one_star_row_and_the_rest_auto()
+    {
+        var grid = Block(Page(), "Content = new Grid");
+
+        var rows = RowKinds(grid);
+
+        Assert.Equal(["Auto", "Star", "Auto", "Auto"], rows);
+    }
+
+    [Fact]
+    public void The_notice_and_the_other_states_scroll_in_the_star_row()
+    {
+        var source = Page();
+
+        Assert.Matches(@"_stateScroll\s*=\s*new ScrollView\s*\{\s*Content\s*=\s*_stateArea", source);
+
+        var rows = RowKinds(Block(source, "Content = new Grid"));
+        var children = Block(Block(source, "Content = new Grid"), "Children =");
+
+        Assert.Equal("Star", rows[1]);
+        Assert.Contains("Grid.SetRow(_stateScroll, 1);", source, StringComparison.Ordinal);
+        Assert.Contains("Grid.SetRow(_scroll, 1);", source, StringComparison.Ordinal);
+
+        // The scroll views are the grid's children; the bare stack is not, so
+        // nothing can sit in the star row without a ScrollView around it.
+        Assert.Contains("_stateScroll", children, StringComparison.Ordinal);
+        Assert.Contains("_scroll", children, StringComparison.Ordinal);
+        Assert.DoesNotContain("_stateArea", children, StringComparison.Ordinal);
+        Assert.DoesNotContain("_messages", children, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_notice_button_is_pinned_in_an_auto_row_and_not_inside_the_scrolling_content()
+    {
+        var source = Page();
+        var rows = RowKinds(Block(source, "Content = new Grid"));
+
+        Assert.Equal("Auto", rows[3]);
+        Assert.Contains("Grid.SetRow(_accept, 3);", source, StringComparison.Ordinal);
+        Assert.Contains("Grid.SetRow(_inputRow, 3);", source, StringComparison.Ordinal);
+        Assert.Contains("_accept", Block(Block(source, "Content = new Grid"), "Children ="), StringComparison.Ordinal);
+
+        // Nothing that is added to the scrolling stack is a button for the notice.
+        Assert.DoesNotContain("_stateArea.Add(_accept", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("NoticeAccept", Block(source, "private Border NoticeCard()"), StringComparison.Ordinal);
+        Assert.DoesNotContain("new Button", Block(source, "private Border NoticeCard()"), StringComparison.Ordinal);
+
+        // And the button is the one in the labels, with a tappable height.
+        Assert.Matches(@"_accept\s*=\s*new\(\)[^;]*MinimumHeightRequest\s*=\s*48", source);
+    }
+
+    [Fact]
+    public void The_pinned_row_is_kept_above_the_floating_sos_button_and_the_sos_button_stays()
+    {
+        var source = Page();
+        var grid = Block(source, "Content = new Grid");
+
+        Assert.Matches(@"Padding\s*=\s*new Thickness\(16, 12, 16, ScreenInsets\.SosButtonFootprint \+ \d+\)", grid);
+
+        // The safety button is not removed from this page.
+        Assert.DoesNotContain("ControlTemplate = null", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_message_list_scrolls_and_the_input_row_is_outside_it()
+    {
+        var source = Page();
+
+        Assert.Matches(@"_scroll\s*=\s*new ScrollView\s*\{\s*Content\s*=\s*_messages", source);
+        Assert.DoesNotContain("_messages.Add(_inputRow", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("_messages.Add(_send", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Report_buttons_are_tall_enough_to_tap()
+    {
+        var message = Block(Page(), "private View MessageView(");
+
+        Assert.Matches(@"PeerChatLabels\.Report,[\s\S]*MinimumHeightRequest\s*=\s*4[4-9]", message);
+    }
+
+    [Fact]
+    public void Help_now_and_trusted_contacts_keep_their_buttons_in_a_scrolling_page_with_room_at_the_bottom()
+    {
+        // Neither has a button pinned below its ScrollView (nothing to hide);
+        // their buttons are in the scrolling content, which ends 120 above the
+        // bottom.
+        foreach (var (folder, file) in new[] { ("Safety", "SosPage.cs"), ("Safety", "TrustedContactsPage.cs") })
+        {
+            var source = PageSource(folder, file);
+
+            Assert.Contains("Content = new ScrollView", source, StringComparison.Ordinal);
+            Assert.Contains("ScreenInsets.SosBottom", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("Grid.SetRow", source, StringComparison.Ordinal);
+        }
     }
 
     // --- refusals ------------------------------------------------------------------------

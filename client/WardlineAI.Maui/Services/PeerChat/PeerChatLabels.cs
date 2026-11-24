@@ -16,49 +16,43 @@ public static class PeerChatLabels
 
     public const string HelpNowLink = "Помощ сега";
 
-    // The one-time notice. Says, in order: who can read it, that it is not
-    // private, that names are pseudonyms, that parents are not verified, how long
-    // messages stay, that they can be reported, and that nobody watches it.
+    // The one-time notice. Short enough to read at a glance, and it still says
+    // everything that is true: who can read it, that it is not private, what
+    // not to write, that names are pseudonyms and parents are not verified, how
+    // long messages stay, that they can be reported, and that nobody watches
+    // it and it is not a crisis line.
     public const string NoticeTitle = "Преди да влезеш в чата";
 
     public const string NoticeReaders =
-        "Това е общ чат за всички родители в приложението. Съобщенията ти се виждат от всички тях.";
+        "Съобщенията се виждат от другите родители в приложението и не са лични.";
 
-    public const string NoticeNotPrivate =
-        "Чатът не е личен. Не пиши имена, телефони, адреси, имейли или връзки.";
+    public const string NoticeNoPersonalData =
+        "Не пиши лични данни: имена, телефони, адреси, имейли, връзки.";
 
     public const string NoticePseudonym =
-        "Пишеш с псевдоним (например „Родител K7M4“). Той е един и същ за теб, "
-        + "но не издава коя си.";
+        "Пишеш с псевдоним (напр. „Родител K7M4“). Не проверяваме дали някой е "
+        + "родител — режимът се избира сам.";
 
-    public const string NoticeNotVerified =
-        "Не проверяваме дали някой наистина е родител — режимът се избира сам.";
-
-    public const string NoticeRetention =
-        "Съобщенията се изтриват автоматично след {0} дни.";
-
-    public const string NoticeReport =
-        "Можеш да докладваш съобщение, което не е наред. Ако няколко различни "
-        + "души го докладват, то се скрива.";
+    public const string NoticeRetentionAndReport =
+        "Съобщенията се изтриват след {0} дни. Можеш да докладваш съобщение, което не е наред.";
 
     public const string NoticeNotMonitored =
-        "Чатът не се следи в реално време и не е кризисна линия. " + DangerLine;
+        "Чатът не е кризисна линия и не се следи в реално време. " + DangerLine;
 
     public const string NoticeAccept = "Разбирам";
 
-    public const string NoticeRetentionFallback = "Съобщенията се изтриват автоматично след няколко дни.";
+    public const string NoticeRetentionFallback =
+        "Съобщенията се изтриват след няколко дни. Можеш да докладваш съобщение, което не е наред.";
 
     public static string NoticeRetentionFor(int days) =>
-        days > 0 ? string.Format(NoticeRetention, days) : NoticeRetentionFallback;
+        days > 0 ? string.Format(NoticeRetentionAndReport, days) : NoticeRetentionFallback;
 
     public static IReadOnlyList<string> NoticeLines(int retentionDays) =>
     [
         NoticeReaders,
-        NoticeNotPrivate,
+        NoticeNoPersonalData,
         NoticePseudonym,
-        NoticeNotVerified,
         NoticeRetentionFor(retentionDays),
-        NoticeReport,
         NoticeNotMonitored,
     ];
 
