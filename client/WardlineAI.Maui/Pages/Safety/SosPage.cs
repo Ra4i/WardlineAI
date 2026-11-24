@@ -32,7 +32,7 @@ public sealed class SosPage : ContentPage
         {
             Content = new VerticalStackLayout
             {
-                Padding = new Thickness(24),
+                Padding = new Thickness(24, 24, 24, ScreenInsets.SosBottom),
                 Spacing = 20,
                 Children =
                 {
@@ -90,7 +90,19 @@ public sealed class SosPage : ContentPage
         {
             _contactsBody.Add(ContactCard(contact));
         }
+
+        // The dashboard no longer has a card for this, so this is where a
+        // person with contacts goes to change or remove them.
+        _contactsBody.Add(ManageContactsButton());
     }
+
+    private static Button ManageContactsButton() => new()
+    {
+        Text = SafetyLabels.ManageContacts,
+        AutomationId = "sos:manage-contacts",
+        Style = AppResources.StyleOf("SecondaryButton"),
+        Command = new Command(async () => await AppNavigator.GoAsync(AppRoutes.TrustedContacts)),
+    };
 
     private void ShowContactsMessage(string message, bool addContact)
     {

@@ -38,7 +38,7 @@ public abstract class DashboardPage : ContentPage
         {
             Content = new VerticalStackLayout
             {
-                Padding = new Thickness(16, 16, 16, 112),
+                Padding = new Thickness(16, 16, 16, ScreenInsets.SosBottom),
                 Children = { _cards },
             },
         };
@@ -67,7 +67,10 @@ public abstract class DashboardPage : ContentPage
 
         try
         {
-            _presenter.Show(await _profile.GetModeAsync() ?? _presenter.Mode);
+            var profile = await _profile.GetAsync();
+
+            _presenter.ApplyPeerChatAvailability(profile.PeerChatEnabled);
+            _presenter.Show(profile.Mode ?? _presenter.Mode);
         }
         catch (Exception)
         {

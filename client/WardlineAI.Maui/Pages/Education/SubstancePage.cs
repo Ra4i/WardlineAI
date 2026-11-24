@@ -23,7 +23,7 @@ public sealed class SubstancePage : ContentPage, IQueryAttributable
         {
             Content = new VerticalStackLayout
             {
-                Padding = new Thickness(16, 16, 16, 112),
+                Padding = new Thickness(16, 16, 16, ScreenInsets.SosBottom),
                 Children = { _body },
             },
         };

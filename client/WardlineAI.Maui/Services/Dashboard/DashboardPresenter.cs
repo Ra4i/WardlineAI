@@ -2,6 +2,7 @@ namespace WardlineAI.Maui.Services.Dashboard;
 
 using WardlineAI.Maui.Services.Chat;
 using WardlineAI.Maui.Services.Gamification;
+using WardlineAI.Maui.Services.PeerChat;
 using WardlineAI.Maui.Services.Progress;
 using ActionPlanModel = WardlineAI.Maui.Services.ActionPlan.ActionPlan;
 using RiskPredictionsModel = WardlineAI.Maui.Services.RiskPrediction.RiskPredictions;
@@ -9,6 +10,9 @@ using RiskPredictionsModel = WardlineAI.Maui.Services.RiskPrediction.RiskPredict
 public sealed class DashboardPresenter
 {
     private const string Open = "Отвори";
+
+    // What the "Помощ сега" card says under its title: where help is, in a line.
+    public const string HelpNowLine = "При опасност звънни на 112. Тук са и доверените ти контакти.";
 
     private readonly DashboardCard _profile =
         new("Режим", "Настройки", AppRoutes.Settings);
@@ -28,21 +32,38 @@ public sealed class DashboardPresenter
             HasAction = AppFeatures.GamificationEnabled,
         };
 
+    // The parent dashboard's card for the parents' chat. Kept so it can be
+    // dropped when the server has the chat switched off.
+    private readonly DashboardCard _peerChat =
+        DashboardCard.Link(PeerChatLabels.Title, Open, AppRoutes.PeerChat);
+
+    private IReadOnlyList<DashboardCard> _allCards;
+
+    private bool _peerChatEnabled = true;
+
     public DashboardPresenter(AppMode mode)
     {
         Mode = mode;
 
-        Cards = CardsFor(mode, _profile, _nextStep, _streak, _riskPrediction, _latestBadge);
+        _peerChat.Show(PeerChatLabels.CardLine);
 
-        NextStep = Cards.Contains(_nextStep) ? _nextStep : null;
-        Streak = Cards.Contains(_streak) ? _streak : null;
-        RiskPrediction = Cards.Contains(_riskPrediction) ? _riskPrediction : null;
-        LatestBadge = Cards.Contains(_latestBadge) ? _latestBadge : null;
+        _allCards = CardsFor(mode, _profile, _nextStep, _streak, _riskPrediction, _latestBadge, _peerChat);
+
+        NextStep = _allCards.Contains(_nextStep) ? _nextStep : null;
+        Streak = _allCards.Contains(_streak) ? _streak : null;
+        RiskPrediction = _allCards.Contains(_riskPrediction) ? _riskPrediction : null;
+        LatestBadge = _allCards.Contains(_latestBadge) ? _latestBadge : null;
     }
 
     public AppMode Mode { get; }
 
-    public IReadOnlyList<DashboardCard> Cards { get; }
+    // Without the parents' chat card when the server says it is off.
+    public IReadOnlyList<DashboardCard> Cards =>
+        _peerChatEnabled ? _allCards : [.. _allCards.Where(card => card != _peerChat)];
+
+    // From GET /profile. False hides the card; true (the default, and what an
+    // older server implies) shows it on the parent dashboard.
+    public void ApplyPeerChatAvailability(bool enabled) => _peerChatEnabled = enabled;
 
     public DashboardCard? NextStep { get; }
 
@@ -179,7 +200,7 @@ public sealed class DashboardPresenter
             ScreenLabels.Chat, ScreenLabels.Diary, ScreenLabels.Education,
             "Оценка на риска", "Режим", ScreenLabels.Sos,
         ],
-        AppMode.Parent => [ChatLabels.ParentTitle, "Помощ сега", "Доверен контакт", "Режим"],
+        AppMode.Parent => [ChatLabels.ParentTitle, "Помощ сега", PeerChatLabels.Title, "Режим"],
         _ => [],
     };
 
@@ -189,7 +210,8 @@ public sealed class DashboardPresenter
         DashboardCard nextStep,
         DashboardCard streak,
         DashboardCard riskPrediction,
-        DashboardCard latestBadge) => mode switch
+        DashboardCard latestBadge,
+        DashboardCard peerChat) => mode switch
     {
         AppMode.Problem =>
         [
@@ -217,10 +239,11 @@ public sealed class DashboardPresenter
         [
             profile,
 
-            new DashboardCard("Доверен контакт", "Управлявай", AppRoutes.TrustedContacts)
-                .Empty(),
+            // Trusted contacts are no longer a card here: they are reached from
+            // "Помощ сега" ("Добави контакт" / "Управлявай контактите") and from Settings.
+            peerChat,
             new DashboardCard("Помощ сега", Open, AppRoutes.Sos)
-                .Empty(),
+                .Show(HelpNowLine),
 
             DashboardCard.Link(ChatLabels.ParentTitle, Open, AppRoutes.Tab(AppMode.Parent, Screen.Chat)),
         ],

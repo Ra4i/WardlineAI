@@ -187,6 +187,9 @@ public partial class SettingsPage : ContentPage
     private async void OnPrivacyClicked(object? sender, EventArgs e) =>
         await AppNavigator.GoAsync(AppRoutes.Privacy);
 
+    private async void OnTrustedContactsClicked(object? sender, EventArgs e) =>
+        await AppNavigator.GoAsync(AppRoutes.TrustedContacts);
+
     private async void OnSaveAccountClicked(object? sender, EventArgs e) =>
         await AppNavigator.GoAsync(AppRoutes.SaveAccount);
 

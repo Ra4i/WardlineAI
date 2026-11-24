@@ -30,7 +30,7 @@ public class DashboardLayoutTests
     public void The_parent_dashboard_leads_with_the_assistant_then_status()
     {
         Assert.Equal(
-            ["Асистент за родители", "Помощ сега", "Доверен контакт", "Режим"],
+            ["Асистент за родители", "Помощ сега", "Чат за взаимопомощ", "Режим"],
             new DashboardPresenter(AppMode.Parent).DisplayOrder.Select(card => card.Title));
     }
 

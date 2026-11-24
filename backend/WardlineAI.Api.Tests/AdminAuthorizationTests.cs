@@ -401,7 +401,8 @@ public class AdminAuthorizationTests(PostgresFixture fixture)
         foreach (var (pattern, endpoint) in AdminRoutes(factory))
         {
             var path = "/" + pattern.TrimStart('/')
-                .Replace("{id:guid}", Guid.NewGuid().ToString(), StringComparison.Ordinal);
+                .Replace("{id:guid}", Guid.NewGuid().ToString(), StringComparison.Ordinal)
+                .Replace("{id:long}", "1", StringComparison.Ordinal);
 
             var methods = endpoint.Metadata
                 .GetMetadata<Microsoft.AspNetCore.Routing.IHttpMethodMetadata>()?

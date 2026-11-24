@@ -259,6 +259,69 @@ public class MigrationReversibilityTests : IAsyncLifetime
         Assert.Equal(0, await CountAsync(context, "badges WHERE code = 'reached_out'"));
     }
 
+    // The parents' chat adds two tables and touches nothing else. Up leaves
+    // every existing row alone; Down drops both tables and what they hold (the
+    // header of the migration says so); and up again brings them back empty.
+    [Fact]
+    public async Task The_peer_chat_migration_only_adds_and_reverses_by_dropping_its_two_tables()
+    {
+        await using var context = CreateContext();
+        var migrator = context.Database.GetService<IMigrator>();
+
+        await migrator.MigrateAsync("20261126090000_RemoveEmailAndAlerting");
+
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO users (id, mode) VALUES
+                ('11111111-1111-1111-1111-111111111111', 'parent'),
+                ('22222222-2222-2222-2222-222222222222', 'parent');
+            """);
+
+        var tablesBefore = await GetTableNamesAsync(context);
+        Assert.DoesNotContain("peer_messages", tablesBefore);
+
+        await migrator.MigrateAsync();
+
+        var tables = await GetTableNamesAsync(context);
+        Assert.Contains("peer_messages", tables);
+        Assert.Contains("peer_message_reports", tables);
+        Assert.Equal(tablesBefore.Concat(["peer_messages", "peer_message_reports"]).Order(), tables.Order());
+        Assert.Equal(2, await CountAsync(context, "users"));
+
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO peer_messages (user_id, pseudonym, encrypted_body)
+            VALUES ('11111111-1111-1111-1111-111111111111', 'Родител 1234', '\x00');
+            INSERT INTO peer_message_reports (message_id, reporter_id)
+            SELECT id, '22222222-2222-2222-2222-222222222222' FROM peer_messages;
+            """);
+
+        Assert.Equal(1, await CountAsync(context, "peer_messages"));
+        Assert.Equal(1, await CountAsync(context, "peer_message_reports"));
+
+        // Deleting the message takes its report (ON DELETE CASCADE).
+        await context.Database.ExecuteSqlRawAsync("DELETE FROM peer_messages;");
+        Assert.Equal(0, await CountAsync(context, "peer_message_reports"));
+
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO peer_messages (user_id, pseudonym, encrypted_body)
+            VALUES ('11111111-1111-1111-1111-111111111111', 'Родител 1234', '\x00');
+            """);
+
+        // Down: both tables and their rows are gone, everything else is as it was.
+        await migrator.MigrateAsync("20261126090000_RemoveEmailAndAlerting");
+
+        Assert.Equal(tablesBefore.Order(), (await GetTableNamesAsync(context)).Order());
+        Assert.Equal(2, await CountAsync(context, "users"));
+
+        // Up again: back, and empty.
+        await migrator.MigrateAsync();
+
+        Assert.Equal(0, await CountAsync(context, "peer_messages"));
+        Assert.Equal(0, await CountAsync(context, "peer_message_reports"));
+    }
+
 #pragma warning disable EF1002
     private static async Task<int> CountEducationAsync(WardlineDbContext context, string where) =>
         (await context.Database

@@ -20,7 +20,7 @@ public sealed class ParentGuidancePage : ContentPage
         {
             Content = new VerticalStackLayout
             {
-                Padding = new Thickness(16, 16, 16, 112),
+                Padding = new Thickness(16, 16, 16, ScreenInsets.SosBottom),
                 Children = { _list },
             },
         };

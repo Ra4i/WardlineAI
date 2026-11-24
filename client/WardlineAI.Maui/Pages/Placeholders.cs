@@ -10,7 +10,7 @@ public sealed class ChatPage : ContentPage
 
         Content = new VerticalStackLayout
         {
-            Padding = new Thickness(16, 16, 16, 112),
+            Padding = new Thickness(16, 16, 16, ScreenInsets.SosBottom),
             Spacing = 12,
             VerticalOptions = LayoutOptions.Center,
             Children =
@@ -43,7 +43,7 @@ public sealed class GuidancePage : ContentPage
 
         Content = new VerticalStackLayout
         {
-            Padding = new Thickness(16, 16, 16, 112),
+            Padding = new Thickness(16, 16, 16, ScreenInsets.SosBottom),
             Spacing = 12,
             VerticalOptions = LayoutOptions.Center,
             Children =

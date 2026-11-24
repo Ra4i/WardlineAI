@@ -77,6 +77,11 @@
     <Compile Include="..\WardlineAI.Maui\Services\Session\ISessionStore.cs" Link="Services\Session\ISessionStore.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\ModeLabels.cs" Link="Services\ModeLabels.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\PickerGuard.cs" Link="Services\PickerGuard.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\PeerChat\IPeerChatNoticeStore.cs" Link="Services\PeerChat\IPeerChatNoticeStore.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\PeerChat\PeerChatLabels.cs" Link="Services\PeerChat\PeerChatLabels.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\PeerChat\PeerChatPanel.cs" Link="Services\PeerChat\PeerChatPanel.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\PeerChat\PeerChatService.cs" Link="Services\PeerChat\PeerChatService.cs" />
+    <Compile Include="..\WardlineAI.Maui\Services\ScreenInsets.cs" Link="Services\ScreenInsets.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Preferences\PreferencesService.cs" Link="Services\Preferences\PreferencesService.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Preferences\PreferencesUpdate.cs" Link="Services\Preferences\PreferencesUpdate.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Privacy\PrivacyLabels.cs" Link="Services\Privacy\PrivacyLabels.cs" />
@@ -157,6 +162,9 @@
     cannot either.
   -->
   <ItemGroup>
+    <None Include="..\WardlineAI.Maui\App.xaml"
+          Link="App.xaml"
+          CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\WardlineAI.Maui\AppShell.xaml"
           Link="AppShell.xaml"
           CopyToOutputDirectory="PreserveNewest" />
@@ -171,6 +179,17 @@
     <None Include="..\WardlineAI.Maui\Resources\Raw\parent-guidance.json"
           Link="parent-guidance.json"
           CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!--
+    The page sources, copied (not compiled) so a test can check that every
+    scrolling page leaves room under its last item for the floating SOS button.
+    That is a property of the markup and the page code and cannot be measured
+    without a device, so it is checked where it is written.
+  -->
+  <ItemGroup>
+    <None Include="..\WardlineAI.Maui\Pages\**\*.cs" Link="PageSources\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\WardlineAI.Maui\Pages\**\*.xaml" Link="PageSources\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

@@ -33,7 +33,7 @@ public sealed class ProgressPage : ContentPage
         {
             Content = new VerticalStackLayout
             {
-                Padding = new Thickness(16, 16, 16, 112),
+                Padding = new Thickness(16, 16, 16, ScreenInsets.SosBottom),
                 Spacing = 20,
                 Children = { _rangeRow, _body },
             },

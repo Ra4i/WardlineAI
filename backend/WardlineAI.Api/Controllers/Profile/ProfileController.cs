@@ -3,14 +3,21 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WardlineAI.Api.Authentication;
 using WardlineAI.Api.Data;
+using Microsoft.Extensions.Options;
+using WardlineAI.Api.Configuration;
 using WardlineAI.Api.Errors;
+using WardlineAI.Api.Services.PeerChat;
 
 namespace WardlineAI.Api.Controllers.Profile;
 
 [ApiController]
 [Route("profile")]
 [Authorize(AuthorizationPolicies.AnonymousSession)]
-public class ProfileController(WardlineDbContext database, ICurrentUser currentUser) : ControllerBase
+public class ProfileController(
+    WardlineDbContext database,
+    ICurrentUser currentUser,
+    PeerChatService peerChat,
+    IOptions<PeerChatOptions> peerChatOptions) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType<ProfileResponse>(StatusCodes.Status200OK)]
@@ -57,6 +64,10 @@ public class ProfileController(WardlineDbContext database, ICurrentUser currentU
             user.UpdatedAt = now;
 
             await database.SaveChangesAsync(cancellationToken);
+
+            // What a parent wrote in the shared room is visible to others, so
+            // it goes now rather than lingering until retention.
+            await peerChat.DeleteAllOfAsync(user.Id, cancellationToken);
         }
 
         return NoContent();
@@ -70,6 +81,10 @@ public class ProfileController(WardlineDbContext database, ICurrentUser currentU
             ?? throw new UnauthorizedException();
     }
 
-    private static ProfileResponse Describe(User user) =>
-        new(user.Id.ToString(), user.Mode is { } mode ? UserModes.ToWire(mode) : null);
+    private ProfileResponse Describe(User user) =>
+        new(
+            user.Id.ToString(),
+            user.Mode is { } mode ? UserModes.ToWire(mode) : null,
+            peerChatOptions.Value.Enabled,
+            peerChatOptions.Value.RetentionDays);
 }
