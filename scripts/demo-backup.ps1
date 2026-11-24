@@ -53,11 +53,26 @@ $dumpPath = Join-Path $backups "db-$stamp.sql"
 
 # --clean --if-exists so the dump can be restored straight over a database
 # that already has these tables, which is what demo-restore.ps1 does.
+#
+# The dump is written by pg_dump itself, to a file inside the container, and
+# copied out with docker cp: raw bytes, exactly as pg_dump wrote them (UTF-8,
+# LF, no byte-order mark). It must never go through PowerShell's pipeline:
+# Windows PowerShell 5.1 turns every line into a string and Out-File then adds
+# a BOM and turns each LF into CR LF.
+$remoteDump = '/tmp/wardlineai-backup.sql'
+
 $dumped = Invoke-Native -IgnoreExitCode -ScriptBlock {
     docker exec -e "PGPASSWORD=$password" $postgres `
-        pg_dump -U $user -d $database --clean --if-exists --no-owner --no-privileges `
-        | Out-File -LiteralPath $dumpPath -Encoding utf8
+        pg_dump -U $user -d $database --clean --if-exists --no-owner --no-privileges -f $remoteDump
 }
+
+if ($dumped -eq 0) {
+    $dumped = Invoke-Native -IgnoreExitCode -ScriptBlock {
+        docker cp "${postgres}:${remoteDump}" $dumpPath
+    }
+}
+
+Invoke-Native -IgnoreExitCode -ScriptBlock { docker exec $postgres rm -f $remoteDump } | Out-Null
 
 if ($dumped -ne 0) {
     if (Test-Path -LiteralPath $dumpPath) {

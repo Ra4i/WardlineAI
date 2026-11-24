@@ -114,17 +114,44 @@ $user = Get-EnvValue -Settings $settings -Name 'POSTGRES_USER'
 $database = Get-EnvValue -Settings $settings -Name 'POSTGRES_DB'
 $password = Get-EnvValue -Settings $settings -Name 'POSTGRES_PASSWORD'
 
+# The dump is copied into the container as raw bytes and read by psql there:
+# nothing goes through PowerShell's text pipeline, which in Windows PowerShell
+# 5.1 re-encodes it (the Cyrillic is lost). Older dumps were themselves written
+# by that pipeline, so inside the container, before psql reads it:
+#   - a UTF-8 BOM at the start is cut off, and
+#   - if the first line ends in CR LF, every CR is removed. pg_dump never writes
+#     a raw CR (a CR in data is the two characters \r), so those are all line
+#     endings, and left in they would end up in the last column of every row.
+# A dump that is already plain UTF-8 with LF is not touched.
+$remoteDump = '/tmp/wardlineai-restore.sql'
+
+Invoke-Native -ScriptBlock { docker cp $DumpPath "${postgres}:${remoteDump}" } `
+    -FailureMessage "Copying $($dump.Name) into the container failed. Nothing was restored." | Out-Null
+
+# No double quotes in it: Windows PowerShell 5.1 mangles them inside an
+# argument to a native command. $1 and $2 are the user and database.
+$prepare = 'f=' + $remoteDump + '; ' +
+    'if [ x$(head -c 3 $f | od -An -tx1 | tr -d '' \n'') = xefbbbf ]; then tail -c +4 $f > $f.1 && mv $f.1 $f; fi; ' +
+    'if head -n 1 $f | grep -q $(printf ''\r''); then tr -d ''\r'' < $f > $f.1 && mv $f.1 $f; fi; ' +
+    'psql -U $1 -d $2 -X -q -v ON_ERROR_STOP=1 -f $f 2>&1'
+
 # ON_ERROR_STOP so a failed statement fails the restore instead of leaving the
-# database half-replaced and looking fine.
-# psql's own message is the only thing that explains a failed restore, so it
-# is captured and shown rather than swallowed.
+# database half-replaced and looking fine. psql's own message is the only thing
+# that explains a failed restore, so stderr is folded into the output (2>&1,
+# inside the container) and shown rather than swallowed.
 $psqlOutput = Get-NativeOutput -ScriptBlock {
-    Get-Content -LiteralPath $DumpPath -Raw -Encoding UTF8 |
-        docker exec -i -e "PGPASSWORD=$password" $postgres `
-            psql -U $user -d $database -v ON_ERROR_STOP=1
+    docker exec -e "PGPASSWORD=$password" $postgres sh -c $prepare restore $user $database
 }
 
-if ($script:LastNativeExitCode -ne 0) {
+$psqlExit = $script:LastNativeExitCode
+
+Invoke-Native -IgnoreExitCode -ScriptBlock { docker exec $postgres rm -f $remoteDump } | Out-Null
+
+# psql exits non-zero on an error under ON_ERROR_STOP; the text is checked as
+# well, so an error can never scroll past as success.
+$psqlFailed = $psqlExit -ne 0 -or [bool](@($psqlOutput) | Select-String -Pattern '(^|\s)(ERROR|FATAL):|^psql: error' -Quiet)
+
+if ($psqlFailed) {
     Write-Host ''
     Write-Host '  psql said:' -ForegroundColor Yellow
 
