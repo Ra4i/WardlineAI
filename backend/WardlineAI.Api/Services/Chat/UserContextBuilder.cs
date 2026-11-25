@@ -24,9 +24,9 @@ public sealed class UserContextBuilder(
     {
         var wireMode = mode is { } known ? UserModes.ToWire(known) : null;
 
-        // A parent or a friend is not the person at risk, and their own app
-        // data is not what the conversation is about: mode alone.
-        if (mode is UserMode.Parent or UserMode.Friend)
+        // A parent is not the person at risk, and their own app data is not
+        // what the conversation is about: mode alone.
+        if (mode is UserMode.Parent)
         {
             return new UserContext(wireMode);
         }

@@ -11,7 +11,6 @@ public class JurySeedTests(PostgresFixture fixture)
 {
     private const string ProblemPassword = "jury-problem-password";
     private const string ParentPassword = "jury-parent-password";
-    private const string FriendPassword = "jury-friend-password";
 
     // --- what it creates ---------------------------------------------------------
 
@@ -32,7 +31,6 @@ public class JurySeedTests(PostgresFixture fixture)
                  {
                      (UserMode.Problem, names.Problem),
                      (UserMode.Parent, names.Parent),
-                     (UserMode.Friend, names.Friend),
                  })
         {
             var user = await context.Users.SingleAsync(
@@ -45,7 +43,7 @@ public class JurySeedTests(PostgresFixture fixture)
             Assert.Null(user.DeletedAt);
         }
 
-        Assert.Contains("3 created", output, StringComparison.Ordinal);
+        Assert.Contains("2 created", output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -60,7 +58,6 @@ public class JurySeedTests(PostgresFixture fixture)
                  {
                      (names.Problem, ProblemPassword),
                      (names.Parent, ParentPassword),
-                     (names.Friend, FriendPassword),
                  })
         {
             var response = await factory.CreateClient()
@@ -91,7 +88,7 @@ public class JurySeedTests(PostgresFixture fixture)
     // --- idempotence -------------------------------------------------------------
 
     [Fact]
-    public async Task Running_it_twice_leaves_three_accounts_not_six()
+    public async Task Running_it_twice_leaves_two_accounts_not_four()
     {
         var names = UniqueNames();
 
@@ -114,7 +111,7 @@ public class JurySeedTests(PostgresFixture fixture)
         }
 
         Assert.Contains("0 created", output, StringComparison.Ordinal);
-        Assert.Contains("3 updated", output, StringComparison.Ordinal);
+        Assert.Contains("2 updated", output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -218,8 +215,6 @@ public class JurySeedTests(PostgresFixture fixture)
     [InlineData("WARDLINE_JURY_PROBLEM_PASSWORD")]
     [InlineData("WARDLINE_JURY_PARENT_USERNAME")]
     [InlineData("WARDLINE_JURY_PARENT_PASSWORD")]
-    [InlineData("WARDLINE_JURY_FRIEND_USERNAME")]
-    [InlineData("WARDLINE_JURY_FRIEND_PASSWORD")]
     public async Task One_missing_variable_is_enough_to_refuse_and_nothing_is_written(string missing)
     {
         var names = UniqueNames();
@@ -246,7 +241,7 @@ public class JurySeedTests(PostgresFixture fixture)
         var names = UniqueNames();
 
         var settings = Settings(names);
-        settings["WARDLINE_JURY_FRIEND_PASSWORD"] = "short";
+        settings["WARDLINE_JURY_PARENT_PASSWORD"] = "short";
 
         using var factory = new WardlineApiFactory(
             connectionString: fixture.ConnectionString, configurationOverrides: settings);
@@ -254,10 +249,10 @@ public class JurySeedTests(PostgresFixture fixture)
         var (exitCode, output) = await RunWithAsync(factory, settings);
 
         Assert.Equal(1, exitCode);
-        Assert.Contains("WARDLINE_JURY_FRIEND_PASSWORD", output, StringComparison.Ordinal);
+        Assert.Contains("WARDLINE_JURY_PARENT_PASSWORD", output, StringComparison.Ordinal);
 
-        // Not one and a half accounts: the first two are checked and written in
-        // the same pass, so a refusal on the third leaves nothing behind.
+        // Not one and a half accounts: both are checked before either is
+        // written, so a refusal on the second leaves nothing behind.
         await using var context = fixture.CreateContext();
         Assert.Equal(0, await context.Users.CountAsync(row => names.All.Contains(row.Username!)));
     }
@@ -280,11 +275,11 @@ public class JurySeedTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task Three_usernames_that_normalize_to_one_are_refused_rather_than_overwriting_each_other()
+    public async Task Two_usernames_that_normalize_to_one_are_refused_rather_than_overwriting_each_other()
     {
         var shared = "u" + Guid.NewGuid().ToString("N")[..10];
 
-        var names = new JuryNames(shared, shared.ToUpperInvariant(), $"  {shared}  ");
+        var names = new JuryNames(shared, $"  {shared.ToUpperInvariant()}  ");
 
         var settings = Settings(names);
 
@@ -312,7 +307,7 @@ public class JurySeedTests(PostgresFixture fixture)
 
         var (_, output) = await RunAsync(factory, names);
 
-        foreach (var password in new[] { ProblemPassword, ParentPassword, FriendPassword })
+        foreach (var password in new[] { ProblemPassword, ParentPassword })
         {
             Assert.DoesNotContain(password, output, StringComparison.OrdinalIgnoreCase);
         }
@@ -331,7 +326,7 @@ public class JurySeedTests(PostgresFixture fixture)
 
         var (_, output) = await RunWithAsync(factory, settings);
 
-        foreach (var password in new[] { ProblemPassword, ParentPassword, FriendPassword })
+        foreach (var password in new[] { ProblemPassword, ParentPassword })
         {
             Assert.DoesNotContain(password, output, StringComparison.OrdinalIgnoreCase);
         }
@@ -370,7 +365,7 @@ public class JurySeedTests(PostgresFixture fixture)
 
     // The trap the documented command has to avoid. The image's ENTRYPOINT is
     // already `dotnet WardlineAI.Api.dll`, so `docker compose run backend dotnet
-    // WardlineAI.Api.dll seed-jury` arrives here as these three arguments --
+    // WardlineAI.Api.dll seed-jury` arrives here as these arguments --
     // the command's name is not first, nothing runs, and the web host starts
     // instead. Pinned so the README and .env.production.example keep saying
     // `backend seed-jury`.
@@ -420,9 +415,9 @@ public class JurySeedTests(PostgresFixture fixture)
         var (exitCode, output) = await RunProcessAsync(names);
 
         Assert.Equal(0, exitCode);
-        Assert.Contains("3 created", output, StringComparison.Ordinal);
+        Assert.Contains("2 created", output, StringComparison.Ordinal);
 
-        foreach (var password in new[] { ProblemPassword, ParentPassword, FriendPassword })
+        foreach (var password in new[] { ProblemPassword, ParentPassword })
         {
             Assert.DoesNotContain(password, output, StringComparison.OrdinalIgnoreCase);
         }
@@ -447,31 +442,28 @@ public class JurySeedTests(PostgresFixture fixture)
 
     // --- helpers -----------------------------------------------------------------
 
-    private sealed record JuryNames(string Problem, string Parent, string Friend)
+    private sealed record JuryNames(string Problem, string Parent)
     {
-        public string[] All => [Problem, Parent, Friend];
+        public string[] All => [Problem, Parent];
     }
 
     private static JuryNames UniqueNames()
     {
         var stem = Guid.NewGuid().ToString("N")[..8];
 
-        return new JuryNames($"jp{stem}", $"jr{stem}", $"jf{stem}");
+        return new JuryNames($"jp{stem}", $"jr{stem}");
     }
 
     private static Dictionary<string, string?> Settings(
         JuryNames names,
         string problemPassword = ProblemPassword,
-        string parentPassword = ParentPassword,
-        string friendPassword = FriendPassword) =>
+        string parentPassword = ParentPassword) =>
         new()
         {
             ["WARDLINE_JURY_PROBLEM_USERNAME"] = names.Problem,
             ["WARDLINE_JURY_PROBLEM_PASSWORD"] = problemPassword,
             ["WARDLINE_JURY_PARENT_USERNAME"] = names.Parent,
             ["WARDLINE_JURY_PARENT_PASSWORD"] = parentPassword,
-            ["WARDLINE_JURY_FRIEND_USERNAME"] = names.Friend,
-            ["WARDLINE_JURY_FRIEND_PASSWORD"] = friendPassword,
         };
 
     private WardlineApiFactory CreateFactory(
@@ -526,7 +518,7 @@ public class JurySeedTests(PostgresFixture fixture)
         start.Environment["AiService__BaseUrl"] = "http://ai-service.invalid";
         start.Environment["AiService__ApiKey"] = "test-only-ai-service-api-key";
 
-        // Low, so the three hashes do not dominate the test's runtime.
+        // Low, so the hashes do not dominate the test's runtime.
         start.Environment["Accounts__PasswordIterationCount"] = "10000";
 
         if (names is not null)

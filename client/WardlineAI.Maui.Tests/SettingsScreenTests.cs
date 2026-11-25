@@ -54,10 +54,10 @@ public class SettingsScreenTests
     }
 
     [Fact]
-    public void The_mode_picker_offers_the_three_spec_labels_unchanged()
+    public void The_mode_picker_offers_the_two_labels_unchanged()
     {
         Assert.Equal(
-            ["Имам проблем", "Аз съм родител", "Приятел"],
+            ["Имам проблем", "Аз съм родител"],
             AppModes.All.Select(ModeLabels.For));
     }
 

@@ -15,14 +15,13 @@ public class DialogueEngineServiceTests
     }
 
     [Fact]
-    public void Friend_mode_and_an_unset_mode_reuse_the_psychologist_bank()
+    public void An_unset_mode_reuses_the_psychologist_bank()
     {
         using var factory = new WardlineApiFactory();
         var banks = factory.Services.GetRequiredService<ResponseBankRepository>();
 
         var psychologistBank = banks.ForMode(UserMode.Problem);
 
-        Assert.Same(psychologistBank, banks.ForMode(UserMode.Friend));
         Assert.Same(psychologistBank, banks.ForMode(null));
     }
 
@@ -62,7 +61,6 @@ public class DialogueEngineServiceTests
 
     [Theory]
     [InlineData(UserMode.Problem)]
-    [InlineData(UserMode.Friend)]
     [InlineData(null)]
     public void Psychologist_bank_replies_never_name_a_child_or_a_parent(UserMode? mode)
     {

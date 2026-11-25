@@ -292,7 +292,3 @@ public sealed class ProblemEducationPage(
 public sealed class ParentEducationPage(
     EducationService education, EducationSelection selection, SubstanceDirectory substances)
     : EducationPage(AppMode.Parent, education, selection, substances);
-
-public sealed class FriendEducationPage(
-    EducationService education, EducationSelection selection, SubstanceDirectory substances)
-    : EducationPage(AppMode.Friend, education, selection, substances);

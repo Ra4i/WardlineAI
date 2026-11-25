@@ -80,8 +80,7 @@
 
     var MODE_LABELS = {
         problem: "Имам проблем",
-        parent: "Родител",
-        friend: "Приятел"
+        parent: "Родител"
     };
 
     function request(method, path, payload) {
@@ -394,7 +393,7 @@
         byId("field-type").value = item ? item.contentType : "video";
         byId("field-type").disabled = Boolean(item);
 
-        ["problem", "parent", "friend"].forEach(function (mode) {
+        ["problem", "parent"].forEach(function (mode) {
             byId("mode-" + mode).checked = Boolean(
                 item && item.targetModes && item.targetModes.indexOf(mode) >= 0);
         });
@@ -681,7 +680,7 @@
 
         var type = byId("field-type").value;
 
-        var modes = ["problem", "parent", "friend"].filter(function (mode) {
+        var modes = ["problem", "parent"].filter(function (mode) {
             return byId("mode-" + mode).checked;
         });
 

@@ -28,7 +28,6 @@ public class PeerChatTests
 
     [Theory]
     [InlineData(AppMode.Problem)]
-    [InlineData(AppMode.Friend)]
     public void The_peer_chat_card_is_on_no_other_dashboard(AppMode mode)
     {
         Assert.DoesNotContain(
@@ -45,8 +44,8 @@ public class PeerChatTests
         Assert.DoesNotContain(cards, card => card.ActionRoute == AppRoutes.TrustedContacts);
     }
 
-    // The card never was on these two, so there is nothing to have moved: this
-    // pins exactly what they held before, so a change to them shows.
+    // The card never was on this one, so there is nothing to have moved: this
+    // pins exactly what it held before, so a change to it shows.
     [Fact]
     public void The_other_dashboards_are_unchanged()
     {
@@ -55,12 +54,8 @@ public class PeerChatTests
              "Обучение", "Дневник", "Режим", "SOS"],
             new DashboardPresenter(AppMode.Problem).Cards.Select(card => card.Title));
 
-        Assert.Equal(
-            ["Режим", "Как да помогна на приятел", "Обучение", "Разговор за подкрепа"],
-            new DashboardPresenter(AppMode.Friend).Cards.Select(card => card.Title));
-
         Assert.All(
-            new[] { AppMode.Problem, AppMode.Friend },
+            new[] { AppMode.Problem },
             mode => Assert.DoesNotContain(
                 new DashboardPresenter(mode).Cards, card => card.ActionRoute == AppRoutes.TrustedContacts));
     }

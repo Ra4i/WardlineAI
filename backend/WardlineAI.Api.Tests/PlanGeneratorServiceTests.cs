@@ -5,7 +5,7 @@ namespace WardlineAI.Api.Tests;
 
 public class PlanGeneratorServiceTests
 {
-    private static readonly IReadOnlyList<UserMode> Modes = [UserMode.Problem, UserMode.Parent, UserMode.Friend];
+    private static readonly IReadOnlyList<UserMode> Modes = [UserMode.Problem, UserMode.Parent];
     private static readonly IReadOnlyList<string> Levels = RiskLevels.Scored;
 
     private static readonly IReadOnlyDictionary<UserMode, string[]> EssentialIdsByMode =
@@ -13,7 +13,6 @@ public class PlanGeneratorServiceTests
         {
             [UserMode.Problem] = ["tell-one-adult", "save-a-helpline"],
             [UserMode.Parent] = ["parent-contact-specialist"],
-            [UserMode.Friend] = ["friend-tell-an-adult"],
         };
 
     private static readonly IReadOnlyDictionary<string, RiskScoreDimension> UseDriven =

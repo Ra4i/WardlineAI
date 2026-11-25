@@ -172,21 +172,6 @@ public class ChatHubTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task A_friend_mode_account_falls_back_to_the_psychologist_bank()
-    {
-        using var factory = CreateFactory();
-        var (token, _) = await SignedInAsync(factory);
-        await SetModeAsync(factory, token, "friend");
-
-        await using var connection = BuildConnection(factory, token);
-        await connection.StartAsync();
-
-        var turn = await SendAsync(connection, "Добре съм");
-
-        Assert.False(MentionsTheChildOrParentRole(turn.ReplyText));
-    }
-
-    [Fact]
     public async Task An_account_with_no_mode_set_yet_defaults_to_the_psychologist_bank()
     {
         using var factory = CreateFactory();
@@ -221,7 +206,6 @@ public class ChatHubTests(PostgresFixture fixture)
     [Theory]
     [InlineData("problem")]
     [InlineData("parent")]
-    [InlineData("friend")]
     public async Task A_crisis_risk_emotion_tag_always_yields_a_reply_pointing_to_crisis_resources(string mode)
     {
         using var factory = CreateFactory(ai: FakeAiService.ClassifyingEmotion("crisis-risk"));

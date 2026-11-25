@@ -85,10 +85,6 @@ public class NavigationTests
     {
         Screen.Dashboard, Screen.Chat, Screen.Guidance, Screen.Education,
     })]
-    [InlineData(AppMode.Friend, new[]
-    {
-        Screen.Dashboard, Screen.Guidance, Screen.Education, Screen.Chat,
-    })]
     public void A_modes_tab_set_matches_the_spec(AppMode mode, Screen[] expected)
     {
         Assert.Equal(expected, AppRoutes.TabsFor(mode));
@@ -104,21 +100,6 @@ public class NavigationTests
             from b in Enumerable.Range(a + 1, bars.Count - a - 1)
             select (First: bars[a], Second: bars[b]),
             pair => Assert.False(pair.First.SequenceEqual(pair.Second)));
-    }
-
-    [Fact]
-    public void Parent_and_friend_differ_in_order_not_membership()
-    {
-        var parent = AppRoutes.TabsFor(AppMode.Parent);
-        var friend = AppRoutes.TabsFor(AppMode.Friend);
-
-        Assert.True(parent.ToHashSet().SetEquals(friend));
-        Assert.False(parent.SequenceEqual(friend));
-
-        Assert.Empty(
-            AppRoutes.TabsFor(AppMode.Parent)
-                .Select(screen => AppRoutes.Tab(AppMode.Parent, screen))
-                .Intersect(friend.Select(screen => AppRoutes.Tab(AppMode.Friend, screen)), StringComparer.Ordinal));
     }
 
     [Fact]

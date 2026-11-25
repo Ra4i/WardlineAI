@@ -53,22 +53,6 @@ public class WelcomeScreenTests
         Assert.Equal(1, harness.Api.SessionsCreated);
     }
 
-    // A stored mode that is no longer offered still means "been here before":
-    // such a user picks again rather than being asked to register again.
-    [Fact]
-    public async Task A_mode_that_is_no_longer_offered_sends_the_user_to_pick_again_not_to_the_first_screen()
-    {
-        Assert.False(AppModes.IsSelectable(AppMode.Friend));
-
-        var harness = ClientHarness.Create();
-
-        var first = harness.Launch();
-        await first.Router.ResolveStartRouteAsync();
-        await first.Profile.SetModeAsync(AppMode.Friend);
-
-        Assert.Equal($"//{AppRoutes.ModeSelection}", await harness.Launch().Router.ResolveStartRouteAsync());
-    }
-
     [Fact]
     public void The_first_screen_is_a_declared_destination_and_not_a_tab_in_any_mode()
     {

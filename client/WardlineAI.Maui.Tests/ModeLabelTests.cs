@@ -6,7 +6,6 @@ public class ModeLabelTests
     [Theory]
     [InlineData(AppMode.Problem, "Имам проблем")]
     [InlineData(AppMode.Parent, "Аз съм родител")]
-    [InlineData(AppMode.Friend, "Приятел")]
     public void Mode_label_matches_the_spec_exactly(AppMode mode, string expected)
     {
         Assert.Equal(expected, ModeLabels.For(mode), StringComparer.Ordinal);

@@ -15,10 +15,9 @@ from dataclasses import dataclass
 from app.emotion_labels import CRISIS_RISK_TAG
 
 PARENT_MODE = "parent"
-FRIEND_MODE = "friend"
 
 # Modes whose user is not the person at risk: they get no one's personal data.
-SUPPORTER_MODES = frozenset({PARENT_MODE, FRIEND_MODE})
+SUPPORTER_MODES = frozenset({PARENT_MODE})
 
 # The chat template wraps every message in a few marker tokens.
 TOKENS_PER_MESSAGE_OVERHEAD = 8
@@ -170,7 +169,7 @@ def build_chat_system_prompt(
 def render_context(context: UserContext | None) -> str:
     """The "What you know about this user" section, with every unknown omitted.
 
-    Supporter modes (parent, friend) never get person-at-risk data, even if a
+    Supporter modes (parent) never get person-at-risk data, even if a
     caller sent it: the backend already withholds it, and this is the backstop.
     """
     if context is None or context.mode in SUPPORTER_MODES:

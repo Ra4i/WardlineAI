@@ -86,7 +86,7 @@ public class SubstanceContentSeederTests(PostgresFixture fixture)
 
         using var factory = new WardlineApiFactory(connectionString: fixture.ConnectionString);
 
-        foreach (var mode in new[] { "problem", "parent", "friend" })
+        foreach (var mode in new[] { "problem", "parent" })
         {
             var client = await SignedInAsync(factory, mode);
             var content = await client.GetFromJsonAsync<List<EducationalContentResponse>>($"/education?mode={mode}");

@@ -16,7 +16,6 @@ public class CrisisSafetyTests
     [Theory]
     [InlineData(UserMode.Problem)]
     [InlineData(UserMode.Parent)]
-    [InlineData(UserMode.Friend)]
     public void A_crisis_reply_always_names_the_emergency_number(UserMode mode)
     {
         var reply = CrisisSafety.EnsureCrisisPointer("Чувам те.", crisisDetected: true, mode);
@@ -57,7 +56,6 @@ public class CrisisSafetyTests
 
     [Theory]
     [InlineData(UserMode.Problem)]
-    [InlineData(UserMode.Friend)]
     [InlineData(null)]
     public void Every_mode_but_parent_gets_the_psychologist_pointer(UserMode? mode)
     {

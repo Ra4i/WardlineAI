@@ -53,8 +53,7 @@ public class UserContextBuilderTests(PostgresFixture fixture)
 
     [Theory]
     [InlineData(UserMode.Parent, "parent")]
-    [InlineData(UserMode.Friend, "friend")]
-    public async Task A_parent_or_friend_gets_the_mode_and_nothing_about_the_person_at_risk(UserMode mode, string wire)
+    public async Task A_parent_gets_the_mode_and_nothing_about_the_person_at_risk(UserMode mode, string wire)
     {
         using var factory = CreateFactory();
         var userId = await CreateUserAsync(mode);

@@ -119,10 +119,6 @@ public class DashboardTests
     {
         "Режим", "Чат за взаимопомощ", "Помощ сега", "Асистент за родители",
     })]
-    [InlineData(AppMode.Friend, new[]
-    {
-        "Режим", "Как да помогна на приятел", "Обучение", "Разговор за подкрепа",
-    })]
     public void A_dashboard_holds_the_cards_the_spec_asks_for(AppMode mode, string[] expected)
     {
         Assert.Equal(expected, new DashboardPresenter(mode).Cards.Select(card => card.Title));
@@ -170,7 +166,6 @@ public class DashboardTests
     [Theory]
     [InlineData(AppMode.Problem)]
     [InlineData(AppMode.Parent)]
-    [InlineData(AppMode.Friend)]
     public void A_dashboard_never_links_into_another_modes_tabs(AppMode mode)
     {
         var elsewhere = AppModes.All
@@ -244,14 +239,14 @@ public class DashboardTests
     [Fact]
     public void Retrying_after_a_failure_recovers_the_dashboard()
     {
-        var presenter = new DashboardPresenter(AppMode.Friend);
+        var presenter = new DashboardPresenter(AppMode.Parent);
 
         presenter.Loading();
         presenter.Failed();
         presenter.Loading();
-        presenter.Show(AppMode.Friend);
+        presenter.Show(AppMode.Parent);
 
-        Assert.Equal(ModeLabels.Friend, ProfileCard(presenter).Value);
+        Assert.Equal(ModeLabels.Parent, ProfileCard(presenter).Value);
         Assert.DoesNotContain(presenter.Cards, card => card.State is CardState.Error);
     }
 
@@ -309,7 +304,6 @@ public class DashboardTests
 
     [Theory]
     [InlineData(AppMode.Parent)]
-    [InlineData(AppMode.Friend)]
     public void A_dashboard_without_a_plan_card_asks_for_no_plan(AppMode mode)
     {
         var presenter = new DashboardPresenter(mode);
@@ -367,7 +361,6 @@ public class DashboardTests
 
     [Theory]
     [InlineData(AppMode.Parent)]
-    [InlineData(AppMode.Friend)]
     public void A_dashboard_without_a_streak_card_ignores_being_shown_one(AppMode mode)
     {
         var presenter = new DashboardPresenter(mode);
@@ -453,7 +446,6 @@ public class DashboardTests
 
     [Theory]
     [InlineData(AppMode.Parent)]
-    [InlineData(AppMode.Friend)]
     public void A_dashboard_without_a_risk_prediction_card_ignores_being_shown_one(AppMode mode)
     {
         var presenter = new DashboardPresenter(mode);
@@ -522,7 +514,6 @@ public class DashboardTests
 
     [Theory]
     [InlineData(AppMode.Parent)]
-    [InlineData(AppMode.Friend)]
     public void A_dashboard_without_a_badge_card_ignores_being_shown_one(AppMode mode)
     {
         var presenter = new DashboardPresenter(mode);

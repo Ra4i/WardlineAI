@@ -6,7 +6,6 @@ public class SettingsModeTests
     [Theory]
     [InlineData(AppMode.Problem)]
     [InlineData(AppMode.Parent)]
-    [InlineData(AppMode.Friend)]
     public void The_preselected_row_maps_back_to_the_mode_it_shows(AppMode mode)
     {
         var index = AppModes.IndexOf(mode);
@@ -23,17 +22,16 @@ public class SettingsModeTests
     }
 
     [Fact]
-    public void The_picker_offers_exactly_the_three_spec_modes_in_order()
+    public void The_picker_offers_exactly_the_two_modes_in_order()
     {
         Assert.Equal(
-            ["Имам проблем", "Аз съм родител", "Приятел"],
+            ["Имам проблем", "Аз съм родител"],
             AppModes.All.Select(ModeLabels.For));
     }
 
     [Theory]
     [InlineData(AppMode.Problem, "//problem-dashboard")]
     [InlineData(AppMode.Parent, "//parent-dashboard")]
-    [InlineData(AppMode.Friend, "//friend-dashboard")]
     public async Task Changing_mode_from_settings_routes_to_that_modes_dashboard(
         AppMode mode, string expectedRoute)
     {
@@ -77,7 +75,6 @@ public class SettingsModeTests
 
         var sessionsBefore = harness.Api.SessionsCreated;
 
-        await services.Profile.SetModeAsync(AppMode.Friend);
         await services.Profile.SetModeAsync(AppMode.Parent);
         await services.Profile.SetModeAsync(AppMode.Problem);
 
@@ -98,7 +95,7 @@ public class SettingsModeTests
 
         harness.Api.FailNextModeUpdate = true;
 
-        await Assert.ThrowsAnyAsync<Exception>(() => services.Profile.SetModeAsync(AppMode.Friend));
+        await Assert.ThrowsAnyAsync<Exception>(() => services.Profile.SetModeAsync(AppMode.Problem));
 
         var stored = await services.Profile.GetModeAsync();
 

@@ -4,22 +4,19 @@ public enum UserMode
 {
     Problem,
     Parent,
-    Friend,
 }
 
 public static class UserModes
 {
     public const string Problem = "problem";
     public const string Parent = "parent";
-    public const string Friend = "friend";
 
-    public static IReadOnlyList<string> All { get; } = [Problem, Parent, Friend];
+    public static IReadOnlyList<string> All { get; } = [Problem, Parent];
 
     public static string ToWire(UserMode mode) => mode switch
     {
         UserMode.Problem => Problem,
         UserMode.Parent => Parent,
-        UserMode.Friend => Friend,
         _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unknown user mode."),
     };
 
@@ -32,9 +29,6 @@ public static class UserModes
                 return true;
             case Parent:
                 mode = UserMode.Parent;
-                return true;
-            case Friend:
-                mode = UserMode.Friend;
                 return true;
             default:
                 mode = default;

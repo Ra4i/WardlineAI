@@ -257,7 +257,6 @@ public class SchemaTests(PostgresFixture fixture)
     [Theory]
     [InlineData("problem")]
     [InlineData("parent")]
-    [InlineData("friend")]
     public async Task Check_constraint_accepts_every_documented_mode(string mode)
     {
         await using var connection = new NpgsqlConnection(fixture.ConnectionString);
