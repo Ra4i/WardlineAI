@@ -93,6 +93,10 @@ services:
       Chat__FirstTokenTimeoutSeconds: ${CHAT_FIRST_TOKEN_TIMEOUT_SECONDS:-75}
       Chat__StreamIdleTimeoutSeconds: ${CHAT_STREAM_IDLE_TIMEOUT_SECONDS:-45}
       Chat__SummarizeTimeoutSeconds: ${CHAT_SUMMARIZE_TIMEOUT_SECONDS:-600}
+      # Characters of conversation folded into one summary. The code default of
+      # 10000 is too large for num_ctx 4096: the AI service refuses such a batch
+      # with 413 and the conversation stops being summarized.
+      Chat__SummarizeMaxChars: ${CHAT_SUMMARIZE_MAX_CHARS:-5000}
       # Per client IP, per 300 s, shared by /auth/login and /account/claim. The
       # code default of 10 would block several jurors sharing one address.
       RateLimiting__LoginPermitLimit: ${LOGIN_PERMIT_LIMIT:-60}

@@ -3,7 +3,7 @@
 Every step below is one you run. Nothing here is automated and nothing in the
 repository reaches the server by itself.
 
-**Target:** one x86 VPS, Ubuntu 24.04, 6–8 vCPU, 16 GB RAM, no GPU, with a
+**Target:** one x86 VPS, Ubuntu 24.04, 6–8 vCPU, 12 GB RAM or more, no GPU, with a
 public name of the form `<subdomain>.duckdns.org`. One public service — Caddy,
 on 80 and 443 — reverse-proxying the backend; Postgres, Ollama and the AI
 service on an internal Docker network with no published ports at all.
@@ -83,25 +83,35 @@ you change anything else. Keep the root session open until it does — a mistake
 in the next step with no working session is a trip to the provider's rescue
 console.
 
-Then turn passwords off, in `/etc/ssh/sshd_config`:
-
-```
-PasswordAuthentication no
-PermitRootLogin no
-KbdInteractiveAuthentication no
-```
-
-Ubuntu 24.04 ships drop-in files that can override that main file, and one of
-them often re-enables passwords. Check, and then reload:
+Then turn passwords and root login off. Do **not** rely on editing
+`/etc/ssh/sshd_config` for this: Ubuntu 24.04 includes
+`/etc/ssh/sshd_config.d/*.conf` at the top of that file, and sshd keeps the
+**first** value it reads for a setting, so a drop-in (a provider's or
+cloud-init's may re-enable passwords) silently wins over anything written
+further down. Put the settings in a drop-in of your own, named `00-` so that it
+is read first. In the `wardline` session:
 
 ```bash
-sudo grep -r -i "PasswordAuthentication" /etc/ssh/sshd_config /etc/ssh/sshd_config.d/
-sudo sshd -t && sudo systemctl reload ssh
+sudo tee /etc/ssh/sshd_config.d/00-wardline.conf >/dev/null <<'EOF'
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+EOF
+sudo sshd -t && sudo systemctl restart ssh.service
 ```
+
+Check what sshd will actually apply, not what the files say:
+
+```bash
+sudo sshd -T | grep -E '^(permitrootlogin|passwordauthentication|kbdinteractiveauthentication) '
+```
+
+All three lines must end in `no`.
 
 With the root session still open, confirm from a third terminal that
 `ssh wardline@YOUR.SERVER.IP` still works and that
-`ssh -o PreferredAuthentications=password root@YOUR.SERVER.IP` is refused.
+`ssh -o PreferredAuthentications=password -o PubkeyAuthentication=no root@YOUR.SERVER.IP`
+is refused.
 
 ## 2. Firewall: 22, 80 and 443, nothing else
 
@@ -332,6 +342,7 @@ only as far as it has to.
 | `LLM_KEEP_ALIVE` | 30m | **-1s** | A model reload is seconds of disk and CPU charged to whoever sends the next message. A negative duration means do not unload. |
 | `CHAT_HISTORY_WINDOW` | 20 | **8** | The biggest single lever on prompt length. The rolling summary carries what falls out. |
 | `CHAT_SUMMARIZE_THRESHOLD` | 10 | **12** | Raised, not lowered — the measurement below is why. |
+| `CHAT_SUMMARIZE_MAX_CHARS` | 10000 | **5000** | One summary request has to fit the halved context; a larger one is refused with 413. |
 | `LLM_SUMMARY_NUM_PREDICT` | 512 | **256** | A shorter summary is a shorter job holding the model. |
 | `CHAT_FIRST_TOKEN_TIMEOUT_SECONDS` | 30 | **75** | Measured first tokens reach the mid-30s on a cache miss. 30 would fall back constantly. |
 | `OLLAMA_NUM_PARALLEL` | — | **1** | Two turns dividing the same cores both miss the deadline; a queue makes only the second caller wait. |
@@ -721,7 +732,7 @@ docker compose logs -f --tail=100 backend
 docker compose logs caddy | grep -i certificate
 docker compose exec ollama ollama ps # is the model loaded, and on what
 docker compose restart backend
-docker stats --no-stream             # what is using the 16 GB
+docker stats --no-stream             # what is using the memory
 
 python3 scripts/bench-chat.py        # is the chat still fast enough
 ```
