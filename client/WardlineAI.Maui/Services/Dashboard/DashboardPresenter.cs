@@ -150,18 +150,18 @@ public sealed class DashboardPresenter
             return;
         }
 
-        var strongest = predictions?.Status == RiskPredictionStatuses.Ok
-            ? predictions.Predictions.FirstOrDefault()
+        var strategy = predictions?.Status == RiskPredictionStatuses.Ok
+            ? predictions.Strategy
             : null;
 
-        if (strongest is null)
+        if (string.IsNullOrWhiteSpace(strategy))
         {
             RiskPrediction.Empty();
 
             return;
         }
 
-        RiskPrediction.Show(strongest.Statement);
+        RiskPrediction.Show(strategy);
     }
 
     public void Show(AppMode stored) => _profile.Show(ModeLabels.For(stored));
