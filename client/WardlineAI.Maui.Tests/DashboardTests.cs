@@ -382,23 +382,28 @@ public class DashboardTests
     }
 
     [Fact]
-    public void The_risk_prediction_card_shows_the_strongest_forecast()
+    public void The_risk_prediction_card_shows_the_forecasts_strategy()
     {
         var presenter = new DashboardPresenter(AppMode.Problem);
 
-        presenter.ShowRiskPrediction(new RiskPredictions(
-            RiskPredictionStatuses.Ok,
-            [
-                new RiskPredictionItem("weekday_spike", "В петък желанието е по-силно.", "Планирай предварително."),
-            ],
-            entryCount: 21,
-            minimumEntries: 14,
-            generatedAt: DateTimeOffset.UtcNow));
+        presenter.ShowRiskPrediction(Forecast("Планирай предварително."));
 
         var card = RiskPredictionCard(presenter);
 
         Assert.Equal(CardState.Loaded, card.State);
-        Assert.Equal("В петък желанието е по-силно.", card.Value);
+        Assert.Equal("Планирай предварително.", card.Value);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" ")]
+    public void A_forecast_without_a_strategy_leaves_the_card_empty(string? strategy)
+    {
+        var presenter = new DashboardPresenter(AppMode.Problem);
+
+        presenter.ShowRiskPrediction(Forecast(strategy));
+
+        Assert.Equal(DashboardCard.NoDataYet, RiskPredictionCard(presenter).Value);
     }
 
     [Fact]
@@ -407,7 +412,13 @@ public class DashboardTests
         var presenter = new DashboardPresenter(AppMode.Problem);
 
         presenter.ShowRiskPrediction(new RiskPredictions(
-            RiskPredictionStatuses.NotEnoughData, [], entryCount: 3, minimumEntries: 14, generatedAt: null));
+            RiskPredictionStatuses.NotEnoughData,
+            prediction: null,
+            confidence: null,
+            strategy: null,
+            daysProvided: 3,
+            minimumDays: 14,
+            generatedAt: null));
 
         Assert.Equal(DashboardCard.NoDataYet, RiskPredictionCard(presenter).Value);
     }
@@ -430,12 +441,7 @@ public class DashboardTests
     {
         var presenter = new DashboardPresenter(AppMode.Problem);
 
-        presenter.ShowRiskPrediction(new RiskPredictions(
-            RiskPredictionStatuses.Ok,
-            [new RiskPredictionItem("weekday_spike", "В петък е по-тежко.", "Планирай предварително.")],
-            entryCount: 21,
-            minimumEntries: 14,
-            generatedAt: DateTimeOffset.UtcNow));
+        presenter.ShowRiskPrediction(Forecast("Планирай предварително."));
 
         Assert.Equal(CardState.Loaded, RiskPredictionCard(presenter).State);
 
@@ -452,12 +458,7 @@ public class DashboardTests
 
         Assert.Null(presenter.RiskPrediction);
 
-        presenter.ShowRiskPrediction(new RiskPredictions(
-            RiskPredictionStatuses.Ok,
-            [new RiskPredictionItem("weekday_spike", "В петък е по-тежко.", "Планирай предварително.")],
-            entryCount: 21,
-            minimumEntries: 14,
-            generatedAt: DateTimeOffset.UtcNow));
+        presenter.ShowRiskPrediction(Forecast("Планирай предварително."));
 
         Assert.DoesNotContain(presenter.Cards, card => card.Title == "Прогноза за риск");
     }
@@ -563,6 +564,15 @@ public class DashboardTests
 
     private static DashboardCard RiskPredictionCard(DashboardPresenter presenter) =>
         presenter.Cards.Single(card => card.Title == "Прогноза за риск");
+
+    private static RiskPredictions Forecast(string? strategy) => new(
+        RiskPredictionStatuses.Ok,
+        prediction: "elevated_risk",
+        confidence: 0.81,
+        strategy: strategy,
+        daysProvided: 21,
+        minimumDays: 14,
+        generatedAt: DateTimeOffset.UtcNow);
 
     private static DashboardCard BadgeCard(DashboardPresenter presenter) =>
         presenter.Cards.Single(card => card.Title == "Последна значка");
