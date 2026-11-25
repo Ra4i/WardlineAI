@@ -4,7 +4,7 @@ namespace WardlineAI.Api.Tests;
 
 public class TaskAdaptationLogicTests
 {
-    private static readonly IReadOnlyList<UserMode> Modes = [UserMode.Problem, UserMode.Parent, UserMode.Friend];
+    private static readonly IReadOnlyList<UserMode> Modes = [UserMode.Problem, UserMode.Parent];
     private static readonly IReadOnlyList<string> Levels = RiskLevels.Scored;
 
     private static List<TaskAdaptationLogic.TaskTemplate> Candidates(string level, UserMode mode)
@@ -191,7 +191,7 @@ public class TaskAdaptationLogicTests
     public void Running_out_of_new_tasks_repeats_the_last_successful_category()
     {
         const string level = RiskLevels.Low;
-        const UserMode mode = UserMode.Friend;
+        const UserMode mode = UserMode.Parent;
 
         var pool = Candidates(level, mode);
 
@@ -214,7 +214,7 @@ public class TaskAdaptationLogicTests
     public void Running_out_with_nothing_ever_completed_still_returns_tasks()
     {
         const string level = RiskLevels.Low;
-        const UserMode mode = UserMode.Friend;
+        const UserMode mode = UserMode.Parent;
 
         var pool = Candidates(level, mode);
 

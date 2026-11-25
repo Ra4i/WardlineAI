@@ -193,7 +193,7 @@ anonymity cannot give you: the same data on a second device.
 | `GET /account` | The caller's user id, and their username if they have one. |
 
 In the app: **„Запази акаунта“** in Settings claims a name, and **„Вход“** on the
-first screen (below the three modes, never instead of them) logs in. Neither is
+first screen (below the two modes, never instead of them) logs in. Neither is
 on the path a new user takes, and the login screen offers **„Продължи без
 акаунт“** so it can always be left without one.
 
@@ -267,16 +267,16 @@ Passwords, hashes and tokens are never logged. The request log holds method,
 path and status only, and the credential request type overrides `ToString()` to
 say nothing rather than print its own fields.
 
-### The jury's three test accounts
+### The jury's two test accounts
 
 The competition asks for a test account per main role, so `seed-jury` creates
-exactly three — one per mode, with that mode already selected:
+exactly two — one per mode (problem and parent), with that mode already selected:
 
 ```bash
 dotnet run --project backend/WardlineAI.Api -- seed-jury
 ```
 
-All six values come from environment variables and nowhere else: the command
+All four values come from environment variables and nowhere else: the command
 refuses unless every one is set, refuses a password that fails the policy or a
 username that fails it, and never prints a password. It is idempotent — a second
 run with a new password is how a password is changed, and the account keeps its
@@ -331,19 +331,13 @@ The drug A–Z ("Азбука на наркотиците") is listed there but 
 are rewritten from the bundled `substances.json` on every startup, so an edit
 would be reverted on the next restart. Edit that file and redeploy instead.
 
-> **Note:** Friend mode is switched off in the client
-> (`AppModes.FriendModeEnabled`), so the friend account logs in and lands on
-> mode selection rather than a friend dashboard. The backend account is correct;
-> the screens behind it are the unfinished ones listed under
-> [Limitations](#limitations).
-
 ## The chat
 
 A turn runs through these layers, in order (`ChatTurnOrchestrator`):
 
 1. **The message is stored on arrival.** The reply is stored once, after it has streamed in full.
 2. **Deterministic safety checks, before any model.** `CrisisKeywords` (Bulgarian, English and Latin-script phrases about suicide, self-harm and overdose) answers with a reviewed reply and the 112 pointer without calling the AI service at all. `HarmInfoKeywords` (Bulgarian and English patterns for dosing, obtaining, mixing, making or hiding drugs, and passing drug tests) answers with a fixed refusal that still points to 112 and the national helpline. Neither request ever reaches the model.
-3. **The local model answers everything else** (BgGPT via Ollama, through the AI service's `POST /chat`). It gets the conversation's rolling summary, every message the summary does not cover yet, in order (always the last `Chat:HistoryWindow`, 20, and at most `Chat:MaxPromptMessages`, 60; the AI service drops the oldest only if they no longer fit `num_ctx`), and a context of the user's own app data: risk level (low/moderate/high only), today's open tasks, a 7-day diary aggregate (average mood and craving, days used, preset trigger tags), diary insights, the recent emotion trend, the days-without-use streak and the risk forecast. Only aggregates and preset tags are sent, never a diary note or a tag the user typed. A parent or friend gets none of it. The system prompt answers ordinary questions briefly, declines long work like essays, replies in the user's language (Bulgarian by default) and holds the hard limits above regardless of role-play.
+3. **The local model answers everything else** (BgGPT via Ollama, through the AI service's `POST /chat`). It gets the conversation's rolling summary, every message the summary does not cover yet, in order (always the last `Chat:HistoryWindow`, 20, and at most `Chat:MaxPromptMessages`, 60; the AI service drops the oldest only if they no longer fit `num_ctx`), and a context of the user's own app data: risk level (low/moderate/high only), today's open tasks, a 7-day diary aggregate (average mood and craving, days used, preset trigger tags), diary insights, the recent emotion trend, the days-without-use streak and the risk forecast. Only aggregates and preset tags are sent, never a diary note or a tag the user typed. A parent gets none of it. The system prompt answers ordinary questions briefly, declines long work like essays, replies in the user's language (Bulgarian by default) and holds the hard limits above regardless of role-play.
 4. **The reply bank is the fallback.** If Ollama is down, the model is not pulled, or no first token arrives within `Chat:FirstTokenTimeoutSeconds` (30), the hand-written bank (`backend/WardlineAI.Api/Data/DialogueResponses/*.json`) answers. If a reply breaks off mid-stream, the client shows its calm error card and only the user's message is kept.
 5. **The crisis pointer is enforced in code** on every crisis-flagged turn, whatever the model said (`CrisisSafety`).
 
@@ -562,7 +556,7 @@ CONTRIBUTING.md
 - **The emotion classifier** is trained on a small, hand-curated Bulgarian dataset.
 - **The risk model is trained on synthetic data.** Its labels come from a hand-written heuristic, not from real outcomes, so its output is a rough indication and must not be read as an assessment of any real person. Details: [ai-service/README.md](ai-service/README.md).
 - **If the AI service or Ollama is down or too slow,** the app keeps working: after the one retry the backend keeps the last stored risk forecast and the chat falls back to its reply bank. The 10-second default timeout is short for a host that cold-starts the AI service; raise `AiService__TimeoutSeconds` there.
-- **Some screens are switched off in code:** Friend mode (`AppModes.FriendModeEnabled`) and the Gamification tab (`AppFeatures.GamificationEnabled`). The jury's friend account therefore logs in to mode selection rather than a friend dashboard.
+- **One screen is switched off in code:** the Gamification tab (`AppFeatures.GamificationEnabled`).
 - **There is no password reset,** and there will not be one while the app collects no email address: a forgotten password means losing access to that account. Optional accounts exist only so the same data can be reached from a second device; anonymous use needs no password at all and cannot be locked out of anything. See [Accounts](#accounts-anonymous-by-default-optionally-named).
 - **Account lockouts live in memory,** like the chat rate limiter, because there is one API process behind Caddy. A restart or a deploy forgets every lockout and every failed-attempt count. The per-IP and per-username rate limits are unaffected within their windows, but a determined attacker gains a clean slate from any restart.
 - **Android is the tested target.** CI builds Android only; iOS builds locally on a Mac but is not guarded by CI.

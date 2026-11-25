@@ -741,7 +741,7 @@ not). Their values come from environment variables set for that one run, never
 from `.env`, and neither command prints a password. The variable names and the
 exact `docker compose run` lines are in
 [.env.production.example](../.env.production.example), under "The jury's test
-accounts" and "The administrator"; the README's "The jury's three test accounts"
+accounts" and "The administrator"; the README's "The jury's two test accounts"
 and "The administrator" sections explain the rules.
 
 ```bash

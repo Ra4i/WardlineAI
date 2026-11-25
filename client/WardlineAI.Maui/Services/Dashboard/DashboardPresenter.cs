@@ -248,15 +248,6 @@ public sealed class DashboardPresenter
             DashboardCard.Link(ChatLabels.ParentTitle, Open, AppRoutes.Tab(AppMode.Parent, Screen.Chat)),
         ],
 
-        AppMode.Friend =>
-        [
-            profile,
-
-            DashboardCard.Link("Как да помогна на приятел", Open, AppRoutes.Tab(AppMode.Friend, Screen.Guidance)),
-            DashboardCard.Link(ScreenLabels.Education, Open, AppRoutes.Tab(AppMode.Friend, Screen.Education)),
-            DashboardCard.Link("Разговор за подкрепа", Open, AppRoutes.Tab(AppMode.Friend, Screen.Chat)),
-        ],
-
         _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unknown mode."),
     };
 }

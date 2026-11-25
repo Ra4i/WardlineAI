@@ -27,15 +27,15 @@ public sealed class StartupRouter(SessionService session, ProfileService profile
         return mode is null ? $"//{AppRoutes.Welcome}" : RouteFor(mode);
     }
 
-    // Where all three of the first screen's choices end up, and where a login
+    // Where all of the first screen's choices end up, and where a login
     // lands: the account's own mode, or the choice of one. Never back to the
     // first screen, which is what keeps the three choices from looping.
     public async Task<string> ResolveAfterWelcomeAsync(CancellationToken cancellationToken = default) =>
         RouteFor(await profile.GetModeAsync(cancellationToken));
 
-    // A stored mode that is no longer offered (Friend) goes back to selection.
+    // No stored mode, or one this version does not know, goes to selection.
     private static string RouteFor(AppMode? mode) =>
-        mode is { } chosen && AppModes.IsSelectable(chosen)
+        mode is { } chosen
             ? AppRoutes.AbsoluteFor(chosen)
             : $"//{AppRoutes.ModeSelection}";
 }

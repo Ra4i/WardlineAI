@@ -48,11 +48,6 @@
                                    Description="{x:Static services:WelcomeLabels.ParentDescription}"
                                    Clicked="OnParentSelected" />
 
-                <Button x:Name="FriendButton"
-                        Text="{x:Static services:ModeLabels.Friend}"
-                        Style="{StaticResource SecondaryButton}"
-                        HeightRequest="64"
-                        Clicked="OnFriendSelected" />
             </VerticalStackLayout>
 
             <Label x:Name="ErrorLabel"

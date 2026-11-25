@@ -18,7 +18,6 @@ public class ModeSelectionTests
     [Theory]
     [InlineData(AppMode.Problem, "//problem-dashboard")]
     [InlineData(AppMode.Parent, "//parent-dashboard")]
-    [InlineData(AppMode.Friend, "//friend-dashboard")]
     public async Task Choosing_a_mode_navigates_to_that_modes_dashboard(AppMode mode, string expectedRoute)
     {
         var harness = ClientHarness.Create();
@@ -56,22 +55,6 @@ public class ModeSelectionTests
     }
 
     [Fact]
-    public async Task A_stored_mode_that_is_not_offered_returns_to_selection()
-    {
-        Assert.False(AppModes.IsSelectable(AppMode.Friend));
-
-        var harness = ClientHarness.Create();
-
-        var first = harness.Launch();
-        await first.Router.ResolveStartRouteAsync();
-        await first.Profile.SetModeAsync(AppMode.Friend);
-
-        var route = await harness.Launch().Router.ResolveStartRouteAsync();
-
-        Assert.Equal($"//{AppRoutes.ModeSelection}", route);
-    }
-
-    [Fact]
     public async Task Mode_selection_is_shown_once_not_on_every_launch()
     {
         var harness = ClientHarness.Create();
@@ -95,10 +78,10 @@ public class ModeSelectionTests
         await services.Router.ResolveStartRouteAsync();
         await services.Profile.SetModeAsync(AppMode.Problem);
 
-        var route = await services.Profile.SetModeAsync(AppMode.Friend);
+        var route = await services.Profile.SetModeAsync(AppMode.Parent);
 
-        Assert.Equal("//friend-dashboard", route);
-        Assert.Equal(AppMode.Friend, await services.Profile.GetModeAsync());
+        Assert.Equal("//parent-dashboard", route);
+        Assert.Equal(AppMode.Parent, await services.Profile.GetModeAsync());
     }
 
     [Fact]

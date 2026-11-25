@@ -11,15 +11,13 @@ public partial class AppShell : Shell
         ModeSelectionPage modeSelection,
         ProblemDashboardPage problem,
         ParentDashboardPage parent,
-        FriendDashboardPage friend,
         DiaryPage diary,
         ProgressPage progress,
         ProblemChatPage problemChat,
         ParentChatPage parentChat,
         ParentGuidancePage parentGuidance,
         ProblemEducationPage problemEducation,
-        ParentEducationPage parentEducation,
-        FriendEducationPage friendEducation)
+        ParentEducationPage parentEducation)
     {
         InitializeComponent();
 
@@ -29,7 +27,6 @@ public partial class AppShell : Shell
         ModeSelectionContent.Content = modeSelection;
         ProblemContent.Content = problem;
         ParentContent.Content = parent;
-        FriendContent.Content = friend;
         ProblemDiaryContent.Content = diary;
         ProblemProgressContent.Content = progress;
         ProblemChatContent.Content = problemChat;
@@ -37,7 +34,6 @@ public partial class AppShell : Shell
         ParentGuidanceContent.Content = parentGuidance;
         ProblemEducationContent.Content = problemEducation;
         ParentEducationContent.Content = parentEducation;
-        FriendEducationContent.Content = friendEducation;
 
         RouteRegistrar.RegisterAll();
         RouteRegistrar.EnsureShellDeclares(this);

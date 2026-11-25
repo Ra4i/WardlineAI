@@ -53,13 +53,6 @@ public static class AppRoutes
             Screen.Guidance,
             Screen.Education,
         ],
-        [AppMode.Friend] =
-        [
-            Screen.Dashboard,
-            Screen.Guidance,
-            Screen.Education,
-            Screen.Chat,
-        ],
     };
 
     public static IReadOnlyList<string> Detail { get; } =

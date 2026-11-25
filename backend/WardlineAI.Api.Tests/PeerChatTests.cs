@@ -31,7 +31,6 @@ public partial class PeerChatTests(PostgresFixture fixture)
     [Theory]
     [InlineData(null)]
     [InlineData("problem")]
-    [InlineData("friend")]
     public async Task A_user_who_is_not_in_parent_mode_gets_403_on_read_and_write(string? mode)
     {
         using var factory = CreateFactory();

@@ -156,7 +156,7 @@ def test_the_summary_is_included_in_the_system_prompt():
     assert "Рекс" in prompt
 
 
-@pytest.mark.parametrize("mode", ["parent", "friend"])
+@pytest.mark.parametrize("mode", ["parent"])
 def test_supporter_modes_never_get_person_at_risk_data_even_if_sent(mode):
     fake = FakeOllama()
 

@@ -168,7 +168,7 @@ class UserContextRequest(BaseModel):
 
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
-    mode: Literal["problem", "parent", "friend"] | None = None
+    mode: Literal["problem", "parent"] | None = None
     risk_level: Literal["low", "moderate", "high"] | None = Field(default=None, alias="riskLevel")
     pending_tasks_today: list[str] | None = Field(
         default=None, alias="pendingTasksToday", max_length=MAX_CONTEXT_ITEMS

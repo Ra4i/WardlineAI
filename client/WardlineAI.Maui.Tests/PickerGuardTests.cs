@@ -21,7 +21,6 @@ public class PickerGuardTests
     [Theory]
     [InlineData(AppMode.Problem)]
     [InlineData(AppMode.Parent)]
-    [InlineData(AppMode.Friend)]
     public void Reselecting_the_mode_already_stored_is_not_a_change(AppMode stored)
     {
         Assert.False(
@@ -57,11 +56,7 @@ public class PickerGuardTests
 
     [Theory]
     [InlineData(AppMode.Problem, AppMode.Parent)]
-    [InlineData(AppMode.Problem, AppMode.Friend)]
     [InlineData(AppMode.Parent, AppMode.Problem)]
-    [InlineData(AppMode.Parent, AppMode.Friend)]
-    [InlineData(AppMode.Friend, AppMode.Problem)]
-    [InlineData(AppMode.Friend, AppMode.Parent)]
     public void Picking_a_different_mode_is_a_change(AppMode stored, AppMode picked)
     {
         Assert.True(
@@ -74,7 +69,6 @@ public class PickerGuardTests
     [Theory]
     [InlineData(AppMode.Problem)]
     [InlineData(AppMode.Parent)]
-    [InlineData(AppMode.Friend)]
     public void Choosing_a_mode_for_the_first_time_is_a_change(AppMode picked)
     {
         Assert.True(
@@ -100,7 +94,6 @@ public class PickerGuardTests
     [Theory]
     [InlineData(AppMode.Problem)]
     [InlineData(AppMode.Parent)]
-    [InlineData(AppMode.Friend)]
     public void The_mode_handed_back_is_the_one_the_selected_row_is_labelled_with(AppMode picked)
     {
         var index = AppModes.IndexOf(picked);

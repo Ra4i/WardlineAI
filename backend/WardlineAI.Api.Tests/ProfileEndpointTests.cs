@@ -27,7 +27,6 @@ public class ProfileEndpointTests(PostgresFixture fixture)
     [Theory]
     [InlineData("problem")]
     [InlineData("parent")]
-    [InlineData("friend")]
     public async Task Mode_can_be_set_and_is_reflected_by_get_profile(string mode)
     {
         using var factory = CreateFactory();
@@ -65,14 +64,15 @@ public class ProfileEndpointTests(PostgresFixture fixture)
         var client = await CreateSignedInClientAsync(factory);
 
         await client.PatchAsJsonAsync("/profile/mode", new { mode = "problem" });
-        await client.PatchAsJsonAsync("/profile/mode", new { mode = "friend" });
+        await client.PatchAsJsonAsync("/profile/mode", new { mode = "parent" });
 
         var profile = await client.GetFromJsonAsync<ProfileResponse>("/profile");
-        Assert.Equal("friend", profile?.Mode);
+        Assert.Equal("parent", profile?.Mode);
     }
 
     [Theory]
     [InlineData("sibling")]
+    [InlineData("friend")]
     [InlineData("Problem")]
     [InlineData("PROBLEM")]
     [InlineData("")]
@@ -164,7 +164,7 @@ public class ProfileEndpointTests(PostgresFixture fixture)
         var first = await CreateSignedInClientAsync(factory);
         var second = await CreateSignedInClientAsync(factory);
 
-        await first.PatchAsJsonAsync("/profile/mode", new { mode = "friend" });
+        await first.PatchAsJsonAsync("/profile/mode", new { mode = "parent" });
 
         var profile = await second.GetFromJsonAsync<ProfileResponse>("/profile");
         Assert.Null(profile?.Mode);

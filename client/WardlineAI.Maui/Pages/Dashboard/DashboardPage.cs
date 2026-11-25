@@ -191,7 +191,3 @@ public sealed class ProblemDashboardPage(
 public sealed class ParentDashboardPage(
     ProfileService profile, ActionPlanService plans, ProgressService progress, RiskPredictionService riskPredictions)
     : DashboardPage(AppMode.Parent, profile, plans, progress, riskPredictions);
-
-public sealed class FriendDashboardPage(
-    ProfileService profile, ActionPlanService plans, ProgressService progress, RiskPredictionService riskPredictions)
-    : DashboardPage(AppMode.Friend, profile, plans, progress, riskPredictions);

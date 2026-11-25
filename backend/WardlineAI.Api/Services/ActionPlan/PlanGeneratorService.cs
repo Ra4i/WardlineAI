@@ -45,12 +45,6 @@ public sealed class PlanGeneratorService
                 [RiskLevels.Moderate] = "Първата крачка: седмица на разговори",
                 [RiskLevels.High] = "Първата крачка: подкрепа и помощ",
             },
-            [UserModes.Friend] = new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                [RiskLevels.Low] = "Първата крачка: да бъдеш до него",
-                [RiskLevels.Moderate] = "Първата крачка: седмица на подкрепа",
-                [RiskLevels.High] = "Първата крачка: как да помогнеш наистина",
-            },
         };
 
     private static readonly IReadOnlyList<string> AllLevels = RiskLevels.Scored;
@@ -255,80 +249,6 @@ public sealed class PlanGeneratorService
             [RiskDimensions.SocialContacts],
             [RiskLevels.Moderate, RiskLevels.High],
             [UserModes.Parent]),
-
-        new TaskTemplate(
-            "friend-check-in",
-            "Пиши му днес",
-            "Едно съобщение. \"Как си?\" е достатъчно начало.",
-            Tags.Connection,
-            [RiskDimensions.SocialContacts, RiskDimensions.DepressiveSymptoms],
-            AllLevels,
-            [UserModes.Friend]),
-        new TaskTemplate(
-            "friend-do-something-together",
-            "Направете нещо заедно тази седмица",
-            "Каквото правехте и преди. Не е нужно да е разговор за проблема.",
-            Tags.Routine,
-            [RiskDimensions.SocialContacts, RiskDimensions.SubstanceUseFrequency],
-            AllLevels,
-            [UserModes.Friend]),
-        new TaskTemplate(
-            "friend-listen-without-judging",
-            "Изслушай без да съдиш",
-            "Без съвети и без лекции. Просто остани, докато говори.",
-            Tags.Connection,
-            [RiskDimensions.MentalState, RiskDimensions.DepressiveSymptoms],
-            [RiskLevels.Moderate, RiskLevels.High],
-            [UserModes.Friend]),
-        new TaskTemplate(
-            "friend-learn-what-helps",
-            "Прочети какво помага и какво не",
-            "Пет минути в раздел Обучение. Някои неща с добро намерение вредят.",
-            Tags.Learning,
-            [],
-            AllLevels,
-            [UserModes.Friend]),
-        new TaskTemplate(
-            "friend-tell-an-adult",
-            "Кажи на един възрастен",
-            "Това не е предателство. Има неща, които не се носят от един приятел.",
-            Tags.Support,
-            [RiskDimensions.DepressiveSymptoms, RiskDimensions.MentalState],
-            [RiskLevels.High],
-            [UserModes.Friend],
-            Essential: true),
-        new TaskTemplate(
-            "friend-save-a-helpline",
-            "Запиши си телефон за помощ",
-            "За да го имаш подръка, ако някой ден потрябва бързо.",
-            Tags.Support,
-            [RiskDimensions.DepressiveSymptoms],
-            [RiskLevels.High],
-            [UserModes.Friend]),
-        new TaskTemplate(
-            "friend-invite-somewhere-else",
-            "Предложи друго място",
-            "Там, където обикновено се събирате, невинаги помага. Предложи алтернатива.",
-            Tags.Environment,
-            [RiskDimensions.SubstanceUseFrequency, RiskDimensions.SocialContacts],
-            [RiskLevels.Moderate, RiskLevels.High],
-            [UserModes.Friend]),
-        new TaskTemplate(
-            "friend-take-care-of-yourself",
-            "Провери и себе си",
-            "Да подкрепяш някого е тежко. Един час този уикенд е за теб.",
-            Tags.Body,
-            [],
-            AllLevels,
-            [UserModes.Friend]),
-        new TaskTemplate(
-            "friend-note-what-you-noticed",
-            "Запиши какво забеляза",
-            "Едно нещо, което ти е направило впечатление тази седмица.",
-            Tags.Reflection,
-            [],
-            [RiskLevels.Low, RiskLevels.Moderate],
-            [UserModes.Friend]),
     ];
 
     public GeneratedPlan Generate(

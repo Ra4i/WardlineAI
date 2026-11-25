@@ -23,7 +23,7 @@ docker compose exec ollama ollama pull hf.co/INSAIT-Institute/BgGPT-Gemma-3-4B-I
   (`app/chat_prompts.py`): a short persona prompt (psychologist, or parent
   for parent mode) with the hard limits, a "what you know about this user"
   section rendered from the backend's context with every unknown left out
-  (none at all for a parent or friend), the conversation's rolling summary,
+  (none at all for a parent), the conversation's rolling summary,
   and a crisis section that overrides everything when the message is tagged
   `crisis-risk`. History goes to Ollama as `user`/`assistant` messages after
   the system prompt, and the oldest is trimmed first so the whole prompt

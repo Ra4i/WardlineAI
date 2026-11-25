@@ -143,7 +143,7 @@ public class AccountPolicyDriftTests
     [Theory]
     [InlineData("jury.problem")]
     [InlineData("jury_parent")]
-    [InlineData("jury-friend")]
+    [InlineData("jury-second")]
     [InlineData("журито1")]
     public void A_name_fit_for_a_jury_account_is_accepted_by_both(string username)
     {

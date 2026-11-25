@@ -10,15 +10,11 @@ public partial class ModeSelectionPage : ContentPage
         InitializeComponent();
 
         _profile = profile;
-
-        FriendButton.IsVisible = AppModes.IsSelectable(AppMode.Friend);
     }
 
     private void OnProblemSelected(object? sender, EventArgs e) => _ = SelectAsync(AppMode.Problem);
 
     private void OnParentSelected(object? sender, EventArgs e) => _ = SelectAsync(AppMode.Parent);
-
-    private void OnFriendSelected(object? sender, EventArgs e) => _ = SelectAsync(AppMode.Friend);
 
     private async void OnLoginClicked(object? sender, EventArgs e) =>
         await AppNavigator.GoAsync(AppRoutes.Login);
@@ -50,7 +46,6 @@ public partial class ModeSelectionPage : ContentPage
     {
         ProblemButton.IsEnabled = !busy;
         ParentButton.IsEnabled = !busy;
-        FriendButton.IsEnabled = !busy;
         LoginButton.IsEnabled = !busy;
 
         if (busy)

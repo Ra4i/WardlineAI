@@ -97,7 +97,6 @@ public static class MauiProgram
         builder.Services.AddSingleton<ModeSelectionPage>();
         builder.Services.AddSingleton<ProblemDashboardPage>();
         builder.Services.AddSingleton<ParentDashboardPage>();
-        builder.Services.AddSingleton<FriendDashboardPage>();
 
         builder.Services.AddSingleton<DiaryPage>();
 
@@ -110,7 +109,6 @@ public static class MauiProgram
 
         builder.Services.AddSingleton<ProblemEducationPage>();
         builder.Services.AddSingleton<ParentEducationPage>();
-        builder.Services.AddSingleton<FriendEducationPage>();
 
         foreach (var page in RouteRegistrar.DetailPages.Values)
         {

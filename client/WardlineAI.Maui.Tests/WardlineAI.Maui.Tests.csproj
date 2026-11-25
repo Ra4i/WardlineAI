@@ -37,8 +37,6 @@
     <Compile Include="..\WardlineAI.Maui\Services\Chat\ChatMessage.cs" Link="Services\Chat\ChatMessage.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Chat\ChatService.cs" Link="Services\Chat\ChatService.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Chat\ChatMessageParts.cs" Link="Services\Chat\ChatMessageParts.cs" />
-    <Compile Include="..\WardlineAI.Maui\Services\Chat\FriendChatLabels.cs" Link="Services\Chat\FriendChatLabels.cs" />
-    <Compile Include="..\WardlineAI.Maui\Services\Chat\FriendChatPanel.cs" Link="Services\Chat\FriendChatPanel.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Dashboard\DashboardCard.cs" Link="Services\Dashboard\DashboardCard.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Dashboard\DashboardPresenter.cs" Link="Services\Dashboard\DashboardPresenter.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Diary\DiaryDraft.cs" Link="Services\Diary\DiaryDraft.cs" />
@@ -73,7 +71,6 @@
     <Compile Include="..\WardlineAI.Maui\Services\Guidance\GuidanceCard.cs" Link="Services\Guidance\GuidanceCard.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Guidance\GuidanceContent.cs" Link="Services\Guidance\GuidanceContent.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Guidance\GuidanceLabels.cs" Link="Services\Guidance\GuidanceLabels.cs" />
-    <Compile Include="..\WardlineAI.Maui\Services\Guidance\GuidancePanel.cs" Link="Services\Guidance\GuidancePanel.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\Session\ISessionStore.cs" Link="Services\Session\ISessionStore.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\ModeLabels.cs" Link="Services\ModeLabels.cs" />
     <Compile Include="..\WardlineAI.Maui\Services\PickerGuard.cs" Link="Services\PickerGuard.cs" />

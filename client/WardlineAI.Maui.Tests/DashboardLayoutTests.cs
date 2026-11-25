@@ -5,7 +5,6 @@ public class DashboardLayoutTests
     [Theory]
     [InlineData(AppMode.Problem)]
     [InlineData(AppMode.Parent)]
-    [InlineData(AppMode.Friend)]
     public void The_display_order_holds_exactly_the_specified_cards(AppMode mode)
     {
         var presenter = new DashboardPresenter(mode);

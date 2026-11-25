@@ -27,7 +27,6 @@ public class EducationalContentEndpointTests(PostgresFixture fixture)
     [Theory]
     [InlineData("problem")]
     [InlineData("parent")]
-    [InlineData("friend")]
     public async Task No_mode_is_served_any_of_the_old_seeded_items(string mode)
     {
         using var factory = CreateFactory();
@@ -68,23 +67,6 @@ public class EducationalContentEndpointTests(PostgresFixture fixture)
         var slugs = (await ForModeAsync(client, "parent")).Select(item => item.Slug).ToHashSet();
 
         Assert.Contains(parent, slugs);
-        Assert.Contains(everyone, slugs);
-        Assert.DoesNotContain(problem, slugs);
-    }
-
-    [Fact]
-    public async Task Friend_mode_sees_only_friend_items_and_unrestricted_items()
-    {
-        var problem = await AddAsync(["problem"]);
-        var parentAndFriend = await AddAsync(["parent", "friend"]);
-        var everyone = await AddAsync([]);
-
-        using var factory = CreateFactory();
-        var client = await SignedInAsync(factory);
-
-        var slugs = (await ForModeAsync(client, "friend")).Select(item => item.Slug).ToHashSet();
-
-        Assert.Contains(parentAndFriend, slugs);
         Assert.Contains(everyone, slugs);
         Assert.DoesNotContain(problem, slugs);
     }
