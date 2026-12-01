@@ -14,6 +14,7 @@ from app.chat_prompts import (
     CONTEXT_HEADING,
     CRISIS_SECTION,
     PARENT_CRISIS_SECTION,
+    SCOPE_HEADING,
     SUMMARY_HEADING,
 )
 from tests.fake_ollama import FakeOllama
@@ -165,7 +166,10 @@ def test_supporter_modes_never_get_person_at_risk_data_even_if_sent(mode):
     prompt = system_prompt(fake)
     assert CONTEXT_HEADING not in prompt
     assert "Разходка" not in prompt
-    assert "стрес" not in prompt
+    # The seeded triggers and insight. Not the bare word "стрес": the scope
+    # section names stress as a topic, which is not anyone's data.
+    assert "скука" not in prompt
+    assert "«стрес» се появява" not in prompt
 
 
 def test_the_parent_persona_is_used_in_parent_mode():
@@ -205,13 +209,16 @@ def test_no_crisis_rule_without_a_crisis_risk_tag(tag):
     assert CRISIS_SECTION not in system_prompt(fake)
 
 
-def test_the_open_ended_and_hard_limit_rules_are_always_in_the_prompt():
+def test_the_scope_and_hard_limit_rules_are_always_in_the_prompt():
     fake = FakeOllama()
 
     chat(fake)
 
     prompt = system_prompt(fake)
-    assert "Никога не казвай, че можеш да говориш само за зависимости" in prompt
+    # The chat used to be told to answer everything; it now keeps to its scope
+    # (tests/test_chat_scope.py has the detail).
+    assert SCOPE_HEADING in prompt
+    assert "Никога не казвай, че можеш да говориш само за зависимости" not in prompt
     assert "есе" in prompt
     assert "непълнолетен" in prompt
     assert "тест за наркотици" in prompt
